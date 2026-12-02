@@ -843,6 +843,7 @@ final class CandidateWindow: NSObject {
     var pageFramesForTesting: [NSRect] { [previousButton.frame, pageLabel.frame, nextButton.frame] }
     var scrollingForTesting: Bool { scrollView.hasVerticalScroller }
     var permitsKeyboardFocusForTesting: Bool { panel.canBecomeKey || panel.canBecomeMain }
+    var collectionBehaviorForTesting: NSWindow.CollectionBehavior { panel.collectionBehavior }
     func candidateFontForTesting(at index: Int) -> NSFont? {
         guard index >= 0, index < renderedCount else { return nil }
         return labels[index].attributedStringValue.attribute(.font, at: labels[index].attributedStringValue.length - 1, effectiveRange: nil) as? NSFont
@@ -855,7 +856,14 @@ final class CandidateWindow: NSObject {
         panel.isFloatingPanel = true
         panel.level = .popUpMenu
         panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        // 报告 333：候选窗必须「跟着当前 Space 走」，否则全屏 App 里字打进去了、候选框却留在桌面 Space：
+        // - `.fullScreenAuxiliary`：SDK 原话 "Windows with this collection behavior can be shown with the
+        //   fullscreen window"，缺它面板进不了别人的原生全屏 Space（HUD 一直有这一位，所以同一个 Space 里
+        //   HUD 能显示、候选窗不能）；
+        // - `.moveToActiveSpace`：面板**每次显示时**都挪到当前活跃 Space。真机日志里 Lark 全屏时
+        //   `isVisible=true onActiveSpace=false`（面板在旧 Space），Herdr 全屏时却是 true——差的就是这一步；
+        // - 不用 `.stationary`：它的语义是「像桌面窗口一样定住」，正是把面板钉在旧 Space 的原因。
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -1278,6 +1286,7 @@ final class CandidateWindow: NSObject {
     func show(at caret: NSRect) {
         // 不变量 1：没有候选就不显示。空面板一旦 orderFront 就是幽灵窗口，没有任何内容可供用户关闭。
         guard renderedCount > 0 else {
+            ImeDiag.log("candidate show-skip: empty content")
             hide()
             return
         }
@@ -1286,8 +1295,17 @@ final class CandidateWindow: NSObject {
         let screens = NSScreen.screens
         let index = Self.bestScreenIndex(for: caret, among: screens.map(\.frame))
         let screen = index.flatMap { $0 < screens.count ? screens[$0] : nil } ?? NSScreen.main
-        layout(at: caret, within: screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080))
+        let area = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
+        layout(at: caret, within: area)
         panel.orderFront(nil)
+        // 报告 333：「候选框不显示」现场只能靠这段判断——是被 orderFront 了但落在别的屏/Space，
+        // 还是根本没进窗口列表（isVisible=false 时 AX 也读不到）。
+        if ImeDiag.enabled {
+            ImeDiag.log("candidate show screen=\(index.map(String.init) ?? "nil") caret=\(NSStringFromRect(caret)) "
+                + "area=\(NSStringFromRect(area)) frame=\(NSStringFromRect(panel.frame)) "
+                + "isVisible=\(panel.isVisible) onActiveSpace=\(panel.isOnActiveSpace) "
+                + "level=\(panel.level.rawValue) front=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
+        }
     }
     /// 与插入点行的间距（报告216 §11.1、ADR-301）：几何决策全部交给 `CaretPlacement`，
     /// 这里只负责「优先向下、左对齐插入点」。
@@ -1303,6 +1321,7 @@ final class CandidateWindow: NSObject {
         panel.setFrameOrigin(frame.origin)
     }
     func hide() {
+        if ImeDiag.enabled, panel.isVisible { ImeDiag.log("candidate hide") }
         themeTimer?.invalidate()
         themeTimer = nil
         panel.orderOut(nil)
@@ -1313,8 +1332,8 @@ final class CandidateWindow: NSObject {
 
     /// 「可见的候选窗必须有内容，而且宿主仍然需要我们」。
     ///
-    /// 面板是 `.popUpMenu` 层、`hidesOnDeactivate = false`、`.canJoinAllSpaces`——这几个属性是候选窗必须的
-    /// （IMK 进程长期不是 active app），但也意味着**任何漏掉 `hide()` 的路径都会永久浮在桌面上**，
+    /// 面板是 `.popUpMenu` 层、`hidesOnDeactivate = false`、`.moveToActiveSpace` + `.fullScreenAuxiliary`——这几个属性是候选窗必须的
+    /// （IMK 进程长期不是 active app，而且要能进别人的原生全屏 Space，报告 333），但也意味着**任何漏掉 `hide()` 的路径都会永久浮在桌面上**，
     /// 用户点它、切输入源、宿主失焦都不会自己消失（2026-11-20 真机取证：layer 101、进程未卡死）。
     ///
     /// 因此这里给三条彼此冗余的兜底，任一条成立就不会漏：
@@ -1332,8 +1351,11 @@ final class CandidateWindow: NSObject {
     @discardableResult
     func enforceVisibilityInvariant() -> Bool {
         guard panel.isVisible else { return false }
-        let stranded = renderedCount == 0 || shouldStayVisible?() == false
-        guard stranded else { return false }
+        let empty = renderedCount == 0
+        let stays = shouldStayVisible?() ?? true
+        guard empty || !stays else { return false }
+        ImeDiag.log("candidate hidden by invariant empty=\(empty) stays=\(stays) "
+            + "onActiveSpace=\(panel.isOnActiveSpace) front=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
         themeTimer?.invalidate()
         themeTimer = nil
         panel.orderOut(nil)

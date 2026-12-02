@@ -176,7 +176,9 @@ final class StateHUDController {
         panel.isFloatingPanel = true
         panel.level = .popUpMenu
         panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        // 与候选窗同一套理由（报告 333）：`.fullScreenAuxiliary` 才能进别人的全屏 Space，
+        // `.moveToActiveSpace` 才能保证每次显示都在当前 Space；`.stationary` 会把面板钉在旧 Space。
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true

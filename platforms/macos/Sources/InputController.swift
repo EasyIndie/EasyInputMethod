@@ -555,24 +555,9 @@ final class LampyrisInputController: IMKInputController {
 
     /// 诊断开关（默认关闭）：`launchctl setenv LAMPYRIS_HUD_DIAG 1` 后重启宿主，
     /// 光标矩形解析过程写入 `$TMPDIR/lampyris-hud-diag.log`，用于真机定位 HUD 偏移。
-    static var hudDiagEnabled: Bool {
-        if ProcessInfo.processInfo.environment["LAMPYRIS_HUD_DIAG"] != nil { return true }
-        // 文件开关：宿主由 launchd 拉起，`launchctl setenv` 不总能传进来（报告219/220）。
-        let marker = ImePaths.supportDirectory()?.appendingPathComponent("hud-diag")
-        return marker.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-    }
+    static var hudDiagEnabled: Bool { ImeDiag.enabled }
 
-    static func hudDiag(_ message: String) {
-        let path = NSTemporaryDirectory() + "lampyris-hud-diag.log"
-        let line = "[hud] " + message + "\n"
-        if let handle = FileHandle(forWritingAtPath: path) {
-            handle.seekToEndOfFile()
-            handle.write(Data(line.utf8))
-            try? handle.close()
-        } else {
-            try? line.write(toFile: path, atomically: true, encoding: .utf8)
-        }
-    }
+    static func hudDiag(_ message: String) { ImeDiag.log(message) }
 
     private func candidateStatus() -> CandidateStatus {
         CandidateStatus(
