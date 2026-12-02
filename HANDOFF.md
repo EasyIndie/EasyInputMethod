@@ -1,7 +1,10 @@
 ## 0. 元信息
 
-- 更新：2026-12-03 / pi（**air 本机**）。阶段：**1.4.3 / build 51 签名候选已真机验收 PASS**——范围只有
-  **候选窗全屏 Space 归属修复**（ADR-392 / 报告 333）；剩余动作是 tag `v1.4.3` → Release → Pages → 回填身份。
+- 更新：2026-12-03 / pi（**air 本机**）。阶段：**1.4.3 / build 51 已发布**（tag `v1.4.3` → `6a29b0a`）。
+- 本版内容：**候选窗/HUD 的 Space 归属修复**（ADR-392，报告 333）——全屏 App 里候选窗不显示。输入行为、码表、词库、配置、隐私口径零改动。
+- 发布身份：ZIP `a248fe11…`（= 验收候选同一文件）、执行 `e83b1d3b…`、DMG `e5c2718e…`（公证+装订）、
+  appcast `be837e0c…`（`sparkle:version=51`）、Release run `46960313777`、Pages run `46962394077`、站点回读 **`v1.4.3 · 构建 51`**。
+- **待你走一次真实下载安装**（P0-7 收尾）：DMG 顶层三样 / 安装流程 / 更新程序双击出窗口。
 - 上一版内容（1.4.2 / build 50）：DMG 顶层只留「安装/卸载/说明」，本体与更新程序作载荷（ADR-391）；
   更早 1.4.1 / 49 = 四处安装体验修复（ADR-390）。
 - 本版内容：**LWS-86 1.0 转正**（S-1 数据包随 Release / S-2 站点标准页 / S-3 独立实现验证 / S-4 转正）+
@@ -39,7 +42,7 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2 / Xcode 27，用户 `joker`；已有辅助功能/事件投递权限；外接 LG HDR 4K） | **本地 dev 包**（ad-hoc，`platforms/macos/build/Lampyris.app`）：装机执行 **`c31d98a248d1be3c…`**（提交 `8381523`；用户在其上复验全屏候选窗 **PASS**）。此前为 1.4.2/50 发布包（执行 `fba74cb6…`） | config `52af2b90…`（mode=mixed / punctuation=chinese / half / simplified，显式 hotkey 8 项）、词库 2,523 行（换包未动数据）；输入源 `Lampyris.default` 已启用并选中；诊断开关 `~/Library/Application Support/Lampyris/hud-diag` 开着 | **回滚**：`~/Library/Application Support/Lampyris/dev-backup/Lampyris-1.4.2-release.app`（= 1.4.2/50 发布包）；另 `uninstalled/` 保留最近两份 |
+| **air**（arm64 / macOS 27.2 / Xcode 27，用户 `joker`；已有辅助功能/事件投递权限；外接 LG HDR 4K） | **1.4.3 / build 51**（签名候选 = Release ZIP 内同一二进制）：执行 **`e83b1d3b22352920…`**，`SOURCE-COMMIT` = `6a29b0a`；2026-12-03 装机并真机验收全屏候选窗 **PASS**（诊断日志 1391 次 `candidate show` 全部 `onActiveSpace=true`） | config `52af2b90…`（mode=mixed / punctuation=chinese / half / simplified，显式 hotkey 8 项）、词库 2,523 行（换包未动数据）；输入源 `Lampyris.default` 已启用并选中；诊断开关 `~/Library/Application Support/Lampyris/hud-diag` 开着 | **回滚**：`~/Library/Application Support/Lampyris/dev-backup/Lampyris-1.4.2-release.app`（= 1.4.2/50 发布包）；另 `uninstalled/` 保留最近两份 |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 ## 2. 本轮完成
@@ -91,11 +94,9 @@
 
 ## 3. 未决
 
-- **1.4.3 待发（报告 333 / ADR-392）**：`main` = `6a29b0a`（PR #366），签名候选 ZIP `a248fe11…`、执行 `e83b1d3b…`，
-  已装在本机（1.4.3/51，`SOURCE-COMMIT` 核对一致）；用户 2026-12-03 复验飞书/Herdr 全屏候选窗、全屏往返、HUD、
-  窗口态回归 **PASS**，诊断日志 1391 次 `candidate show` 全部 `onActiveSpace=true`。
-  剩：打签名 tag `v1.4.3` → Release（ZIP/DMG/appcast）→ Pages 回读 → 回填发布稿身份；
-  再让用户走一次真实下载安装，收掉 1.4.2 遗留 P0-7（DMG 三样 / 更新程序双击）。
+- **1.4.3 只剩用户侧收尾（P0-7）**：请用户走一次**真实下载安装**（产品页 → DMG → 安装萤火虫），确认
+  DMG 顶层只有「安装/卸载/说明」三样、安装流程正常、更新程序双击出窗口。通过后 P0-6/P0-7 一并关闭。
+- **dev 与 main**：`main` = `6a29b0a`（1.4.3 发布提交），`dev` 比 main 多发布记录提交；下一个改动开始时照常从 dev 迭代。
 - **2026-12-03 环境事件（非产品缺陷，已恢复）**：验收期间状态栏图标点击全部无反应（含 WiFi/月亮），
   `ControlCenter`/`Dock`/`TextInputMenuAgent` 重启与菜单栏偏好重建均无效，三点进程都 idle、无 error 日志；
   重启设备后恢复。诱因很可能是取证时 `axmenu open` 打开输入法菜单后未正常关闭（菜单栏跟踪态）。
@@ -140,12 +141,11 @@ R-1 只报出两处**探针**口径问题（ADR-389），产品侧未发现需�
 
 ## 4. 下一步
 
-**当前（2026-12-03，1.4.3 / build 51 候选已验收）**：
+**当前（2026-12-03，1.4.3 已发布）**：
 
-1. 打 SSH 签名 tag `v1.4.3`（指向 `6a29b0a`，即 Acceptance run `46897986360` 的提交）→ 推 tag → Release 工作流；
-2. 回读 Release 资产（ZIP / DMG / appcast `sparkle:version=51`）与 Pages 站点版本号 → 回填 `docs/releases/1.4.3.md` §1.5；
-3. 让用户走一次真实下载安装，收掉 1.4.2 遗留 P0-7（DMG 三样 / 更新程序双击）；
-4. 之后 air 就停在 1.4.3 正式包上；`dev-backup/` 的 1.4.2 只作回滚点保留。
+1. ~~tag → Release → Pages → 回填身份~~ ✅ 全部完成（run `46960313777` / `46962394077`，站点 `v1.4.3 · 构建 51`）；
+2. **待用户**：真实下载安装一次，收掉 P0-7（DMG 三样 / 安装流程 / 更新程序双击）；
+3. 之后按 `docs/待办与积压.md` 的触发线决定下一版范围；`dev-backup/` 的 1.4.2 只作回滚点保留。
 
 以下为历史列车记录（保留作背景）：
 
@@ -226,6 +226,15 @@ make macos-offline-tests
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-03 / pi（air）：**1.4.3 / build 51 已发布**（tag `v1.4.3` → `6a29b0a`；Release run `46960313777`；
+  站点回读 `v1.4.3 · 构建 51`）。身份：ZIP `a248fe11…`、执行 `e83b1d3b…`、DMG `e5c2718e…`（公证+装订，
+  4/4 bundle 带票据）、appcast `be837e0c…`（`sparkle:version=51`）。发布前用户已在同一候选上复验
+  飞书/Herdr 全屏候选窗、全屏往返、HUD、窗口态回归 PASS，日志 1391 次 `candidate show` 全部 `onActiveSpace=true`。
+  **剩 P0-7**：用户真实下载安装一次（DMG 三样 / 安装流程 / 更新程序双击）。
+  另外当晚遇到一次**状态栏点击全失效**（WindowServer 层，非产品缺陷）：重启 `ControlCenter`/`Dock`/`TextInputMenuAgent`
+  与菜单栏偏好重建都无效，重启设备后恢复；诱因很可能是取证时用 `axmenu open` 打开输入法菜单后未正常关闭
+  （见报告 333 §5）。
 
 - 2026-12-02 / pi（air）：**1.4.3 / build 51 候选**：全屏 App 里候选窗不显示 → 修复并真机 PASS（ADR-392 / 报告 333）。
   现象：飞书、Herdr **原生全屏** + 屏幕最下方输入框，字能打进去、候选框不出现；退出全屏再进全屏有时恢复。
