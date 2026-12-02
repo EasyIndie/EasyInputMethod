@@ -1,7 +1,7 @@
 ## 0. 元信息
 
-- 更新：2026-12-02 / pi（**air 本机**）。阶段：**1.4.2 / build 50 已发布**；`dev` 上待发的内容是
-  **候选窗全屏 Space 归属修复**（ADR-392 / 报告 333，dev 包已真机 PASS，等正式候选包）。
+- 更新：2026-12-02 / pi（**air 本机**）。阶段：**1.4.3 / build 51 候选**——范围只有
+  **候选窗全屏 Space 归属修复**（ADR-392 / 报告 333）；`dev → main` PR 与正式候选包是本轮剩余动作。
 - 上一版内容（1.4.2 / build 50）：DMG 顶层只留「安装/卸载/说明」，本体与更新程序作载荷（ADR-391）；
   更早 1.4.1 / 49 = 四处安装体验修复（ADR-390）。
 - 本版内容：**LWS-86 1.0 转正**（S-1 数据包随 Release / S-2 站点标准页 / S-3 独立实现验证 / S-4 转正）+
@@ -39,7 +39,7 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2 / Xcode 27，用户 `joker`；已有辅助功能/事件投递权限；外接 LG HDR 4K） | **本地 dev 包**（ad-hoc，`platforms/macos/build/Lampyris.app`）：当前装机执行 **`84ef99866fbfac85…`**（提交 `7c5d4f2` 重建，`SOURCE-COMMIT` 已核对）；用户真机 PASS 跑在其前一个同源构建 `0e54bc5ed2995d71…` 上（只差注释/行号）。此前为 1.4.2/50 发布包（执行 `fba74cb6…`） | config `52af2b90…`（mode=mixed / punctuation=chinese / half / simplified，显式 hotkey 8 项）、词库 2,523 行（换包未动数据）；输入源 `Lampyris.default` 已启用并选中；诊断开关 `~/Library/Application Support/Lampyris/hud-diag` 开着 | **回滚**：`~/Library/Application Support/Lampyris/dev-backup/Lampyris-1.4.2-release.app`（= 1.4.2/50 发布包）；另 `uninstalled/` 保留最近两份 |
+| **air**（arm64 / macOS 27.2 / Xcode 27，用户 `joker`；已有辅助功能/事件投递权限；外接 LG HDR 4K） | **本地 dev 包**（ad-hoc，`platforms/macos/build/Lampyris.app`）：装机执行 **`c31d98a248d1be3c…`**（提交 `8381523`；用户在其上复验全屏候选窗 **PASS**）。此前为 1.4.2/50 发布包（执行 `fba74cb6…`） | config `52af2b90…`（mode=mixed / punctuation=chinese / half / simplified，显式 hotkey 8 项）、词库 2,523 行（换包未动数据）；输入源 `Lampyris.default` 已启用并选中；诊断开关 `~/Library/Application Support/Lampyris/hud-diag` 开着 | **回滚**：`~/Library/Application Support/Lampyris/dev-backup/Lampyris-1.4.2-release.app`（= 1.4.2/50 发布包）；另 `uninstalled/` 保留最近两份 |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 ## 2. 本轮完成
@@ -91,9 +91,10 @@
 
 ## 3. 未决
 
-- **候选窗全屏修复待随下一版发布（报告 333 / ADR-392）**：只在 ad-hoc dev 包（执行 `0e54bc5e…` / 提交构建 `84ef9986…`）上真机 PASS，
-  必须用正式公证候选包按报告 333 §1 四项再验一遍；发布后再把 air 的 `~/Library/Input Methods`
-  从 dev 包换回正式包（dev 包换正式包的清路径：移除输入源 → 拷包 → 重新添加）。
+- **1.4.3 待发（报告 333 / ADR-392）**：修复已在 ad-hoc dev 包（提交 `8381523`，执行 `c31d98a2…`）上真机 PASS；
+  正式公证候选包出包后，只需按 `docs/releases/1.4.3.md` §3 复验受影响路径（全屏候选窗 + HUD + 全屏往返），
+  顺带覆盖 1.4.2 遗留 P0-7（真实下载安装 DMG 三样 / 更新程序双击）。发布后把 air 从 dev 包换回 1.4.3 正式包
+  （移除输入源 → 拷包 → 重新添加）。
 - **P0-6 已关闭（2026-11-23）**：ADR-390 的四处修复已在 1.4.1 上用干净普通帐户真机 PASS（`docs/releases/1.4.1.md` §4）。
   当前无阻塞；`docs/待办与积压.md` §2 的 P0/P1 段已清空，下一版范围按该文件 P2 触发线决定。
 - **1.4.2 已发布，待真机复验（P0-7）**：确认 DMG 顶层只有「安装/卸载/说明」、安装全流程正常、更新程序双击出窗口。
@@ -134,11 +135,12 @@ R-1 只报出两处**探针**口径问题（ADR-389），产品侧未发现需�
 
 ## 4. 下一步
 
-**当前（2026-12-02，候选窗全屏修复之后）**：
+**当前（2026-12-02，1.4.3 / build 51 候选）**：
 
-1. 待你决定：开 `dev → main` PR，把 ADR-392 / 报告 333 / 本轮代码合入 `main`（仅一个 bug fix，无行为面变更）；
-2. 出正式公证候选包（下一 build），按报告 333 §1 四项复验飞书/Herdr 全屏；
-3. 复验通过后把 air 从 dev 包换回正式包（`dev-backup` 只用于回滚，不是长期状态）。
+1. `dev → main` PR（merge commit，`--match-head-commit`）→ 合入后 dev 快进同步；
+2. main push 触发 Acceptance 出签名候选包 → 回填 `docs/releases/1.4.3.md` §1.5 身份 → 用户按 §3 复验；
+3. 复验 PASS → 打 `v1.4.3` → Release（ZIP/DMG/appcast）→ Pages → 站点回读；
+4. 发布后把 air 从 dev 包换回 1.4.3 正式包（`dev-backup` 只用于回滚）。
 
 以下为历史列车记录（保留作背景）：
 
@@ -220,7 +222,7 @@ make macos-offline-tests
 
 ## 9. 会话日志（最近）
 
-- 2026-12-02 / pi（air）：**全屏 App 里候选窗不显示 → 修复并真机 PASS（ADR-392 / 报告 333）**。
+- 2026-12-02 / pi（air）：**1.4.3 / build 51 候选**：全屏 App 里候选窗不显示 → 修复并真机 PASS（ADR-392 / 报告 333）。
   现象：飞书、Herdr **原生全屏** + 屏幕最下方输入框，字能打进去、候选框不出现；退出全屏再进全屏有时恢复。
   根因：候选窗面板带 `.stationary`（SDK 语义“像桌面窗口一样定住”），`orderFront` 后 `isVisible=true` 但
   `onActiveSpace=false`——面板被留在旧 Space；真机日志里 Herdr（`true`）与飞书（`false`）正好对照。

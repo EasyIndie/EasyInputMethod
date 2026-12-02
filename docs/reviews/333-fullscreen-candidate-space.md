@@ -49,7 +49,7 @@
 | 设备 / 系统 / SDK | air：Apple M1 / macOS 26.2（27.2.1，build 26B131）/ Xcode 27 |
 | 显示器 | 内建 1440×900@2x（主屏）+ LG HDR 4K 1920×1080（外接，位于上方，AppKit `(-259,900)`) |
 | 验收包 | **dev 包**（ad-hoc 签名，`platforms/macos/build/Lampyris.app`），执行 `0e54bc5ed2995d71…`（源码 `0aaafe3` + 本轮改动）——用户真机 PASS 跑在这个包上 |
-| 提交后同源重建 | 代码提交 `70d425e` 重建 → 执行 `84ef99866fbfac85…`，已换装到本机；与上述验收包只差注释/行号（代码生成相同） |
+| 提交构建（当前装机） | 提交 `8381523` 构建 → 执行 `c31d98a248d1be3c…`（`SOURCE-COMMIT` = `8381523`）；用户 2026-12-02 在其上复验飞书/Herdr 全屏 **PASS**。`84ef9986…` 是同一源码更早一次构建，与验收包只差注释/行号 |
 | 回滚点 | `~/Library/Application Support/Lampyris/dev-backup/Lampyris-1.4.2-release.app`（执行 `fba74cb6…` = 1.4.2/50 发布包） |
 | 配置 / 词库 | 未改动（`config.toml` 52af2b90…、词库行数不变）；诊断文件开关 `~/Library/Application Support/Lampyris/hud-diag` 本来就开着 |
 | 输入源（验收后） | `cn.jokerhub.inputmethod.Lampyris.default` 已选中 |

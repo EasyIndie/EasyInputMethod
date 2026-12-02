@@ -5,7 +5,24 @@
 > 2026-11-06 对账过一轮：把已完成但未勾的行补齐（IT-15 / IT-22 / IT-23 / IT-25 / UI04-05 等），
 > 仍未勾的只剩「确实没做」或「待裁定」两类。发布流程里的勾选对账见 §发布对账。
 
-## 当前发布列车：1.4.2 开发中（DMG 布局收敛，ADR-391）
+## 当前发布列车：1.4.3 开发中（全屏候选窗 Space 归属修复，ADR-392）
+
+> 范围来源：用户真机反馈——飞书/Herdr **原生全屏** + 屏幕最下方输入框，字能打进去、候选框不出现（报告 333）。
+> 引擎、码表、词库、配置、隐私口径零改动。
+
+- [x] **F-1 根因定位**：面板带 `.stationary`，`orderFront` 后 `isVisible=true` 但 `onActiveSpace=false`
+      （真机日志 Herdr `true` / 飞书 `false` 对照）；补 `.fullScreenAuxiliary` 后飞书仍失败 → 真正原因是 `.stationary`。
+- [x] **F-2 修复**：候选窗与状态 HUD 的 collectionBehavior 改为 `[.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]`。
+- [x] **F-3 诊断**：`ImeDiag` 收口诊断开关；候选窗 `show/hide/不变量收窗` 记录 `isVisible/onActiveSpace/frame/front`。
+- [x] **F-4 回归**：候选窗离屏用例新增 collectionBehavior 断言；`make verify` 全绿、离线 74 文件 / 377 例 PASS。
+- [x] **F-5 dev 包真机复验**：飞书/Herdr 全屏、全屏↔非全屏来回切、窗口态回归 **PASS**（ad-hoc dev 包）。
+- [x] **1.4.3 版本号**：`Cargo.toml` 1.4.2 → 1.4.3、`packaging/build-number` 50 → 51。
+- [ ] **1.4.3 候选与验收**：`dev → main` merge commit → Acceptance 出签名包 → 按 `docs/releases/1.4.3.md` §3 复验。
+- [ ] **1.4.3 tag → Release**：`v1.4.3` → Release run 成功；ZIP/DMG/appcast 身份回填发布稿。
+- [ ] **1.4.3 站点上线**：Pages 回读 `v1.4.3 · 构建 51`。
+- [ ] **换回正式包**：发布后把本机 `~/Library/Input Methods` 从 dev 包换回 1.4.3 正式包（`dev-backup` 只作回滚）。
+
+## 上一列车：1.4.2 已发布（2026-11-23；DMG 布局收敛，ADR-391）
 
 > 范围来源：1.4.1 真机 PASS 后剩下的交互陷阱——DMG 顶层摆着双击没反应的背景程序 `Lampyris.app`。
 
