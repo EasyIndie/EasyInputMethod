@@ -71,3 +71,5 @@
 | [329](329-candidate-1.3.3-acceptance.md) | 1.3.3/46 候选真机验收：面板复现路径 0.6 s 自愈、题库增量 1.95 MiB、整套 PASS；练习窗口 ~15 MiB 转 P1-M2 |
 | [330](330-practice-window-memory.md) | 练习窗口内存（P1-M2）：开窗 +15.7、键位图 +19.1（真机）、关窗回收 ~8、反复开关不增长；旧口径「关窗回落」作废（ADR-387）；1.3.4 候选整套 PASS |
 | [331](331-1.4.0-acceptance-and-reliability.md) | 1.4.0 候选整套 PASS（30/30、堆 21.4 MiB、0 外联）+ R-1 体检（30 min 久用、睡眠唤醒、双屏、扩展档 48.4 MiB）；抓到两处**探针**口径错误并修好（ADR-389） |
+| [332](332-install-experience-fixes.md) | 安装体验四处修复（xcrun 依赖、更新程序双击、安装器窗口裁切、四个 app 图标）→ 1.4.1/49 真机 PASS；DMG 顶层只留安装/卸载/说明（ADR-390/391，1.4.2/50） |
+| [333](333-fullscreen-candidate-space.md) | 全屏 App（飞书/Herdr）里候选窗不显示：`.stationary` 把面板钉在旧 Space，`isVisible=true onActiveSpace=false`；改 `.moveToActiveSpace` + `.fullScreenAuxiliary`，真机 PASS（ADR-392） |

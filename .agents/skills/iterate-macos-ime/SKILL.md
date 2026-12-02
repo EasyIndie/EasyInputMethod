@@ -102,6 +102,10 @@ swift tools/macos-probe/bin/../tissrc list > "$E/99-restore.txt"   # 还原后�
 - 矩形必须落在屏内（终端可能返回翻转/像素坐标）。
 - 定位偏移可疑时开诊断：`launchctl setenv LAMPYRIS_HUD_DIAG 1` → 重启宿主 → 读 `$TMPDIR/lampyris-hud-diag.log`
   （记录每次 `line<i>` / `first<i>` / `pick`，用完 `launchctl unsetenv LAMPYRIS_HUD_DIAG`）。
+- **候选窗也有日志（报告 333）**：同一份文件里看 `candidate show`（含 `screen` / `caret` / `frame` /
+  `isVisible` / `onActiveSpace` / `level` / `front`）、`candidate hide`、`candidate hidden by invariant`。
+  “字能打进去但候选框不见”先看 `onActiveSpace=false`——那是 Space 归属问题，不是锚点问题；
+  锚点解析失败只会写 `caret fallback=…`（那时面板会在鼠标/上一次位置附近，而不是消失）。
 
 ## 6. 发布验收（必须注销）
 
