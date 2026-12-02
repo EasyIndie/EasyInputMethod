@@ -20,7 +20,7 @@
 - [x] **1.4.3 合入 main**：PR #366 merge commit `6a29b0a`；`dev` 已快进同步。
 - [x] **1.4.3 签名候选包**：Acceptance run `46897986360` success（`runner=macos-15`）；ZIP `a248fe11…`、
       执行 `e83b1d3b…`、`SOURCE-COMMIT` = `6a29b0a`；签名/公证/装订/spctl 全部核对通过。
-- [ ] **1.4.3 候选真机验收**：装上签名候选包，按 `docs/releases/1.4.3.md` §3 复验（全屏候选窗 + HUD + 全屏往返 + 安装三项）。
+- [x] **1.4.3 候选真机验收**：签名候选（`6a29b0a` / 执行 `e83b1d3b…`）装在本机，用户复验飞书/Herdr 全屏候选窗、全屏↔非全屏往返、HUD、窗口态回归 **PASS**（2026-12-03）；安装三项（DMG 三样 / 更新程序双击）在 tag 后走真实下载一并验。
 - [ ] **1.4.3 tag → Release**：`v1.4.3` → Release run 成功；ZIP/DMG/appcast 身份回填发布稿。
 - [ ] **1.4.3 站点上线**：Pages 回读 `v1.4.3 · 构建 51`。
 - [ ] **换回正式包**：发布后把本机 `~/Library/Input Methods` 从 dev 包换回 1.4.3 正式包（`dev-backup` 只作回滚）。
