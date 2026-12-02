@@ -39,8 +39,13 @@ guard !window.permitsKeyboardFocusForTesting, area.contains(window.frame),
       window.candidateAccessibilityLabelsForTesting[0].contains("五笔"),
       window.candidateAccessibilityLabelsForTesting[1].contains("拼"),
       window.candidateFontForTesting(at: 0)?.pointSize == 17,
-      window.candidateFontForTesting(at: 0) != window.candidateFontForTesting(at: 1)
-else { fail("minimal body/source accessibility/font/focus") }
+      window.candidateFontForTesting(at: 0) != window.candidateFontForTesting(at: 1),
+      // 报告 333：候选窗必须能进别人的原生全屏 Space，且每次显示都挪到当前活跃 Space。
+      // （`.stationary` 不行：语义是“像桌面窗口一样定住”，会把面板钉在旧 Space。）
+      window.collectionBehaviorForTesting.contains(.fullScreenAuxiliary),
+      window.collectionBehaviorForTesting.contains(.moveToActiveSpace),
+      !window.collectionBehaviorForTesting.contains(.stationary)
+else { fail("minimal body/source accessibility/font/focus/fullscreen join") }
 // Hover must not create a second filled selection beside keyboard focus.
 for appearance in [NSAppearance.Name.aqua, .darkAqua] {
     let focused = CandidateLabel(labelWithString: "1 你")
