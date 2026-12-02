@@ -49,7 +49,8 @@
 | 设备 / 系统 / SDK | air：Apple M1 / macOS 26.2（27.2.1，build 26B131）/ Xcode 27 |
 | 显示器 | 内建 1440×900@2x（主屏）+ LG HDR 4K 1920×1080（外接，位于上方，AppKit `(-259,900)`) |
 | 验收包 | **dev 包**（ad-hoc 签名，`platforms/macos/build/Lampyris.app`），执行 `0e54bc5ed2995d71…`（源码 `0aaafe3` + 本轮改动）——用户真机 PASS 跑在这个包上 |
-| 提交构建（当前装机） | 提交 `8381523` 构建 → 执行 `c31d98a248d1be3c…`（`SOURCE-COMMIT` = `8381523`）；用户 2026-12-02 在其上复验飞书/Herdr 全屏 **PASS**。`84ef9986…` 是同一源码更早一次构建，与验收包只差注释/行号 |
+| 提交构建（dev 包） | 提交 `8381523` 构建 → 执行 `c31d98a248d1be3c…`；用户真机 **PASS** |
+| 签名候选包（最终验收） | `main` = `6a29b0a`（PR #366）→ Acceptance run `46897986360`（`runner=macos-15`）→ ZIP `a248fe11…`、执行 `e83b1d3b…`；公证 + 装订 + `spctl` = `Notarized Developer ID`。用户 2026-12-03 在其上复验 **PASS** |
 | 回滚点 | `~/Library/Application Support/Lampyris/dev-backup/Lampyris-1.4.2-release.app`（执行 `fba74cb6…` = 1.4.2/50 发布包） |
 | 配置 / 词库 | 未改动（`config.toml` 52af2b90…、词库行数不变）；诊断文件开关 `~/Library/Application Support/Lampyris/hud-diag` 本来就开着 |
 | 输入源（验收后） | `cn.jokerhub.inputmethod.Lampyris.default` 已选中 |
@@ -62,6 +63,7 @@
 | 全屏里 HUD 有时也不出现 | 产品：同一份 collectionBehavior | `StateHUD` 同步改为同一组合 | 真机（Herdr 全屏 Shift 有胶囊）PASS |
 | 「不显示」现场无法判断是没显示还是放错 Space | 探针：`AXWindows` 只看得到 `isVisible`，看不到 Space 归属 | `ImeDiag` 收口诊断开关（`Config.swift`），候选窗 `show/hide/不变量收窗` 都写 `onActiveSpace`/`frame`/`front` | 本轮靠它定位 |
 | 真机崩溃/卡顿 | 无 | — | — |
+| 验收期间状态栏图标点击全部无反应（含 WiFi/月亮） | **环境**：菜单栏点击判定在 WindowServer；`ControlCenter`/`Dock`/`TextInputMenuAgent` 全部重启、菜单栏偏好重建均无效，三点都 idle、无 error 日志。诱因很可能是取证时用 `axmenu open` 打开输入法菜单后没正常关闭，菜单栏进入跟踪态 | 重启设备后立即恢复；重启前已用 `killall ControlCenter/Dock/TextInputMenuAgent` + 菜单栏偏好重建穷尽非破坏手段 | 重启后点击正常；与 1.4.3 改动无关（本次只改两个面板的 Space 归属与诊断日志） |
 
 ## 6. 待做
 

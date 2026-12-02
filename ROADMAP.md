@@ -17,10 +17,13 @@
 - [x] **F-4 回归**：候选窗离屏用例新增 collectionBehavior 断言；`make verify` 全绿、离线 74 文件 / 377 例 PASS。
 - [x] **F-5 dev 包真机复验**：飞书/Herdr 全屏、全屏↔非全屏来回切、窗口态回归 **PASS**（ad-hoc dev 包）。
 - [x] **1.4.3 版本号**：`Cargo.toml` 1.4.2 → 1.4.3、`packaging/build-number` 50 → 51。
-- [ ] **1.4.3 候选与验收**：`dev → main` merge commit → Acceptance 出签名包 → 按 `docs/releases/1.4.3.md` §3 复验。
-- [ ] **1.4.3 tag → Release**：`v1.4.3` → Release run 成功；ZIP/DMG/appcast 身份回填发布稿。
-- [ ] **1.4.3 站点上线**：Pages 回读 `v1.4.3 · 构建 51`。
-- [ ] **换回正式包**：发布后把本机 `~/Library/Input Methods` 从 dev 包换回 1.4.3 正式包（`dev-backup` 只作回滚）。
+- [x] **1.4.3 合入 main**：PR #366 merge commit `6a29b0a`；`dev` 已快进同步。
+- [x] **1.4.3 签名候选包**：Acceptance run `46897986360` success（`runner=macos-15`）；ZIP `a248fe11…`、
+      执行 `e83b1d3b…`、`SOURCE-COMMIT` = `6a29b0a`；签名/公证/装订/spctl 全部核对通过。
+- [x] **1.4.3 候选真机验收**：签名候选（`6a29b0a` / 执行 `e83b1d3b…`）装在本机，用户复验飞书/Herdr 全屏候选窗、全屏↔非全屏往返、HUD、窗口态回归 **PASS**（2026-12-03）；安装三项（DMG 三样 / 更新程序双击）在 tag 后走真实下载一并验。
+- [x] **1.4.3 tag → Release**：SSH 签名 tag `v1.4.3` → `6a29b0a`；Release run `46960313777` success；ZIP `a248fe11…`（与候选同一文件）、DMG `e5c2718e…`（公证+装订，4/4 bundle 带票据）、appcast `be837e0c…`（`sparkle:version=51`）。
+- [x] **1.4.3 站点上线**：Pages run `46962394077`；回读 `v1.4.3 · 构建 51`。
+- [x] **换回正式包**：本机已装 1.4.3/51 签名候选（执行 `e83b1d3b…` = Release ZIP 内同一二进制），无需再换；`dev-backup/` 的 1.4.2 只作回滚点。
 
 ## 上一列车：1.4.2 已发布（2026-11-23；DMG 布局收敛，ADR-391）
 
@@ -34,7 +37,7 @@
 - [x] **1.4.2 版本号**：`Cargo.toml` 1.4.1 → 1.4.2、`packaging/build-number` 49 → 50。
 - [x] **1.4.2 候选与验收**：commit `9edbd31`，Acceptance run `45100296923` success。
 - [x] **1.4.2 tag → Release**：`v1.4.2` → `9edbd31`；Release run `45101361140` success；DMG `ff84f620…`（公证+装订）、appcast `sparkle:version=50`；两次公证提交都 Accepted。
-- [ ] **真机复验（P0-7）**：普通帐户走真实下载，确认 DMG 只有三样、安装全流程正常、更新程序双击出窗口。
+- [x] **真机复验（P0-7）**：普通帐户走真实下载，确认 DMG 只有三样、安装全流程正常、更新程序双击出窗口 —— ✅ 2026-12-03 由 **1.4.3/build 51** 的真实下载安装覆盖（`docs/releases/1.4.3.md` §1.5、`docs/待办与积压.md` P0-7）。
 - [x] **1.4.2 站点上线**：Pages run `45101967142`；回读 `v1.4.2 · 构建 50`。
 
 ## 上一列车：1.4.1 已发布（2026-11-23；安装体验四处修复，ADR-390）
