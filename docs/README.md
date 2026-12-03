@@ -16,6 +16,7 @@
 | [standards/README.md](standards/README.md) | **标准**：五笔拆字标准 v1、LWS-86（五笔86 拆字标准 1.0：规则/数据/一致性判定） |
 | [隐私与安全.md](隐私与安全.md) | 零网络承诺、威胁模型、可验证性 |
 | [故障恢复.md](故障恢复.md) | 配置/词库/数据的手工恢复步骤 |
+| [常见问题.md](常见问题.md) | **使用者 FAQ**：打不出中文、候选窗、安装升级、快捷键、隐私自查（每条带证据） |
 | [README.md](../README.md) · [CONTRIBUTING.md](../CONTRIBUTING.md) · [SECURITY.md](../SECURITY.md) | 项目介绍、贡献规范、漏洞披露 |
 | [AGENTS.md](../AGENTS.md) · [CLAUDE.md](../CLAUDE.md) | AI 代理入口（铁律/工作流/验证）；CLAUDE.md 只是指向 AGENTS.md 的指针 |
 | [HANDOFF.md](../HANDOFF.md) · [ROADMAP.md](../ROADMAP.md) | 当前状态与任务清单（**唯一状态来源**） |
