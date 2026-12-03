@@ -227,6 +227,13 @@ make macos-offline-tests
 
 ## 9. 会话日志（最近）
 
+- 2026-12-04 / pi（air）：**装机中文输入全失效的排障（非产品缺陷，零代码改动）**——`07:24:21` 最后一次正常上屏后，
+  萤火虫 30 分钟 55 次激活 / 56 次失活、0 次上屏；`ioreg` 显示 `kCGSSessionSecureInputPID=2842` = **Google Chrome**
+  持有 Secure Event Input（系统级禁用所有第三方输入法，Apple 自带 `PAH_Extension` 同样在闪），退出 Chrome 即恢复。
+  叠加：`AppleEnabledInputSources` 在 `07:31:30` 被写成不含萤火虫（已用 TIS 重新选中并回写，`enabled=1`）。
+  已落文档：[`docs/常见问题.md`](docs/常见问题.md)（新建 FAQ）+ [`docs/故障恢复.md`](docs/故障恢复.md) §4.5
+  （诊断命令、日志特征、实测证据）；docs 卫生/同步测试 PASS。
+
 - 2026-12-03 / pi（air）：**1.4.3 / build 51 已发布**（tag `v1.4.3` → `6a29b0a`；Release run `46960313777`；
   站点回读 `v1.4.3 · 构建 51`）。身份：ZIP `a248fe11…`、执行 `e83b1d3b…`、DMG `e5c2718e…`（公证+装订，
   4/4 bundle 带票据）、appcast `be837e0c…`（`sparkle:version=51`）。发布前用户已在同一候选上复验
