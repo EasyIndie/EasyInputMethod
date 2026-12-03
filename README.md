@@ -4,7 +4,16 @@
 
 > 一款**跨平台、开源可审计、默认离线**的中文输入法：核心输入 + 本地「学·练·用」闭环（ADR-324）。
 >
-> **状态：macOS 线上版本为 1.2.1（build 40）；`main` 上已合入 1.2.1 之后的输入体验与学练改进（ADR-324…336），尚未发版。** 当前状态见 [HANDOFF](HANDOFF.md)，待办见 [待办与积压](docs/待办与积压.md)。日常隔离调试运行 `make macos-dev`。
+> **状态：macOS 已发布 1.4.3（build 51，2026-12-03）；Windows / Linux / Android / iOS 尚未开始，本地语音暂不排期。** 当前状态见 [HANDOFF](HANDOFF.md)，下一步见 [待办与积压](docs/待办与积压.md)。日常隔离调试运行 `make macos-dev`。
+
+## 安装（macOS）
+
+1. 从 [最新 Release](https://github.com/EasyIndie/EasyInputMethod/releases/latest) 下载 DMG（Universal，已签名并公证）。
+2. 打开 DMG → 双击「安装萤火虫」→ 按提示安装（写入当前用户目录，已有配置与词库保留）。
+3. 安装器会把萤火虫注册到输入源；若菜单里没有，到「系统设置 → 键盘 → 文字输入 → 输入法」手动添加
+   **中文(简体) → 萤火虫**，再用 ⌃Space 或菜单栏切过去。
+
+升级与卸载都在更新程序窗口里完成（默认保留配置与词库）。打不出中文先看 [常见问题](docs/常见问题.md)。
 
 ## 这是什么
 
@@ -47,10 +56,10 @@
 
   # 从 Release 下载 appcast.xml，取出 sparkle:edSignature 解码为 sig.bin 后：
   openssl pkeyutl -verify -rawin -pubin -inkey pub.pem \
-    -in Lampyris-0.1.0-universal.zip -sigfile sig.bin
+    -in Lampyris-<版本>-universal.zip -sigfile sig.bin
   ```
 
-- 签名 tag 校验**待启用**：提交 `packaging/git-allowed-signers`（允许的 SSH/GPG 签名者）后，Release 工作流会强制 `git tag -v`；详见 [更新发布流程](docs/更新发布流程.md)。
+- 签名 tag 校验**已启用**：`packaging/git-allowed-signers` 已提交允许的 SSH 签名者，Release 工作流会对 tag 执行 `git tag -v`，验签失败即拒绝发布；详见 [更新发布流程](docs/更新发布流程.md)。
 - 多项目密钥统一保管见 [密钥与凭据管理](docs/密钥与凭据管理.md)；大陆网络可配置区域镜像自动回退，见 [更新源与镜像](docs/更新源与镜像.md)。
 
 ## 名字
@@ -66,7 +75,7 @@
 - 下载最新版：<https://github.com/EasyIndie/EasyInputMethod/releases/latest> —— 同一 Release 含二进制包与**对应源码包**（GPL-3.0 §6(d)）。
 - 项目主页（GitHub Pages）：由 `site/` 部署，见仓库 Settings → Pages。
 
-> 仓库**已公开**（GPL-3.0-or-later）；发布由 tag `v*` 触发（**不自动发布**），首版 `v0.1.0` 待打 tag。
+> 仓库**已公开**（GPL-3.0-or-later）；发布由 tag `v*` 触发（**不自动发布**），当前已发布到 `v1.4.3`。
 
 ## 目录
 
@@ -77,9 +86,15 @@ CONTRIBUTING.md    # 贡献规范（DCO / Conventional Commits）
 ROADMAP.md         # 任务清单（带复选框）
 Makefile           # make verify 等规范命令
 .agents/skills/    # Agent Skills（可复用操作流程）
-docs/              # 设计与决策文档
-crates/            # Rust 工作区（P1-M0 创建）
-platforms/ data/ tools/ packaging/ scripts/
+docs/              # 设计与决策文档（索引 docs/README.md）
+crates/            # Rust 工作区（core/table/pinyin/dict/config/ffi/cli/wubi-encoder）
+data/              # 源数据 + sources.toml（许可登记）+ generated/（可复现产物）
+modules/           # 数据模块（hanzi-structure / keymap）及其 spec/tests
+platforms/macos/   # macOS 宿主（Swift + 安装/卸载/更新程序）
+packaging/         # 签名、公证、DMG、appcast、发布校验
+scripts/ tools/    # 验证/构建/派发/取证工具
+site/              # 产品页（GitHub Pages，版本与构建号由 CI 注入）
+fuzz/              # 解析器 fuzz 目标
 ```
 
 ## 文档
@@ -89,11 +104,14 @@ platforms/ data/ tools/ packaging/ scripts/
 | 文档 | 内容 |
 |---|---|
 | [技术方案.md](docs/技术方案.md) | 权威总方案 |
+| [常见问题.md](docs/常见问题.md) | 使用者 FAQ（打不出中文 / 候选窗 / 安装升级 / 隐私自查） |
+| [故障恢复.md](docs/故障恢复.md) | 配置 / 词库 / 输入源的恢复步骤 |
 | [配置架构.md](docs/配置架构.md) | 配置子系统（真值唯一 / 实时生效） |
 | [开发工作流.md](docs/开发工作流.md) | 迭代与 CI 分层（单人 / 团队） |
 | [数据来源与许可.md](docs/数据来源与许可.md) | 数据合规 |
 | [隐私与安全.md](docs/隐私与安全.md) | 安全工程 |
 | [决策记录.md](docs/决策记录.md) | ADR |
+| [待办与积压.md](docs/待办与积压.md) | 下一版范围来源 |
 | [参考与致谢.md](docs/参考与致谢.md) | 借鉴来源 |
 
 ## AI 辅助开发
@@ -104,20 +122,19 @@ platforms/ data/ tools/ packaging/ scripts/
 - **[HANDOFF.md](HANDOFF.md)** —— **跨会话/跨工具交接**：当前状态、下一步、阻塞（每次会话结束更新）。
 - **[CLAUDE.md](CLAUDE.md)** —— 指向 AGENTS.md 的兼容指针（Claude Code）。
 - **[ROADMAP.md](ROADMAP.md)** —— AI 从这里取任务（一次一个）。
-- **`.agents/skills/`** —— 可复用操作流程：`update-handoff`、`add-config-option`、`add-data-source`、`add-engine`、`verify-privacy`（`.claude/skills` 为指向它的软链，供 Claude Code 读取）。
+- **`.agents/skills/`** —— 可复用操作流程：`update-handoff`、`add-config-option`、`add-data-source`、`add-engine`、`iterate-macos-ime`、`verify-privacy`（`.claude/skills` 为指向它的软链，供 Claude Code 读取）。
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** —— 提交规范与铁律。
 - `make verify` —— 提交前的统一验证（格式 / lint / 测试 / 许可 / 隐私断言）。
 
 ## 路线图（摘要）
 
-| 阶段 | 目标 |
+| 平台 / 方向 | 状态 |
 |---|---|
-| **P1** | macOS 上"默认可混输"的完整五笔输入法 |
-| P2 | 拼音体验打磨 + 自研引擎 |
-| P3 | Windows（Rust TSF） |
-| P4 | Linux（Fcitx5） |
-| P5 | Android / iOS |
-| P6 | 本地语音（可选，纯本地） |
+| **macOS** | **已发布 1.4.3**：混合输入、拼音兜底、本地「学·练·用」闭环、签名+公证 DMG |
+| Windows（Rust TSF） | 未开始 |
+| Linux（Fcitx5） | 未开始 |
+| Android / iOS | 未开始 |
+| 本地语音 | 暂不排期（P6 之前不碰） |
 
 ## 许可
 
@@ -126,4 +143,4 @@ GPL-3.0-or-later，见 [LICENSE](./LICENSE)。
 
 ## 项目图标
 
-[图标资产目录](assets/icons/README.md)保留 V1–V5；当前首选 **V4 单线标志**，以简洁线条表达项目定位。
+[图标资产目录](assets/icons/README.md)保留 V1–V5 与菜单比选；当前官方标识为 **官方飞行萤火虫**（菜单 V5 轮廓、满铺底色），应用、安装/卸载/更新程序与菜单栏图标都由它衍生。

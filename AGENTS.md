@@ -8,10 +8,10 @@
 
 ## 0. 当前阶段（必读）
 
-**方案交叉审核已有条件通过，首版功能与历史 MVP 工程收敛已完成，当前按审计归并计划推进可靠性修复及最终发布候选验收。当前状态以 HANDOFF.md 为准。**
+**1.4.3 / build 51 已发布并在真机闭环（P0-6 / P0-7 均关闭）；当前无开放 PR，下一版范围按 `docs/待办与积压.md` 的触发线决定。当前状态以 HANDOFF.md 为准。**
 
-- 审核通过前：**只允许修改文档**，不要创建 `crates/` 下的 Rust 代码。
-- 审核通过后：第一个任务是 `ROADMAP.md` 的 **P1-M0**。
+- 代码已进入实现阶段（`crates/` 自 P1-M0 起存在），任务从 `ROADMAP.md` 或 `docs/tasks/` 的活跃卡取。
+- 改架构/协议/对外行为仍须先写 ADR（见 §8）。
 
 ---
 
@@ -56,9 +56,9 @@
 
 ---
 
-## 4. 仓库地图（计划布局）
+## 4. 仓库地图
 
-> 代码 crate 已在 **P1-M0** 创建。开发调试使用独立 AppKit 窗口（`make macos-preview`）。
+> `crates/` 自 P1-M0 起存在并已发布。日常隔离调试用 `make macos-dev`（`make macos-preview` 是使用真实配置的历史调试窗口）。
 
 ```
 EasyInputMethod/
@@ -77,12 +77,16 @@ EasyInputMethod/
 │   ├── ime-dict/          # 词典格式 + 编译器 + mmap 加载
 │   ├── ime-config/        # 配置子系统（见 docs/配置架构.md）
 │   ├── ime-ffi/           # 窄 C ABI（唯一 unsafe 集中地）
-│   └── ime-cli/           # 开发/测试 CLI + REPL + bench
-├── data/                  # 源数据 + sources.toml（许可登记）
-├── tools/                 # 数据生成脚本（编码器库在 crates/wubi-encoder）
-├── platforms/             # macos / windows / linux / android / ios
-├── packaging/             # 安装包脚本
+│   ├── ime-cli/           # 开发/测试 CLI + REPL + bench
+│   └── wubi-encoder/      # 五笔编码器（码表生成用）
+├── data/                  # 源数据 + sources.toml（许可登记）+ generated/（可复现产物）
+├── modules/               # 数据模块（hanzi-structure / keymap）及 spec/tests
+├── tools/                 # 数据生成/校验脚本（编码器库在 crates/wubi-encoder）
+├── platforms/             # 目前只有 macos/（Swift 宿主 + 安装/卸载/更新程序）
+├── packaging/             # 签名、公证、DMG、appcast、发布校验
 ├── scripts/               # 验证/构建/派发/用量统计脚本
+├── site/                  # 产品页（GitHub Pages；版本/构建号由 CI 注入）
+├── fuzz/                  # 解析器 fuzz 目标
 └── docs/                  # 设计与决策文档（tasks/ 任务卡、experiments/ 用量实验）
 ```
 
@@ -204,6 +208,9 @@ make verify     # = fmt-check + lint + test + deny + verify-no-network
 | 文档 | 内容 |
 |---|---|
 | `HANDOFF.md` | **当前状态**（会话交接，每次会话更新） |
+| `docs/常见问题.md` | **使用者 FAQ**（打不出中文/候选窗/安装升级/快捷键/隐私自查） |
+| `docs/故障恢复.md` | 配置/词库/输入源的手工恢复步骤 |
+| `docs/待办与积压.md` | **下一版范围来源**（P1/P2 触发线与明确不做） |
 | `docs/技术方案.md` | **权威总方案** |
 | `docs/配置架构.md` | 配置子系统 |
 | `docs/数据来源与许可.md` | 数据合规与准入 |

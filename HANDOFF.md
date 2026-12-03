@@ -70,7 +70,7 @@
 | **B0 schema v3（报告 243）** | 占位组件 `null` + 键位推断；修掉 D3 字根按字符解析（空格混入组件、BOM/CRLF）缺陷。 |
 | **13% 结构不一致归因（报告 242）** | 66/512 是两套**分类口径**差异（独体字判杂合、拆法不同、包围），不是数据错误；处置=五笔识别码为权威、IDS 只作校验、差异归档。 |
 | **corpus 数据来源调研（`docs/research/corpus-data-sources.md`）** | 主选 `yi-bai/ids`（MIT）+ Unihan 交叉校验；**不采用** Make Me a Hanzi 的 Arphic 图形、Hanzi Writer、KanjiVG、字典抓取。 |
-| **B0 现状（schema v7，2026-11-15）** | 1,000 字：`full` **928** / `partial` **68** / `unknown` **4**。3,000 字：`full` **2,614** / `partial` **232** / `unknown` **154**；运行时同。标准 v1（ADR-358）+ D2 字形别名归一化（ADR-359）下 `full` 必须通过标准字根/键位校验；98/新世纪仅预留 profile，不实现；报告 280–285。 |
+| **B0 现状（schema v7，2026-12-04 按 `modules/hanzi-structure/corpus/B0-report.json` 对账）** | 1,000 字：`full` **995** / `partial` **1** / `unknown` **4**，占位组件 0。旧 3,000 字表（历史口径）：`full` 2,614 / `partial` 232 / `unknown` 154。运行时学习表为 GB2312 一级 ∪ 简码表 = 5,021 行（`data/generated/B0-runtime.tsv`）。标准 v1（ADR-358）+ D2 字形别名归一化（ADR-359）下 `full` 必须通过标准字根/键位校验；98/新世纪仅预留 profile，不实现；报告 280–285。 |
 
 ### 2.2 发布线（2026-11-05，1.0.0 → 1.1.0/build 38）
 
@@ -95,7 +95,7 @@
 ## 3. 未决
 
 - **1.4.3 已完整闭环**：发布 + 真实下载安装复验全部 PASS，P0-6 / P0-7 关闭，`docs/待办与积压.md` §2 的 P0 段清空。
-- **dev 与 main**：`main` = `6a29b0a`（1.4.3 发布提交），`dev` 比 main 多发布记录提交；下一个改动开始时照常从 dev 迭代。
+- **dev 与 main**：`main` 已含 PR #368（FAQ）；本轮「文档全面对账」提交在 `dev`，随下一个 `dev → main` PR 合入后快进同步。下一个改动从 dev 迭代（规则见 docs/开发工作流.md）。
 - **下一版范围**：按 `docs/待办与积压.md` 的 P2 触发线与新反馈决定；一级外 27 字与 GB2312 二级仍按证据阻塞。
 - **2026-12-03 环境事件（非产品缺陷，已恢复）**：验收期间状态栏图标点击全部无反应（含 WiFi/月亮），
   `ControlCenter`/`Dock`/`TextInputMenuAgent` 重启与菜单栏偏好重建均无效，三点进程都 idle、无 error 日志；
@@ -103,7 +103,7 @@
   记录在报告 333 §5；与 1.4.3 改动无关。
 - **P0-6 已关闭（2026-11-23）**：ADR-390 的四处修复已在 1.4.1 上用干净普通帐户真机 PASS（`docs/releases/1.4.1.md` §4）。
   当前无阻塞；`docs/待办与积压.md` §2 的 P0/P1 段已清空，下一版范围按该文件 P2 触发线决定。
-- **1.4.2 已发布，待真机复验（P0-7）**：确认 DMG 顶层只有「安装/卸载/说明」、安装全流程正常、更新程序双击出窗口。
+- **1.4.2 已发布（P0-7 已由 1.4.3 真实下载安装覆盖关闭，2026-12-03）**：DMG 顶层三样、安装全流程、更新程序双击均确认。
 - **已知 CI 抖动（2026-11-23，未修）**：`packaging/macos/tests/test-sandbox-config.py` 在 runner 上偶发
   `open -W` 失败（`kevent() failed: No such process`），重跑即绿；如需彻底修，可给该测试加重试或改用 `open -g` + 轮询。
 
@@ -226,6 +226,13 @@ make macos-offline-tests
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-04 / pi（air）：**文档全面对账（零代码改动）**——README 还在写“线上 1.2.1 / build 40”、`v0.1.0 待打 tag`、
+  “签名 tag 校验待启用”；同步修正 AGENTS §0/§4（阶段停在“审核后第一个任务 P1-M0”）、技术方案状态、ROADMAP 列车标题、
+  待办头部（1.3.1/44 → 1.4.3/51）、更新发布流程（§2.5 已启用、PR #142 已随 v1.3.0 发布）、隐私文档的可复现命令
+  （不存在的 `scripts/reproduce.sh` → `platforms/macos/tests/run-repro.sh`）、配置架构的 `full_width` 布尔示例与“共 7 项”、
+  结构库当前家底（对齐 `B0-report.json` schema v7）、数据 D8（ADR-380 不做）、MVP 验收标准“仍在推进”；
+  并把已完成的 `T-STD86.md` 按规矩 `git mv` 到 `docs/archive/tasks/`。docs 卫生/同步测试 PASS。
 
 - 2026-12-04 / pi（air）：**装机中文输入全失效的排障（非产品缺陷，零代码改动）**——`07:24:21` 最后一次正常上屏后，
   萤火虫 30 分钟 55 次激活 / 56 次失活、0 次上屏；`ioreg` 显示 `kCGSSessionSecureInputPID=2842` = **Google Chrome**
