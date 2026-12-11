@@ -66,6 +66,9 @@ guard pinyinFirst == "你好" else { fail("nihao 首选应为「你好」，实�
 print("✅ FFI 运行时冒烟通过：wq→你，nihao→你好")
 
 // Mixed ambiguity must remain selectable with the shipped default tables.
+// 切换模式按设计保留组合（`set_mode_keeps_the_buffer_and_recomputes`），所以先取消上一段
+// 未确认的 `nihao`，否则下面会拿到「你好王」这种拼接候选。
+ime_session_reset(session)
 _ = "mixed".withCString { ime_session_set_mode(session, $0) }
 guard ime_session_configure(session) == IME_OK else { fail("隔离混输配置失败") }
 for scalar in "wang".unicodeScalars {
@@ -87,7 +90,7 @@ print("✅ 混输歧义保护通过：wang保留候选，数字2→王")
 let learningTable = learningRoot.appendingPathComponent("table.tsv")
 let learningSeed = learningRoot.appendingPathComponent("seed.tsv")
 do {
-    try "ab\t历史首项\t100\nab\t常选后项\t1\n".write(to: learningTable, atomically: true, encoding: .utf8)
+    try "ab\t历史首项\t100\nab\t第三项\t50\nab\t常选后项\t1\n".write(to: learningTable, atomically: true, encoding: .utf8)
     try "wubi\tab\t历史首项\t1000\n".write(to: learningSeed, atomically: true, encoding: .utf8)
 } catch { fail("无法写入隔离学习样例") }
 func learningSession() -> OpaquePointer {
@@ -97,18 +100,20 @@ func learningSession() -> OpaquePointer {
     guard ime_session_configure(s) == IME_OK else { fail("隔离学习配置失败") }
     return s
 }
-func learningFirst(_ s: OpaquePointer) -> String? {
+func learningCandidate(_ s: OpaquePointer, _ index: Int) -> String? {
     let list = ime_session_candidates(s)
-    guard list.len > 0, let items = list.items, let value = items[0].text else { return nil }
+    guard Int(list.len) > index, let items = list.items, let value = items[index].text else { return nil }
     return String(cString: value)
 }
+func learningFirst(_ s: OpaquePointer) -> String? { learningCandidate(s, 0) }
 let learner = learningSession()
 guard ime_session_dictionary_import(learner, learningSeed.path) == IME_OK else { fail("学习样例导入失败") }
 for _ in 0..<4 {
     _ = ime_session_key(learner, 97)
     _ = ime_session_key(learner, 98)
     guard learningFirst(learner) == "历史首项" else { fail("学习前排序异常") }
-    guard ime_session_key(learner, 50) == IME_KEY_COMMITTED else { fail("主动选择未提交") }
+    // 三个同码候选：常选后项排在第三位，按 3 主动选择（首选位保护：最多升到第二位）。
+    guard ime_session_key(learner, 51) == IME_KEY_COMMITTED else { fail("主动选择未提交") }
     guard ime_session_dictionary_error(learner) == IME_OK else { fail("隔离学习持久化失败") }
 }
 ime_session_free(learner)
@@ -116,8 +121,9 @@ let learned = learningSession()
 defer { ime_session_free(learned) }
 _ = ime_session_key(learned, 97)
 _ = ime_session_key(learned, 98)
-guard learningFirst(learned) == "常选后项" else { fail("重新加载后主动学习未生效") }
-print("✅ Swift/C ABI 离线学习通过：历史1000后四次主动选择前移，重载保留；仅临时词库")
+guard learningFirst(learned) == "历史首项" else { fail("首选位保护失效：学过的候选挤掉了首位") }
+guard learningCandidate(learned, 1) == "常选后项" else { fail("重新加载后主动学习未生效") }
+print("✅ Swift/C ABI 离线学习通过：第三位四次数选择升到第二位且不越首位，重载保留；仅临时词库")
 
 // Cold mixed fallback stays on the first page with the shipped tables.
 for (input, target) in [("ni", "你"), ("wo", "我"), ("yu", "与")] {

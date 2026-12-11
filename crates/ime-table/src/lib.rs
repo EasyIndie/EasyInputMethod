@@ -76,6 +76,9 @@ struct Packed {
     weight: i32,
 }
 
+/// 简码的最大码长：只有 1–3 键的码才可能是简码（ADR-393）。
+const SHORT_CODE_MAX_LEN: usize = 3;
+
 /// 内存码表：紧凑连续存储 + 按 `code` 字典序排列的组索引。
 ///
 /// 精确查询用二分；前缀预测用区间扫描（同前缀的 code 在排序后连续）。
@@ -292,6 +295,29 @@ impl Table {
             })
     }
 
+    /// `code` 是否为 `text` 的简码（ADR-393）。
+    ///
+    /// 判定规则：`code` 是 1–3 键，且**同一文字还有一个以它为前缀的更长的码**。官方一/二/三级
+    /// 简码表（D17/D17-bis/D17-ter）的入表校验正是「简码 = 全码前缀」（报告 238/345），所以这条
+    /// 派生规则与权威简码表在当前数据上完全一致（`data/sources/wubi86-level{1,2,3}-codes.tsv`
+    /// 全部命中）；而「生僻字的三码全码」（如 `tsh` = 㣔）没有更长的码，就不会被误判成简码。
+    fn code_is_short_for(&self, code: &str, text: &str) -> bool {
+        if code.len() > SHORT_CODE_MAX_LEN {
+            return false;
+        }
+        let start = self.groups.partition_point(|g| self.code_of(g) < code);
+        for i in start..self.groups.len() {
+            let other = self.code_of_index(i);
+            if !other.starts_with(code) {
+                break;
+            }
+            if other.len() > code.len() && self.group_entries(i).any(|(t, _)| t == text) {
+                return true;
+            }
+        }
+        false
+    }
+
     fn group_index(&self, code: &str) -> Option<usize> {
         self.groups
             .binary_search_by(|g| self.code_of(g).cmp(code))
@@ -354,10 +380,11 @@ impl Table {
     }
 }
 
-/// 候选排序键：精确命中优先 → 权重降序 → 文本升序 → 码升序。
+/// 候选排序键：简码命中优先 → 权重降序 → 精确命中 → 文本升序 → 码升序（ADR-393）。
 type Rank<'a> = (
     bool,
     i32,
+    std::cmp::Reverse<bool>,
     std::cmp::Reverse<&'a str>,
     std::cmp::Reverse<&'a str>,
 );
@@ -365,15 +392,23 @@ type Rank<'a> = (
 /// 把 `code` 下的条目按 [`Rank`] 有界并入 top-k 堆（只保留最好的 `max` 个）。
 fn push_ranked<'a>(
     top: &mut std::collections::BinaryHeap<std::cmp::Reverse<Rank<'a>>>,
+    table: &Table,
     input: &str,
     code: &'a str,
     entries: impl Iterator<Item = (&'a str, i32)>,
     max: usize,
 ) {
+    let exact = code == input;
+    // 1 键精确命中一律算简码命中（ADR-304，一级简码里有 7 个不是全码前缀）；
+    // 2–3 键才需要判断"这个码是不是该字的简码"。
+    let derive = exact && (2..=SHORT_CODE_MAX_LEN).contains(&input.len());
     for (text, weight) in entries {
+        let short_hit =
+            exact && (input.len() == 1 || (derive && table.code_is_short_for(code, text)));
         let rank: Rank<'a> = (
-            code == input,
+            short_hit,
             weight,
+            std::cmp::Reverse(exact),
             std::cmp::Reverse(text),
             std::cmp::Reverse(code),
         );
@@ -438,7 +473,14 @@ impl Engine for CodeTableEngine {
                         .zip(code.bytes())
                         .all(|(a, b)| a == b'z' || a == b);
                 if matches {
-                    push_ranked(&mut top, input, code, self.table.group_entries(i), max);
+                    push_ranked(
+                        &mut top,
+                        &self.table,
+                        input,
+                        code,
+                        self.table.group_entries(i),
+                        max,
+                    );
                 }
             }
         } else {
@@ -452,18 +494,28 @@ impl Engine for CodeTableEngine {
                 if !code.starts_with(input) {
                     break;
                 }
-                push_ranked(&mut top, input, code, self.table.group_entries(i), max);
+                push_ranked(
+                    &mut top,
+                    &self.table,
+                    input,
+                    code,
+                    self.table.group_entries(i),
+                    max,
+                );
             }
         }
         let mut ranked: Vec<_> = top.into_iter().map(|r| r.0).collect();
         ranked.sort_unstable_by(|a, b| b.cmp(a));
         let candidates = ranked
             .into_iter()
-            .map(|(_, weight, Reverse(text), Reverse(code))| {
-                let mut c = Candidate::new(text, code, weight, CandidateSource::CodeTable);
-                c.is_prefix = code.len() > input.len();
-                c
-            })
+            .map(
+                |(short_hit, weight, Reverse(exact), Reverse(text), Reverse(code))| {
+                    let mut c = Candidate::new(text, code, weight, CandidateSource::CodeTable);
+                    c.is_prefix = !exact;
+                    c.is_short_code = short_hit;
+                    c
+                },
+            )
             .collect();
 
         // 自动上屏：仅当输入为满码长度且精确唯一（"四码唯一自动上屏"的保守实现）。
@@ -556,6 +608,59 @@ mod tests {
     }
 
     #[test]
+    fn rare_exact_code_does_not_outrank_a_common_longer_code() {
+        // ADR-393：`tsh` 既是生僻字「㣔」的三码全码，也是「箱」(tshf) 的前缀。
+        // 前者不是简码（没有更长的码），所以不能凭“码恰好等于输入”抢首选。
+        let mut table = Table::new();
+        table.insert("tsh", "㣔", 1);
+        table.insert("tshf", "箱", 1196);
+        table.finalize();
+        let engine = CodeTableEngine::new(table, 4);
+        let result = engine.convert("tsh", 9);
+        assert_eq!(result.candidates[0].text, "箱");
+        assert!(result.candidates[0].is_prefix, "箱 是补全候选");
+        assert!(!result.candidates[0].is_short_code);
+        assert_eq!(result.candidates[1].text, "㣔");
+        assert!(!result.candidates[1].is_prefix);
+        assert!(
+            !result.candidates[1].is_short_code,
+            "生僻字三码全码不是简码"
+        );
+    }
+
+    #[test]
+    fn short_code_hit_still_beats_a_heavier_completion() {
+        // ADR-304/393：官方简码（码是全码真前缀）保留硬优先，哪怕权重更低。
+        let mut table = Table::new();
+        table.insert("bn", "也", 307);
+        table.insert("bnh", "也", 307);
+        table.insert("bnh", "了", 8836);
+        table.insert("bnhn", "了", 8836);
+        table.finalize();
+        let engine = CodeTableEngine::new(table, 4);
+        let result = engine.convert("bn", 9);
+        assert_eq!(result.candidates[0].text, "也", "二级简码必须首选");
+        assert!(result.candidates[0].is_short_code);
+        assert_eq!(result.candidates[1].text, "了");
+        assert!(!result.candidates[1].is_short_code);
+    }
+
+    #[test]
+    fn single_key_exact_hit_is_first_even_without_a_longer_code() {
+        // ADR-304：一级简码有 7 个字不是全码前缀（有 `e` / 我 `q`…），1 键输入仍必须精确命中首选。
+        let mut table = Table::new();
+        table.insert("q", "我", 328);
+        table.insert("trnt", "我", 328);
+        table.insert("qkf", "哆", 9000);
+        table.finalize();
+        let engine = CodeTableEngine::new(table, 4);
+        let result = engine.convert("q", 9);
+        assert_eq!(result.candidates[0].text, "我");
+        assert!(result.candidates[0].is_short_code);
+        assert!(!result.candidates[0].is_prefix);
+    }
+
+    #[test]
     fn bounded_top_k_preserves_best_candidates_for_prefix_and_wildcard() {
         let mut table = Table::new();
         for i in 0..1000 {
@@ -619,16 +724,26 @@ mod tests {
 
     #[test]
     fn convert_matches_full_scan_reference() {
-        // 暴力参考实现（旧的全表扫描语义），用于逐条对照优化后的区间扫描。
+        // 暴力参考实现（全表扫描语义 + 独立的简码判定），用于逐条对照区间扫描与 top-k 堆。
         fn reference(
             table: &Table,
             input: &str,
             max: usize,
             wildcard: bool,
-        ) -> Vec<(String, i32, bool)> {
+        ) -> Vec<(String, i32, bool, bool)> {
             use std::cmp::Reverse;
-            let mut items: Vec<(bool, i32, Reverse<&str>, Reverse<&str>)> = Vec::new();
+            type Item<'a> = (bool, i32, Reverse<bool>, Reverse<&'a str>, Reverse<&'a str>);
             let rows = table.rows();
+            // 简码 = 同一文字还有以该码为前缀的更长的码（ADR-393）。
+            let is_short = |code: &str, text: &str| {
+                code.len() <= SHORT_CODE_MAX_LEN
+                    && rows.iter().any(|(other, list)| {
+                        other.len() > code.len()
+                            && other.starts_with(code)
+                            && list.iter().any(|e| e.text == text)
+                    })
+            };
+            let mut items: Vec<Item<'_>> = Vec::new();
             for (code, entries) in &rows {
                 let matches = if wildcard && input.contains('z') {
                     code.len() >= input.len()
@@ -642,10 +757,13 @@ mod tests {
                 if !matches {
                     continue;
                 }
+                let exact = code == input;
                 for e in entries {
+                    let short_hit = exact && (input.len() == 1 || is_short(code, &e.text));
                     items.push((
-                        code == input,
+                        short_hit,
                         e.weight,
+                        Reverse(exact),
                         Reverse(e.text.as_str()),
                         Reverse(code.as_str()),
                     ));
@@ -655,9 +773,11 @@ mod tests {
             items
                 .into_iter()
                 .take(max)
-                .map(|(_, weight, Reverse(text), Reverse(code))| {
-                    (text.to_string(), weight, code.len() > input.len())
-                })
+                .map(
+                    |(short_hit, weight, Reverse(exact), Reverse(text), _code)| {
+                        (text.to_string(), weight, !exact, short_hit)
+                    },
+                )
                 .collect()
         }
 
@@ -687,11 +807,11 @@ mod tests {
                 "a", "ab", "az", "za", "zz", "azb", "zbz", "aaa", "bbb", "zzz",
             ] {
                 for max in [0usize, 1, 3, 9] {
-                    let got: Vec<(String, i32, bool)> = engine
+                    let got: Vec<(String, i32, bool, bool)> = engine
                         .convert(input, max)
                         .candidates
                         .iter()
-                        .map(|c| (c.text.clone(), c.weight, c.is_prefix))
+                        .map(|c| (c.text.clone(), c.weight, c.is_prefix, c.is_short_code))
                         .collect();
                     let want = reference(&engine.table, input, max, wildcard);
                     assert_eq!(got, want, "input={input} max={max} wildcard={wildcard}");

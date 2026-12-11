@@ -129,10 +129,11 @@ fn user_candidates(
                 break;
             }
             let wubi = scheme == "wubi";
+            // 与核心排序一致：权重（使用次数）优先，精确码只在同权重时抢先（ADR-393）。
             let rank = (
                 wubi,
-                code.as_str() == buffer,
                 *count,
+                code.as_str() == buffer,
                 Reverse(text.as_str()),
                 Reverse(code.as_str()),
             );
@@ -145,7 +146,7 @@ fn user_candidates(
         }
     }
     best.into_iter()
-        .map(|Reverse((wubi, exact, _, Reverse(text), Reverse(code)))| {
+        .map(|Reverse((wubi, _, exact, Reverse(text), Reverse(code)))| {
             let mut c = ime_core::Candidate::new(
                 text,
                 code,
@@ -1534,18 +1535,24 @@ mod tests {
     }
 
     #[test]
-    fn user_candidates_keep_source_exact_and_frequency_priority_with_a_bound() {
+    fn user_candidates_keep_source_frequency_then_exact_priority_with_a_bound() {
+        // ADR-393：用户词也是“频次优先，精确只在同频次时抢先”。
         let mut entries = ime_dict::Entries::new();
         for i in 0..1000 {
             entries.insert(("wubi".into(), "ab".into(), format!("词{i}")), i + 1);
         }
-        entries.insert(("wubi".into(), "a".into(), "精确".into()), 1);
+        // 与「词997」（频次 998）同频，精确码抢在同频前缀之前。
+        entries.insert(("wubi".into(), "a".into(), "精确".into()), 998);
         entries.insert(("pinyin".into(), "a".into(), "拼音".into()), u32::MAX);
         let selected = user_candidates(&entries, "a", InputMode::Mixed, 3);
         assert_eq!(selected.len(), 3);
-        assert!(selected.iter().any(|c| c.text == "精确"));
-        assert!(selected.iter().any(|c| c.text == "词999"));
-        assert!(selected.iter().any(|c| c.text == "词998"));
+        let mut texts: Vec<_> = selected.iter().map(|c| c.text.as_str()).collect();
+        texts.sort_unstable();
+        assert_eq!(
+            texts,
+            ["精确", "词998", "词999"],
+            "频次优先，同频次时精确码抢先；五笔整体仍先于拼音"
+        );
         assert_eq!(
             user_candidates(&entries, "a", InputMode::PinyinOnly, 3)[0].text,
             "拼音"

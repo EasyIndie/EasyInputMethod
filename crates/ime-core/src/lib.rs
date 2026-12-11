@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+use std::cmp::Ordering;
+
 /// 输入模式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum InputMode {
@@ -84,6 +86,11 @@ pub struct Candidate {
     pub is_prefix: bool,
     /// A spelling approximation; exact matches rank first within the source.
     pub is_fuzzy: bool,
+    /// 简码命中：本候选的码是 `text` 的 1–3 键官方简码，且与本次输入完全相等（ADR-393）。
+    ///
+    /// 只对码表来源有意义；简码是肌肉记忆的载体，优先级高于静态权重。它不是
+    /// `is_prefix` 的反面——「码恰好等于输入但只是生僻字全码」不算简码命中，那种情况按权重排。
+    pub is_short_code: bool,
     /// Bytes of the input this candidate stands for; `0` means the whole input.
     ///
     /// A non-zero value smaller than the input marks a *partial* candidate: choosing it keeps the
@@ -106,6 +113,7 @@ impl Candidate {
             comment: None,
             is_prefix: false,
             is_fuzzy: false,
+            is_short_code: false,
             consumed: 0,
         }
     }
@@ -123,6 +131,36 @@ impl Candidate {
             0
         }
     }
+}
+
+/// 候选排序：来源优先（五笔在拼音前），再按来源内的次序（ADR-393）。
+///
+/// - **码表**（`CodeTable`/`Phrase`）：简码命中 → 精确拼写 → 权重降序 → 精确/补全/分段
+///   → 文本。精确码**不再**无条件压住高权重补全——`tsh` 里生僻字「㣔」（3 码全码，权重 1）
+///   不该抢「箱」（4 码，权重 1196）的首选位；只有官方 1–3 键简码保留硬优先。
+/// - **拼音**：类别（精确拼写/补全/分段）在前，模糊音在后，再按学习分与权重。
+///   拼音的"精确拼写"就是用户打完了整个音节，类别优先仍是硬约束（ADR-104）。
+///
+/// `score` 是该候选在来源内的频次：拼音用本地学习分，码表用静态权重。
+fn compare_candidates(a: &Candidate, a_score: i64, b: &Candidate, b_score: i64) -> Ordering {
+    let source_rank = |c: &Candidate| usize::from(c.source == CandidateSource::Pinyin);
+    source_rank(a).cmp(&source_rank(b)).then_with(|| {
+        if a.source == CandidateSource::Pinyin {
+            a.class()
+                .cmp(&b.class())
+                .then_with(|| a.is_fuzzy.cmp(&b.is_fuzzy))
+                .then_with(|| b_score.cmp(&a_score))
+                .then_with(|| b.weight.cmp(&a.weight))
+                .then_with(|| a.text.cmp(&b.text))
+        } else {
+            b.is_short_code
+                .cmp(&a.is_short_code)
+                .then_with(|| a.is_fuzzy.cmp(&b.is_fuzzy))
+                .then_with(|| b_score.cmp(&a_score))
+                .then_with(|| a.class().cmp(&b.class()))
+                .then_with(|| a.text.cmp(&b.text))
+        }
+    })
 }
 
 /// 一次转换的结果。
@@ -457,15 +495,8 @@ impl Session {
                 (c, frequency, learned)
             })
             .collect();
-        let rank = |c: &Candidate| usize::from(c.source == CandidateSource::Pinyin);
         scored.sort_by(|(a, a_score, _), (b, b_score, _)| {
-            rank(a)
-                .cmp(&rank(b))
-                .then_with(|| a.class().cmp(&b.class()))
-                .then_with(|| a.is_fuzzy.cmp(&b.is_fuzzy))
-                .then_with(|| b_score.cmp(a_score))
-                .then_with(|| b.weight.cmp(&a.weight))
-                .then_with(|| a.text.cmp(&b.text))
+            compare_candidates(a, *a_score, b, *b_score)
         });
         let mut seen = std::collections::HashSet::new();
         let mut scored: Vec<_> = scored
@@ -489,9 +520,9 @@ impl Session {
         if table_count < 2 {
             return;
         }
-        // 精确/补全/模糊三类各自成块（排序键里已保证连续），上移不得跨块：
-        // 否则"学过"的补全候选会压到精确命中前面，破坏"精确优先"的硬约束。
-        let class = |c: &Candidate| (c.is_prefix, c.is_fuzzy);
+        // 简码命中/模糊/其余各成一块（排序键里已保证连续），上移不得跨块：
+        // 否则"学过"的补全候选会压到简码命中前面，破坏"简码优先"的硬约束（ADR-393）。
+        let class = |c: &Candidate| (c.is_short_code, c.is_fuzzy);
         let mut index = 0;
         while index < table_count {
             let learned = scored[index].2;
@@ -860,14 +891,7 @@ impl Session {
                         && candidate.text != *text
                 })
         });
-        merged.sort_by(|a, b| {
-            usize::from(a.source == CandidateSource::Pinyin)
-                .cmp(&usize::from(b.source == CandidateSource::Pinyin))
-                .then_with(|| a.class().cmp(&b.class()))
-                .then_with(|| a.is_fuzzy.cmp(&b.is_fuzzy))
-                .then_with(|| b.weight.cmp(&a.weight))
-                .then_with(|| a.text.cmp(&b.text))
-        });
+        merged.sort_by(|a, b| compare_candidates(a, i64::from(a.weight), b, i64::from(b.weight)));
         let mut seen = std::collections::HashSet::new();
         merged.retain(|c| seen.insert(c.text.clone()));
         self.candidates = merged;
@@ -1337,17 +1361,18 @@ mod tests {
     }
 
     #[test]
-    fn exact_wubi_precedes_high_frequency_completion_on_every_path() {
+    fn short_code_precedes_high_frequency_completion_on_every_path() {
+        // ADR-304 P0 + ADR-393：官方简码（码短于全码的 1–3 键取码）优先级高于静态权重，
+        // 任何学习步进也不得把它挤下去。
         struct BoundaryEngine;
         impl Engine for BoundaryEngine {
             fn convert(&self, input: &str, _: usize) -> ConvertResult {
                 let mut prefix = Candidate::new("乙", "ab", 1000, CandidateSource::CodeTable);
                 prefix.is_prefix = input != "ab";
+                let mut short = Candidate::new("甲", input, 1, CandidateSource::CodeTable);
+                short.is_short_code = input == "a";
                 ConvertResult {
-                    candidates: vec![
-                        prefix,
-                        Candidate::new("甲", input, 1, CandidateSource::CodeTable),
-                    ],
+                    candidates: vec![prefix, short],
                     should_commit: None,
                 }
             }
@@ -1363,9 +1388,9 @@ mod tests {
             s.set_wubi_engine(Box::new(BoundaryEngine));
             for _ in 0..3 {
                 s.handle_key('a');
-                assert_eq!(s.candidates()[0].text, "甲");
+                assert_eq!(s.candidates()[0].text, "甲", "简码命中必须首选");
                 s.personalize(vec![], |_| u32::MAX);
-                assert_eq!(s.candidates()[0].text, "甲");
+                assert_eq!(s.candidates()[0].text, "甲", "学习不得越过简码命中");
                 s.handle_key('b');
                 assert_eq!(s.candidates()[0].text, "乙");
                 s.handle_key('\u{8}');
@@ -1373,6 +1398,40 @@ mod tests {
                 assert_eq!(s.handle_key('2'), KeyOutcome::Committed("乙".into()));
             }
         }
+    }
+
+    #[test]
+    fn rare_exact_code_does_not_outrank_common_completion() {
+        // ADR-393：码恰好等于输入但只是生僻字全码（非简码）时按权重排。
+        // `tsh` = 㣔（权重 1，非简码）不能压住 4 码的「箱」（权重 1196）。
+        struct RareExactEngine;
+        impl Engine for RareExactEngine {
+            fn convert(&self, input: &str, _: usize) -> ConvertResult {
+                let mut rare = Candidate::new("㣔", input, 1, CandidateSource::CodeTable);
+                rare.is_prefix = false;
+                let mut common = Candidate::new("箱", "tshf", 1196, CandidateSource::CodeTable);
+                common.is_prefix = true;
+                ConvertResult {
+                    candidates: vec![rare, common],
+                    should_commit: None,
+                }
+            }
+            fn engine_type(&self) -> EngineType {
+                EngineType::CodeTable
+            }
+            fn max_code_length(&self) -> usize {
+                4
+            }
+        }
+        let mut s = Session::new(InputMode::WubiOnly);
+        s.set_wubi_engine(Box::new(RareExactEngine));
+        s.handle_key('t');
+        assert_eq!(s.candidates()[0].text, "箱");
+        assert_eq!(s.candidates()[1].text, "㣔");
+        // 学习只能在码表段内做有界上移，且不越首选位保护。
+        s.personalize(vec![], |c| u32::from(c.text == "㣔") * 4);
+        assert_eq!(s.candidates()[0].text, "箱");
+        assert_eq!(s.candidates()[1].text, "㣔");
     }
 
     #[test]
