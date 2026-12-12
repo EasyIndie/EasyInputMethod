@@ -39,6 +39,7 @@ python3 tools/eval/simulate-level3.py     # 模拟「高频前 4400 个四码字
 | `jianma1` | 25 | 1 字母（五笔86 一级简码） | 公开标准键位表 |
 | `jianma2` | 40 | 2 字母（**官方二级简码表** D17-bis 等距取样） | 官方简码表 |
 | `prefix2` | 30 | 2 字母（该字全码前两位） | 高频单字（原 jianma2 考卷，报告238 改名） |
+| `prefix3` | 40 | 3 字母（该字全码前三位） | 高频四码单字（原 jianma3 考卷，ADR-394 改名：衡量「3 码能否预测高频字」，**不再**衡量三级简码首选） |
 | `single` | 50 | 4 字母全码 | `pinyin-chars.tsv` 单字词频（jieba，D10） |
 | `word2` | 25 | 4 字母词码 | `input-quality.tsv` **holdout**（ADR-227） |
 | `word2v` | 30 | 同上 | 同上 **validation**（数量补足，单独统计） |

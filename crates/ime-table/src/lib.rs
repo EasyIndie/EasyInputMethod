@@ -76,8 +76,12 @@ struct Packed {
     weight: i32,
 }
 
-/// 简码的最大码长：只有 1–3 键的码才可能是简码（ADR-393）。
-const SHORT_CODE_MAX_LEN: usize = 3;
+/// 享有硬优先的简码最大码长（ADR-394）。
+///
+/// 只有**官方按高频裁定**的一级（25 条）与二级（598 条）简码保留"命中即首选"；
+/// 三级简码表（D17-ter，3,362 条）是机械筛选「全码前三位成立且不撞码」，不是高频集合
+/// （该表字频中位数只有 114，47% 的条目弱于同前缀的更热补全），因此 3 键回归权重排序。
+const PRIVILEGED_SHORT_CODE_MAX_LEN: usize = 2;
 
 /// 内存码表：紧凑连续存储 + 按 `code` 字典序排列的组索引。
 ///
@@ -295,14 +299,13 @@ impl Table {
             })
     }
 
-    /// `code` 是否为 `text` 的简码（ADR-393）。
+    /// `code` 是否为 `text` 的 1–2 键简码（ADR-393/394）。
     ///
-    /// 判定规则：`code` 是 1–3 键，且**同一文字还有一个以它为前缀的更长的码**。官方一/二/三级
-    /// 简码表（D17/D17-bis/D17-ter）的入表校验正是「简码 = 全码前缀」（报告 238/345），所以这条
-    /// 派生规则与权威简码表在当前数据上完全一致（`data/sources/wubi86-level{1,2,3}-codes.tsv`
-    /// 全部命中）；而「生僻字的三码全码」（如 `tsh` = 㣔）没有更长的码，就不会被误判成简码。
+    /// 判定规则：`code` 是 1–2 键，且**同一文字还有一个以它为前缀的更长的码**。官方一级/二级
+    /// 简码表（D17/D17-bis）的入表校验正是「简码 = 全码前缀」（报告 238），所以这条派生规则与
+    /// 权威表在当前数据上完全一致；「生僻字的三码全码」（如 `tsh` = 㣔）没有更长的码，也不会被误判。
     fn code_is_short_for(&self, code: &str, text: &str) -> bool {
-        if code.len() > SHORT_CODE_MAX_LEN {
+        if code.len() > PRIVILEGED_SHORT_CODE_MAX_LEN {
             return false;
         }
         let start = self.groups.partition_point(|g| self.code_of(g) < code);
@@ -380,7 +383,7 @@ impl Table {
     }
 }
 
-/// 候选排序键：简码命中优先 → 权重降序 → 精确命中 → 文本升序 → 码升序（ADR-393）。
+/// 候选排序键：一/二级简码命中优先 → 权重降序 → 精确命中 → 文本升序 → 码升序（ADR-393/394）。
 type Rank<'a> = (
     bool,
     i32,
@@ -400,8 +403,8 @@ fn push_ranked<'a>(
 ) {
     let exact = code == input;
     // 1 键精确命中一律算简码命中（ADR-304，一级简码里有 7 个不是全码前缀）；
-    // 2–3 键才需要判断"这个码是不是该字的简码"。
-    let derive = exact && (2..=SHORT_CODE_MAX_LEN).contains(&input.len());
+    // 2 键才需要判断"这个码是不是该字的二级简码"；3 键按权重排（ADR-394）。
+    let derive = exact && input.len() == PRIVILEGED_SHORT_CODE_MAX_LEN;
     for (text, weight) in entries {
         let short_hit =
             exact && (input.len() == 1 || (derive && table.code_is_short_for(code, text)));
@@ -646,6 +649,38 @@ mod tests {
     }
 
     #[test]
+    fn three_key_short_code_does_not_outrank_a_hotter_completion() {
+        // ADR-394：三级简码表是机械筛选（不是官方高频集合），3 键回归权重。
+        // `gcf` 既是「至」的三级简码，也是「到」(gcfj) 的前三码；到 更热 → 到 首选。
+        let mut table = Table::new();
+        table.insert("gcf", "至", 43_708);
+        table.insert("gcff", "至", 43_708);
+        table.insert("gcfj", "到", 205_341);
+        table.finalize();
+        let engine = CodeTableEngine::new(table, 4);
+        let result = engine.convert("gcf", 9);
+        assert_eq!(result.candidates[0].text, "到");
+        assert!(!result.candidates[0].is_short_code);
+        assert_eq!(result.candidates[1].text, "至");
+        assert!(!result.candidates[1].is_short_code, "3 键不再标记简码命中");
+    }
+
+    #[test]
+    fn two_key_short_code_keeps_its_privilege() {
+        // 二级简码是官方高频表（598 条），仍是「命中即首选」。
+        let mut table = Table::new();
+        table.insert("ad", "基", 3_644);
+        table.insert("adwf", "基", 3_644);
+        table.insert("adw", "其", 71_322);
+        table.finalize();
+        let engine = CodeTableEngine::new(table, 4);
+        let result = engine.convert("ad", 9);
+        assert_eq!(result.candidates[0].text, "基");
+        assert!(result.candidates[0].is_short_code);
+        assert_eq!(result.candidates[1].text, "其");
+    }
+
+    #[test]
     fn single_key_exact_hit_is_first_even_without_a_longer_code() {
         // ADR-304：一级简码有 7 个字不是全码前缀（有 `e` / 我 `q`…），1 键输入仍必须精确命中首选。
         let mut table = Table::new();
@@ -734,9 +769,9 @@ mod tests {
             use std::cmp::Reverse;
             type Item<'a> = (bool, i32, Reverse<bool>, Reverse<&'a str>, Reverse<&'a str>);
             let rows = table.rows();
-            // 简码 = 同一文字还有以该码为前缀的更长的码（ADR-393）。
+            // 一级/二级简码 = 同一文字还有以该码为前缀的更长的码（ADR-393/394）。
             let is_short = |code: &str, text: &str| {
-                code.len() <= SHORT_CODE_MAX_LEN
+                code.len() <= PRIVILEGED_SHORT_CODE_MAX_LEN
                     && rows.iter().any(|(other, list)| {
                         other.len() > code.len()
                             && other.starts_with(code)
@@ -759,7 +794,9 @@ mod tests {
                 }
                 let exact = code == input;
                 for e in entries {
-                    let short_hit = exact && (input.len() == 1 || is_short(code, &e.text));
+                    // 1 键一律算命中；2 键看是否官方二级简码；3 键不再享有硬优先（ADR-394）。
+                    let short_hit = exact
+                        && (input.len() == 1 || (input.len() == 2 && is_short(code, &e.text)));
                     items.push((
                         short_hit,
                         e.weight,

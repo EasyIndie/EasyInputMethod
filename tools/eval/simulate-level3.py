@@ -3,7 +3,7 @@
 
 背景：官方三级简码是**表**（约 4,400 字），不是"任何四码字都能 3 码上屏"的规则。
 本脚本用"高频前 N 个四码字"模拟这张表，量化两件事：
-  1. 若能 3 码 + 空格上屏，按键数能省多少（`jianma3` 类别）；
+  1. 若能 3 码 + 空格上屏，按键数能省多少（原 `jianma3`，现 `prefix3` 类别）；
   2. 代价：与既有 3 码全码字（如 式=aad）撞码的数量，以及新表体积。
 
 用法：python3 tools/eval/simulate-level3.py [--limit 4400] [--samples tools/eval/samples.tsv]
@@ -113,7 +113,7 @@ def main():
         'size_delta_kb': round((table.stat().st_size - CORE.stat().st_size) / 1024, 1),
         'categories': {},
     }
-    for category in ('jianma3', 'single', 'jianma2', 'prefix2', 'word2', 'ALL'):
+    for category in ('prefix3', 'single', 'jianma2', 'prefix2', 'word2', 'ALL'):
         before, now = rate(base, category), rate(after, category)
         if before and now:
             summary['categories'][category] = {'before': before, 'after': now}
