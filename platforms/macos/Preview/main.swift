@@ -91,15 +91,20 @@ final class PreviewInput: NSTextView {
             refresh()
             return
         }
+        // 与正式宿主同一映射（ADR-395）：另一根方向轴翻页。
+        if session.isComposing, let delta = candidates.pageDelta(for: event) {
+            session.page(delta)
+            candidateSelection.reset()
+            refresh()
+            return
+        }
         if session.consumesCompositionNavigation(event) {
             refresh()
             return
         }
         guard let text = event.charactersIgnoringModifiers, let scalar = text.unicodeScalars.first else { return }
         if let count = ImeConfig.int("candidate.count") { session.setPageSize(count) }
-        if session.isComposing, scalar.value == 0xF72C || scalar.value == 0xF72D {
-            session.page(scalar.value == 0xF72C ? -1 : 1)
-        } else if session.isComposing, ImeConfig.bool("candidate.page_with_comma"),
+        if session.isComposing, ImeConfig.bool("candidate.page_with_comma"),
             scalar == "," || scalar == "."
         {
             session.page(scalar == "," ? -1 : 1)
@@ -712,17 +717,32 @@ if CommandLine.arguments.contains("--smoke-test") {
                         modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
                         characters: characters, charactersIgnoringModifiers: characters,
                         isARepeat: false, keyCode: key) else { exit(1) }
+                // ADR-395：浏览轴只移焦点，另一轴翻页；两者都不许动文本、组合或另一轴。
+                let browseDelta = key == (vertical ? 126 : 123) ? -1
+                    : key == (vertical ? 125 : 124) ? 1 : 0
+                let pageDelta = view.candidates.pageDelta(for: event) ?? 0
+                let startPage = session.pageIndex
+                let expectedPage = min(max(startPage + pageDelta, 0), session.pageCount - 1)
                 view.keyDown(with: event)
                 guard session.buffer == "wq", view.string == "wq",
-                    session.candidates(limit: 9).map(\.text) == values else {
+                    session.pageIndex == expectedPage else {
                     fputs("预览方向键污染文本或组合：keyCode=\(key)\n", stderr); exit(1)
                 }
+                if browseDelta != 0 {
+                    guard session.candidates(limit: 9).map(\.text) == values else {
+                        fputs("预览浏览轴改变了候选页：keyCode=\(key)\n", stderr); exit(1)
+                    }
+                }
+                // 翻页是副作用，本用例只验键位映射；先回到原页，保证"方向键不改变上屏结果"这一条
+                // 仍按原考卷判定（也避免把别的页候选学进词库，污染后面的断言）。
+                let moved = session.pageIndex - startPage
+                if moved != 0 { session.page(-moved) }
                 guard let space = NSEvent.keyEvent(with: .keyDown, location: .zero,
                     modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
                     characters: " ", charactersIgnoringModifiers: " ",
                     isARepeat: false, keyCode: 49) else { exit(1) }
                 view.keyDown(with: space)
-                check(values[key == (vertical ? 125 : 124) ? 1 : 0])
+                check(values[browseDelta > 0 ? 1 : 0])
                 guard session.buffer.isEmpty else { exit(1) }
             }
         }

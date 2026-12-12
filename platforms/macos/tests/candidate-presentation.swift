@@ -114,6 +114,7 @@ for width: CGFloat in [320, 90, 320] {
     guard window.isVertical == vertical,
           window.selectedCandidateIndexForTesting == 1,
           window.displayedHintForTesting.hasPrefix(vertical ? "↑↓" : "←→"),
+          window.displayedHintForTesting.contains("翻页"),
           let geometry = window.layoutForTesting(), geometry.labels.count == 2,
           vertical ? geometry.labels[0].minY > geometry.labels[1].minY
                    : geometry.labels[0].minX < geometry.labels[1].minX
@@ -128,6 +129,16 @@ for width: CGFloat in [320, 90, 320] {
                 ? (key == (vertical ? 126 : 123) ? -1 : key == (vertical ? 125 : 124) ? 1 : nil)
                 : nil
             guard window.navigationDelta(for: event) == expected else { fail("layout navigation mapping") }
+            // ADR-395：另一根轴翻页——竖排 ←/→、横排 ↑/↓，且与浏览轴互补不重叠。
+            let expectedPage: Int? = flags.intersection([.command, .control, .option]).isEmpty
+                ? (key == (vertical ? 123 : 126) ? -1 : key == (vertical ? 124 : 125) ? 1 : nil)
+                : nil
+            guard window.pageDelta(for: event) == expectedPage else { fail("layout paging mapping") }
+            if expected != nil, expectedPage != nil { fail("axes must not overlap") }
+            if flags.intersection([.command, .control, .option]).isEmpty,
+               expected == nil, expectedPage == nil {
+                fail("modifier-free arrow key without a mapping (keyCode \(key))")
+            }
         }
     }
 }

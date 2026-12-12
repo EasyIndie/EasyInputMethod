@@ -765,7 +765,12 @@ final class CandidateWindow: NSObject {
     private(set) var isVertical = false
     private var warning: String?
 
-    var navigationHint: String { "\(isVertical ? "↑↓" : "←→")浏览 · 空格确认 · 数字直选" }
+    /// 浏览轴跟随实际排版（ADR-233）；**另一根轴负责翻页**（ADR-395），不再只是空消费。
+    var navigationHint: String {
+        let selection = isVertical ? "↑↓" : "←→"
+        let paging = isVertical ? "←→" : "↑↓"
+        return "\(selection)浏览 · \(paging)翻页 · 空格确认 · 数字直选"
+    }
 
     /// ADR-291：向辅助技术播报；250ms 内同一条文本不重播，避免面板重排连播。
     private func announce(_ text: String, element: Any? = nil) {
@@ -797,6 +802,21 @@ final class CandidateWindow: NSObject {
         switch event.keyCode {
         case isVertical ? 126 : 123: return -1
         case isVertical ? 125 : 124: return 1
+        default: return nil
+        }
+    }
+
+    /// 与 `navigationDelta` 互补：当前布局**不用于浏览**的那根轴负责翻页（ADR-395）。
+    ///
+    /// 竖排时 ↑↓ 浏览、←→ 翻页；横排时 ←→ 浏览、↑↓ 翻页。原本被"只消费以保护预编辑"
+    /// 吃掉的那两根键因此有了明确用途，页边界仍不循环（`Session::page` 自行夹紧）。
+    func pageDelta(for event: NSEvent) -> Int? {
+        guard event.type == .keyDown,
+            event.modifierFlags.intersection([.command, .control, .option]).isEmpty
+        else { return nil }
+        switch event.keyCode {
+        case isVertical ? 123 : 126: return -1
+        case isVertical ? 124 : 125: return 1
         default: return nil
         }
     }

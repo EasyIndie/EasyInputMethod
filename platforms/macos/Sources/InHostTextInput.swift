@@ -79,6 +79,13 @@ final class InHostTextInput {
             refresh(editor, session: session)
             return true
         }
+        if session.isComposing, let delta = candidates?.pageDelta(for: event) {
+            session.page(delta)
+            selection.reset()
+            session.setHighlight(0)
+            refresh(editor, session: session)
+            return true
+        }
         guard let scalar = typedScalar(event) else { return false }
         // 非组合态只从字母起手：数字、标点、空格按普通文本输入放行。
         if !session.isComposing, !(scalar.isASCII && scalar.properties.isAlphabetic) { return false }
@@ -136,6 +143,13 @@ final class InHostTextInput {
             let count = session.candidates(limit: candidateCount).count
             _ = selection.move(delta, count: count)
             session.setHighlight(selection.index)
+            refreshAnchored(session: session)
+            return .consumed
+        }
+        if session.isComposing, let delta = candidates?.pageDelta(for: event) {
+            session.page(delta)
+            selection.reset()
+            session.setHighlight(0)
             refreshAnchored(session: session)
             return .consumed
         }

@@ -991,6 +991,13 @@ final class LampyrisInputController: IMKInputController {
             showCandidates(client, session: session)
             return true
         }
+        // 另一根方向轴翻页（ADR-395）：竖排 ←/→、横排 ↑/↓，与浏览轴互补。
+        if session.isComposing, let delta = candidateWindow?.pageDelta(for: event) {
+            session.page(delta)
+            candidateSelection.reset()
+            showCandidates(client, session: session)
+            return true
+        }
         // Do not let the client edit marked text behind the engine's buffer.
         if session.consumesCompositionNavigation(event) {
             updateMarked(client, session.buffer)
@@ -1003,12 +1010,7 @@ final class LampyrisInputController: IMKInputController {
             candidateCount = count
             session.setPageSize(count)
         }
-        if session.isComposing, scalar.value == 0xF72C || scalar.value == 0xF72D {
-            session.page(scalar.value == 0xF72C ? -1 : 1)
-            candidateSelection.reset()
-            showCandidates(client, session: session)
-            return true
-        }
+
         // 组合态下 , / . 翻页（对齐搜狗/微信，可配）。
         if session.isComposing, ImeConfig.bool("candidate.page_with_comma"),
             scalar == "," || scalar == "."
