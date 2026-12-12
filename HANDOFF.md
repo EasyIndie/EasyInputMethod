@@ -1,7 +1,7 @@
 ## 0. 元信息
 
-- 更新：2026-12-05 / pi（**air 本机**）。阶段：**1.4.3 / build 51 已发布**（tag `v1.4.3` → `6a29b0a`）；
-  `dev` 上有**未发布**的候选排序修复（ADR-393，`tsh`/`ddd` 生僻字抢首选的问题），等下一版打包 + 真机复验。
+- 更新：2026-12-11 / pi（**air 本机**）。阶段：**1.5.0 / build 52 开列车**（候选排序修复 ADR-393 已入 main `b58f245`）。
+  线上仍是 **1.4.3 / build 51**（本机已装，执行 `e83b1d3b…`）；1.5.0 待签名候选包 → 真机复验 → tag。
 - 本版内容：**候选窗/HUD 的 Space 归属修复**（ADR-392，报告 333）——全屏 App 里候选窗不显示。输入行为、码表、词库、配置、隐私口径零改动。
 - 发布身份：ZIP `a248fe11…`（= 验收候选同一文件）、执行 `e83b1d3b…`、DMG `e5c2718e…`（公证+装订）、
   appcast `be837e0c…`（`sparkle:version=51`）、Release run `46960313777`、Pages run `46962394077`、站点回读 **`v1.4.3 · 构建 51`**。
@@ -58,7 +58,9 @@
 | **验证** | `make verify` 全绿（新增 5 个单测 + 暴力参考实现同步）；`make eval-candidates`：`jianma3` 首选 57.5%→80.0%、`ALL` 首选 83.9%→87.1%、平均位次 0.15→0.11、按键 4.29→4.26，其余类别零劣化；真码表抽查 `tsh`→箱、`ddd`→大、`hhg`→上、`yid`→就，`g`→一、`q`→我、`jgh`→是、`bn`→也 保持首选；按键 p95 0.42 ms、建表时间不变。 |
 | **成本** | 非简码的 3 键全码字（如 `adf` 苦）不再无条件首选；简码优先仍可能压住更热补全（`gcf`→至），这是 ADR-304/345 的既有承诺。 |
 | **本地候选（ad-hoc，仅供审核）** | `packaging/out/candidate-VrpHqU/Lampyris-1.4.3-universal.zip`（`signed_release=false`）：`SOURCE-COMMIT` = `0030beb`、执行 **`75acdd3e…`**、universal、四个 `data/generated` 文件与仓库逐字节一致。**未签名/未公证，不能用 `clean-install.sh` 装**。 |
-| **CI** | PR #370（`dev → main`）head `0030beb`：`check` / `dco` / `fuzz` / `macos` 四项 **pass**（macos 11m01s）。 |
+| **CI/合并** | PR #370 head `4a7121f`：`check` / `dco` / `fuzz` / `macos` 四项 **pass**（macos 14m00s）→ **merge commit `b58f245`** 入 main；`dev` 已快进到同一提交。 |
+| **1.5.0 版本号** | `Cargo.toml` 1.4.3 → **1.5.0**、`packaging/build-number` 51 → **52**（`cargo metadata` 已刷新 `Cargo.lock`）；发布稿 `docs/releases/1.5.0.md` 已写（身份块待填）。 |
+| **CI 抖动（记录）** | 同一 PR 的 `macos` job 曾两次在 **15m01s** 被 cancelled（无 step 日志），重跑即绿（11m/14m）；与本改动无关，疑似 runner 侧。 |
 | **待办** | ① 合并后从 **main 提交**打**签名+公证候选包**；② 真机复验清单：`tsh`→箱、`ddd`→大、`hhg`→上、`yid`→就（4 码首选）；`g`→一、`q`→我、`jgh`→是、`bn`→也（不回归）；二级 `ip`→学 / 三级 `rqy`→的（简码仍首选）；`adf`→基地（非简码三码字按权重）。 |
 
 ### 2.0 安装体验修复（2026-11-23，ADR-390，报告 332）
@@ -109,8 +111,9 @@
 ## 3. 未决
 
 - **1.4.3 已完整闭环**：发布 + 真实下载安装复验全部 PASS，P0-6 / P0-7 关闭，`docs/待办与积压.md` §2 的 P0 段清空。
-- **候选排序修复待真机复验（ADR-393）**：PR **#370** 已开（head `0030beb`，四项检查 pass），尚未合并；
-  签名候选包必须从合并后的 main 提交构建（开发工作流 §1.1-7），ad-hoc 包只作内部证据。复验判定见 §2.1。
+- **1.5.0 待签名候选包（ADR-393）**：代码已在 main（PR #370 → `b58f245`）；版本号已开（`Cargo.toml` 1.5.0 /
+  `packaging/build-number` 52）。本机**没有可用公证凭据**（`notarytool` 无 `lampyris`/`yinghuo-notary` profile），
+  签名候选包只能由 `macOS Acceptance Package`（push main 触发；被 15m 取消时用 `runner=macos-15` 手动派发）产出。
 - **dev 与 main**：`main` 已含 PR #368（FAQ）；本轮「文档全面对账」提交在 `dev`，随下一个 `dev → main` PR 合入后快进同步。下一个改动从 dev 迭代（规则见 docs/开发工作流.md）。
 - **下一版范围**：按 `docs/待办与积压.md` 的 P2 触发线与新反馈决定；一级外 27 字与 GB2312 二级仍按证据阻塞。
 - **2026-12-03 环境事件（非产品缺陷，已恢复）**：验收期间状态栏图标点击全部无反应（含 WiFi/月亮），
@@ -162,8 +165,9 @@ R-1 只报出两处**探针**口径问题（ADR-389），产品侧未发现需�
 1. ~~tag → Release → Pages → 回填身份~~ ✅（run `46960313777` / `46962394077`，站点 `v1.4.3 · 构建 51`）；
 2. ~~用户真实下载安装（P0-7）~~ ✅ 2026-12-03 PASS（DMG 三样 / 安装流程 / 更新程序双击）；
 3. 本版闭环，无开放 PR；下一版范围按 `docs/待办与积压.md` 触发线决定。
-4. **候选排序修复（ADR-393）**：PR #370 检查全绿，下一步 = 合并 → 从 main 打签名+公证候选包 →
-   按 §2.1 清单真机复验 → 决定并版本（改候选顺序按 `docs/待办与积压.md` §0 属小版本）。
+4. **1.5.0 发版列车（ADR-393）**：① 版本号提交合入 main → 等 `macOS Acceptance Package` 出签名+公证候选包
+   （记录 ZIP / 执行 SHA / `SOURCE-COMMIT`）；② 走 §2.1 清单做真机复验；③ SSH 签名 tag `v1.5.0` → Release 工作流出
+   DMG/appcast；④ 更新站点到 `v1.5.0 · 构建 52` 并回读；⑤ 用户真实下载安装（P0 类）复验。
 
 以下为历史列车记录（保留作背景）：
 
@@ -244,6 +248,14 @@ make macos-offline-tests
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-11 / pi（air）：**开 1.5.0 列车**——用户选「现在就发版」；`Cargo.toml` → 1.5.0、`packaging/build-number` → 52，
+  发布稿 `docs/releases/1.5.0.md`（身份块待填）、ROADMAP 新列车、docs 索引同步。范围 = 候选排序修复（ADR-393），
+  码表/配置/安装/隐私零改动。下一步：合入 main → 等签名候选包 → 真机复验 → tag。
+
+- 2026-12-11 / pi（air）：**排序修复已合入 main**——PR #370 四项检查 pass 后 merge commit `b58f245` 合并，
+  `dev` 快进同步，无开放 PR。本机无公证凭据（`notarytool` 无可用 profile），签名候选包留待发版流程；
+  真机复验清单见 §2.1。记录一次 CI 抖动：`macos` job 两次 15m01s 被 cancelled，重跑即绿。
 
 - 2026-12-11 / pi（air）：**候选排序修复进入 PR**——`dev` 两个提交（`56cf0f3` 排序修复 / `0030beb` FFI 冒烟脚本过期断言）
   已推送，PR **#370** 四项检查 pass。本地 ad-hoc 候选 `0030beb`（执行 `75acdd3e…`）已构建（未签名，不可装）。
