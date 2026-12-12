@@ -142,6 +142,24 @@ for width: CGFloat in [320, 90, 320] {
         }
     }
 }
+// ADR-397：同一组合内翻页不改变排版方向（竖排用 ←/→ 翻页时，面板不得突变成横排）。
+let wideValues = [ImeCandidate(text: "中华人民共和国万岁", code: "kwwl", source: .phrase, isPrefix: false),
+                  ImeCandidate(text: "中国人民解放军", code: "klwp", source: .phrase, isPrefix: false)]
+let narrowValues = [ImeCandidate(text: "工", code: "a", source: .codeTable, isPrefix: false),
+                    ImeCandidate(text: "了", code: "b", source: .codeTable, isPrefix: false)]
+let pagingArea = NSRect(x: 0, y: 0, width: 240, height: 500)
+window.update(candidates: wideValues, pageIndex: 0, pageCount: 2, input: "ao", showsNavigationHint: true)
+window.layout(at: caret, within: pagingArea)
+guard window.isVertical, window.navigationHint.hasPrefix("↑↓") else { fail("长候选应竖排") }
+window.update(candidates: narrowValues, pageIndex: 1, pageCount: 2, input: "ao", showsNavigationHint: true)
+window.layout(at: caret, within: pagingArea)
+guard window.isVertical, window.navigationHint.hasPrefix("↑↓") else {
+    fail("翻页不得把竖排突变回横排（ADR-397）")
+}
+window.update(candidates: narrowValues, pageIndex: 0, pageCount: 1, input: "ao2", showsNavigationHint: true)
+window.layout(at: caret, within: pagingArea)
+guard !window.isVertical, window.navigationHint.hasPrefix("←→") else { fail("新组合应重新判定方向") }
+
 guard let selectedSnapshot = window.renderSnapshotForTesting(), selectedSnapshot.pixelsWide > 0 else {
     fail("keyboard focus snapshot")
 }
