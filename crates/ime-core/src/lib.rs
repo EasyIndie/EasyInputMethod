@@ -587,10 +587,11 @@ impl Session {
             while floor > 0 && class(&scored[floor - 1].0, scored[floor - 1].2) == key {
                 floor -= 1;
             }
-            // 首位保护（ADR-304）+ ADR-399 例外（方案 B）：分数 ≥ 8、严格超过首位，且首位不是简码命中。
+            // 首位保护（ADR-304）+ ADR-399 例外（方案 B 修正）：分数 ≥ 8、至少是首位的 2 倍，
+            // 且首位不是简码命中。单次主动选择只加 ≈首位/4，永远到不了 2 倍。
             let first_learned = scored.first().map_or(0, |(_, _, learned)| *learned);
             let reaches_first = learned >= PROMOTE_TO_FIRST_PICKS
-                && learned > first_learned
+                && learned >= first_learned.saturating_mul(2)
                 && !first_is_short_code;
             let protected = usize::from(index > 0 && !reaches_first);
             let target = index.saturating_sub(steps).max(floor).max(protected);
@@ -1505,11 +1506,17 @@ mod tests {
         assert_eq!(s.candidates()[0].text, "乙", "8 次允许升到第一");
         assert_eq!(s.candidates()[1].text, "甲");
 
-        // 方案 B：分数 ≥8 **且严格超过首位**。首位有 1000 历史时，8 分不够、1001 分才够。
+        // 方案 B（修正）：≥8 分且**至少是首位的 2 倍**。首位 1000 分时 1999 不够、2000 才够；
+        // 首位没有历史（或历史很小）时就是字面的 8 次；单次主动选择（≈首位/4）永远不够。
         let first = Candidate::new("历史", "a", 100, CandidateSource::CodeTable);
         let other = Candidate::new("常选", "a", 1, CandidateSource::CodeTable);
-        for (challenger, expected) in [(7u32, "历史"), (8, "历史"), (1000, "历史"), (1001, "常选")]
-        {
+        for (challenger, expected) in [
+            (7u32, "历史"),
+            (8, "历史"),
+            (1000, "历史"),
+            (1999, "历史"),
+            (2000, "常选"),
+        ] {
             let mut s = Session::new(InputMode::WubiOnly);
             s.personalize(vec![first.clone(), other.clone()], |c| {
                 match c.text.as_str() {
