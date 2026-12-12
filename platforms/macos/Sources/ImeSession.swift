@@ -20,6 +20,17 @@ struct CandidateSelectionState {
         return index
     }
 
+    /// ADR-398：按序号直接定位（⌥1–9 只看不上屏），越界按边界夹紧。
+    @discardableResult
+    mutating func select(_ target: Int, count: Int) -> Int? {
+        guard count > 0 else {
+            reset()
+            return nil
+        }
+        index = min(max(target, 0), count - 1)
+        return index
+    }
+
     mutating func reset() { index = 0 }
 }
 

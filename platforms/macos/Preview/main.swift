@@ -81,6 +81,20 @@ final class PreviewInput: NSTextView {
         session.markKeyWhileShift()
         if handleShortcut(event) { return }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        // ADR-398：⌥1–9 只看（移动焦点），Tab/⇧Tab 词内逐字；与正式宿主同一映射。
+        if session.isComposing, let preview = CandidateWindow.previewIndex(for: event) {
+            let count = session.candidates(limit: ImeConfig.int("candidate.count") ?? 9).count
+            if preview < count {
+                _ = candidateSelection.select(preview, count: count)
+                refresh()
+            }
+            return
+        }
+        if session.isComposing, event.keyCode == 48,
+            flags.intersection([.command, .control, .option]).isEmpty,
+            candidates.focusNextLearningCharacter(forward: !flags.contains(.shift)) {
+            return
+        }
         if flags.contains(.command) || flags.contains(.control) || flags.contains(.option) {
             super.keyDown(with: event)
             return
@@ -747,6 +761,37 @@ if CommandLine.arguments.contains("--smoke-test") {
             }
         }
     }
+    // ADR-398：⌥1–9 只定位（不提交）——学习区跟着焦点走，组合不结束。
+    view.clear()
+    keys("wq")
+    let wqFirst = session.candidates(limit: 9).map(\.text)
+    guard wqFirst.count > 1 else { exit(1) }
+    for (digit, keyCode): (UInt16, UInt16) in [(2, 19), (3, 20)] {
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: [.option], timestamp: 0, windowNumber: 0, context: nil,
+            characters: "\u{1f}", charactersIgnoringModifiers: "\u{1f}",
+            isARepeat: false, keyCode: keyCode) else { exit(1) }
+        view.keyDown(with: event)
+        guard session.buffer == "wq", view.string == "wq",
+            session.candidates(limit: 9).map(\.text) == wqFirst else {
+            fputs("⌥数字不得提交或改变候选（keyCode=\(keyCode)）\n", stderr); exit(1)
+        }
+        _ = digit
+    }
+    // Tab/⇧Tab 在单字候选上不消费（不改变组合），词内逐字由离屏用例覆盖。
+    for flags: NSEvent.ModifierFlags in [[], [.shift]] {
+        guard let tab = NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+            characters: "\t", charactersIgnoringModifiers: "\t",
+            isARepeat: false, keyCode: 48) else { exit(1) }
+        view.keyDown(with: tab)
+        guard session.buffer == "wq" else { fputs("Tab 打断了组合\n", stderr); exit(1) }
+    }
+    view.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero,
+        modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+        characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+        isARepeat: false, keyCode: 53)!)
+
     view.clear()
     keys("a")
     let aFirstPage = session.candidates(limit: 9).map(\.text)

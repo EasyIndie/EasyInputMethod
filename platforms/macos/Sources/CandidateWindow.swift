@@ -137,6 +137,8 @@ final class PaddedCandidateCell: NSTextFieldCell {
 /// Click commits the pointed candidate; only keyboard focus receives a filled background.
 final class CandidateLabel: NSTextField {
     var onClick: (() -> Void)?
+    /// ADR-398：悬停即预览（学习区跟着鼠标走），不改变键盘高亮、不提交。
+    var onHover: ((Bool) -> Void)?
     private(set) var isHovered = false
     private(set) var isKeyboardSelected = false
     private var hoverTrackingArea: NSTrackingArea?
@@ -194,6 +196,7 @@ final class CandidateLabel: NSTextField {
         guard isHovered != hovered else { return }
         isHovered = hovered
         paintSelection()
+        onHover?(hovered)
     }
 
     func setKeyboardSelected(_ selected: Bool) {
@@ -278,6 +281,8 @@ final class WubiLearningView: NSView {
     private var queryUnavailable = false
     private var expanded = false
     private var expandedCharacters: Set<Int> = []
+    /// ADR-398：词内逐字焦点（键盘 Tab/⇧Tab 在同一次展开里换字）。
+    private var focusedCharacter: Int?
     private var buttons: [String: NSButton] = [:]
     private var detailScroll: NSScrollView?
     private var detailOrigin = NSPoint.zero
@@ -286,6 +291,9 @@ final class WubiLearningView: NSView {
     var hasContent: Bool { model != nil }
     var expandedForTesting: Bool { expanded }
 
+    /// 当前显示对象（候选文本）；离屏用例读它判断"学习区跟的是哪个候选"。
+    private(set) var subject = ""
+
     func update(_ text: String?) {
         if text != identity {
             clearContent()
@@ -293,12 +301,45 @@ final class WubiLearningView: NSView {
             identity = text ?? ""
             if text == nil { expanded = false }
             expandedCharacters.removeAll()
+            focusedCharacter = nil
         }
-        let result = text.flatMap(WubiLearning.lookup)
-        queryUnavailable = text != nil && result == nil
-        model = text == nil ? nil : result ?? WubiLearning(code: nil, rule: "学习说明暂缺", characters: [])
+        subject = text ?? ""
+        guard let text else {
+            update(model: nil)
+            return
+        }
+        let result = WubiLearning.lookup(text)
+        update(model: result ?? WubiLearning(code: nil, rule: "学习说明暂缺", characters: []),
+               missing: result == nil)
+    }
+
+    /// 直接注入模型（离屏用例不走 `ime_wubi_learning`，避免依赖包内资源）。
+    func update(model injected: WubiLearning?, missing: Bool = false) {
+        queryUnavailable = missing && injected == nil
+        model = injected
         isHidden = model == nil
         if model == nil { clearContent() }
+    }
+
+    var focusedCharacterForTesting: Int? { focusedCharacter }
+
+    /// ADR-398：词内逐字（键盘 Tab/⇧Tab）。只有多字词才有意义。
+    @discardableResult
+    func focusCharacter(forward: Bool) -> Bool {
+        guard let model, model.characters.count > 1 else { return false }
+        let next: Int
+        if let focusedCharacter {
+            next = forward
+                ? (focusedCharacter + 1) % model.characters.count
+                : (focusedCharacter - 1 + model.characters.count) % model.characters.count
+        } else {
+            next = forward ? 0 : model.characters.count - 1
+        }
+        focusedCharacter = next
+        expanded = true
+        expandedCharacters = [next]
+        onResize?()
+        return true
     }
 
     private func clearContent(dropButtons: Bool = true) {
@@ -763,16 +804,51 @@ final class CandidateWindow: NSObject {
     private var hint: String?
     private var showsNavigationHint = false
     private(set) var isVertical = false
+    /// ADR-398：⌥1–9（主键盘数字行与小键盘）= 只把焦点移到第 N 项（学习区随之显示拆字），不提交。
+    ///
+    /// 只认"**只有 ⌥**"的组合：带 ⌘/⌃/⇧ 的交回系统；不组合时不拦截（⌥5 仍是 ∞）。越界由调用方吞掉，
+    /// 避免 `⌥5` 作为符号打进客户端并打断组合。
+    static func previewIndex(for event: NSEvent) -> Int? {
+        guard event.type == .keyDown else { return nil }
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        guard flags == .option else { return nil }
+        switch event.keyCode {
+        case 18: return 0
+        case 19: return 1
+        case 20: return 2
+        case 21: return 3
+        case 23: return 4
+        case 22: return 5
+        case 26: return 6
+        case 28: return 7
+        case 25: return 8
+        case 83: return 0
+        case 84: return 1
+        case 85: return 2
+        case 86: return 3
+        case 87: return 4
+        case 88: return 5
+        case 89: return 6
+        case 91: return 7
+        case 92: return 8
+        default: return nil
+        }
+    }
+
     /// ADR-397：本组合内一旦判成竖排就锁住，翻页换了候选也不突变回横排。
     /// 只在「输入变了（新组合）」或「可用宽度变了（屏幕/布局真的变了）」时重新判定。
     private var pinnedVertical = false
+    /// ADR-398：鼠标悬停中的候选（预览拆字用）；离开后回到键盘高亮。
+    private var hoveredIndex: Int?
     private var warning: String?
 
     /// 浏览轴跟随实际排版（ADR-233）；**另一根轴负责翻页**（ADR-395），不再只是空消费。
     var navigationHint: String {
         let selection = isVertical ? "↑↓" : "←→"
         let paging = isVertical ? "←→" : "↑↓"
-        return "\(selection)浏览 · \(paging)翻页 · 空格确认 · 数字直选"
+        // ADR-398：学习区开着时才提示"⌥1–9 只看"，否则按键没有意义、白占宽度。
+        let preview = learningEnabled() ? " · ⌥1–9看拆字" : ""
+        return "\(selection)浏览 · \(paging)翻页 · 空格确认 · 数字直选\(preview)"
     }
 
     /// ADR-291：向辅助技术播报；250ms 内同一条文本不重播，避免面板重排连播。
@@ -1021,8 +1097,9 @@ final class CandidateWindow: NSObject {
         self.pageCount = candidates.isEmpty ? 0 : max(1, pageCount)
         self.pageIndex = min(max(0, pageIndex), max(0, self.pageCount - 1))
         self.selectedIndex = candidates.isEmpty ? 0 : min(max(0, selectedIndex), candidates.count - 1)
-        learningView.update(ImeConfig.bool("candidate.show_wubi_learning") && !candidates.isEmpty
-            ? candidates[self.selectedIndex].text : nil)
+        if candidates.isEmpty { hoveredIndex = nil }
+        currentCandidates = candidates
+        refreshLearning(candidates)
         inputLabel.stringValue = self.input
         inputLabel.toolTip = self.input
         inputLabel.setAccessibilityValue(self.input)
@@ -1068,6 +1145,9 @@ final class CandidateWindow: NSObject {
                 label.setAccessibilityElement(true)
                 label.setAccessibilityLabel("第\(index + 1)项，\(visibleText)，\(candidate.source.label)\(missing ? "，" + detail : "")\(selected ? "，键盘焦点" : "")\(index == 0 ? "，首选" : "")")
                 label.onClick = { [weak self] in self?.onSelect?(index) }
+                label.onHover = { [weak self] inside in
+                    self?.hoverChanged(index: index, inside: inside)
+                }
                 label.setKeyboardSelected(selected)
                 label.setAccessibilitySelected(selected)
                 label.setHovered(false)
@@ -1127,6 +1207,47 @@ final class CandidateWindow: NSObject {
         guard pageCount > 1, pageIndex + 1 < pageCount else { return }
         onPage?(1)
     }
+
+    /// 学习区显示谁：优先鼠标悬停项（预览），否则键盘高亮项；学习区关闭时传 nil。
+    /// 离屏用例可以强制开关，避免依赖（或写入）用户的真实配置。
+    var learningEnabledOverrideForTesting: Bool?
+
+    private func learningEnabled() -> Bool {
+        learningEnabledOverrideForTesting ?? ImeConfig.bool("candidate.show_wubi_learning")
+    }
+
+    private func refreshLearning(_ candidates: [ImeCandidate]) {
+        guard learningEnabled(), !candidates.isEmpty else {
+            learningView.update(nil)
+            return
+        }
+        let index = min(max(hoveredIndex ?? selectedIndex, 0), candidates.count - 1)
+        learningView.update(candidates[index].text)
+    }
+
+    /// ADR-398：悬停即预览拆字（不改键盘高亮、不提交）；离开后回到高亮项。
+    private func hoverChanged(index: Int, inside: Bool) {
+        let next = inside ? index : nil
+        guard hoveredIndex != next else { return }
+        hoveredIndex = next
+        refreshLearning(currentCandidates)
+        // 学习区高度可能变了：重新排版（位置仍由 CaretPlacement 决定）。
+        if learningEnabled() { arrange() }
+    }
+
+    private var currentCandidates: [ImeCandidate] = []
+
+    /// ADR-398：词内逐字拆字键盘化（Tab / ⇧Tab）；只有多字词才消费。
+    func focusNextLearningCharacter(forward: Bool) -> Bool {
+        learningView.focusCharacter(forward: forward)
+    }
+
+    var learningSubjectForTesting: String { learningView.subject }
+    /// 离屏用例模拟鼠标进出某一项（走与真实悬停同一条路径）。
+    func hoverCandidateForTesting(_ index: Int?) {
+        if let index { hoverChanged(index: index, inside: true) } else { hoverChanged(index: 0, inside: false) }
+    }
+    var learningFocusedCharacterForTesting: Int? { learningView.focusedCharacterForTesting }
 
     private func arrange() {
         defer { arrangedSize = available }

@@ -142,6 +142,61 @@ for width: CGFloat in [320, 90, 320] {
         }
     }
 }
+// ADR-398：⌥1–9 只定位（看拆字），不提交；⌥+其它修饰键或非数字一律不接管。
+for (keyCode, expected) in [(18, 0), (19, 1), (20, 2), (21, 3), (23, 4), (22, 5), (26, 6), (28, 7), (25, 8),
+                            (83, 0), (87, 4), (92, 8)] {
+    for flags: NSEvent.ModifierFlags in [[.option], [.option, .shift], [.option, .command],
+                                         [.option, .control], [], [.shift]] {
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+            timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1f}",
+            charactersIgnoringModifiers: "\u{1f}", isARepeat: false, keyCode: UInt16(keyCode))
+        else { fail("preview event") }
+        let wants: Int? = flags == [.option] ? expected : nil
+        guard CandidateWindow.previewIndex(for: event) == wants else {
+            fail("⌥1–9 preview mapping (keyCode \(keyCode), flags \(flags.rawValue))")
+        }
+    }
+}
+for keyCode: UInt16 in [29, 27, 24, 12, 49] {   // 0 / - / = / q / 空格
+    guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.option],
+        timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1f}",
+        charactersIgnoringModifiers: "\u{1f}", isARepeat: false, keyCode: keyCode)
+    else { fail("preview non-digit event") }
+    guard CandidateWindow.previewIndex(for: event) == nil else { fail("非数字键不得映射为候选序号") }
+}
+
+// ADR-398：悬停即预览拆字（不改键盘高亮），离开后回到高亮项；词内逐字只有多字词才消费。
+window.learningEnabledOverrideForTesting = true
+let hoverValues = [ImeCandidate(text: "甲", code: "ab", source: .codeTable, isPrefix: false),
+                   ImeCandidate(text: "乙", code: "ab", source: .codeTable, isPrefix: false)]
+window.update(candidates: hoverValues, selectedIndex: 0, input: "ab", showsNavigationHint: true)
+window.layout(at: caret, within: area)
+guard window.learningSubjectForTesting == "甲" else { fail("学习区应跟随高亮项") }
+window.hoverCandidateForTesting(1)
+guard window.learningSubjectForTesting == "乙" else { fail("悬停应预览第 2 项的拆字") }
+window.hoverCandidateForTesting(nil)
+guard window.learningSubjectForTesting == "甲" else { fail("离开悬停应回到高亮项") }
+guard window.focusNextLearningCharacter(forward: true) == false else { fail("单字不应消费 Tab") }
+window.learningEnabledOverrideForTesting = nil
+let learningView = WubiLearningView()
+let twoChars = WubiLearning(code: "kwwl", rule: "词组取码", characters: [
+    WubiLearning.Character(text: "工", code: "A", category: nil, rule: "字根 工", roots: [], recognition: nil),
+    WubiLearning.Character(text: "业", code: "O", category: nil, rule: "字根 业", roots: [], recognition: nil),
+])
+learningView.update(model: twoChars)
+guard learningView.focusCharacter(forward: true), learningView.focusedCharacterForTesting == 0 else {
+    fail("Tab 应从第一个字开始")
+}
+guard learningView.focusCharacter(forward: true), learningView.focusedCharacterForTesting == 1 else {
+    fail("Tab 应进到第二个字")
+}
+guard learningView.focusCharacter(forward: true), learningView.focusedCharacterForTesting == 0 else {
+    fail("Tab 应在词内循环")
+}
+guard learningView.focusCharacter(forward: false), learningView.focusedCharacterForTesting == 1 else {
+    fail("⇧Tab 应回退")
+}
+
 // ADR-397：同一组合内翻页不改变排版方向（竖排用 ←/→ 翻页时，面板不得突变成横排）。
 let wideValues = [ImeCandidate(text: "中华人民共和国万岁", code: "kwwl", source: .phrase, isPrefix: false),
                   ImeCandidate(text: "中国人民解放军", code: "klwp", source: .phrase, isPrefix: false)]

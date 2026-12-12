@@ -975,6 +975,22 @@ final class LampyrisInputController: IMKInputController {
         }
         // 放行带命令/控制/选项修饰键的按键（保住 Cmd+Z 等系统快捷键）
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        // ADR-398：组合态 ⌥1–9 = 只把焦点移到第 N 项（学习区随之显示拆字），不上屏，也不打断组合。
+        if session.isComposing, let preview = CandidateWindow.previewIndex(for: event) {
+            let count = session.candidates(limit: candidateCount).count
+            if preview < count {
+                candidateSelection.select(preview, count: count)
+                updateMarked(client, session.buffer)
+                showCandidates(client, session: session)
+            }
+            return true
+        }
+        // ADR-398：词内逐字拆字（Tab / ⇧Tab）；只有多字词才消费，其余交回既有路径。
+        if session.isComposing, event.keyCode == 48,
+            flags.intersection([.command, .control, .option]).isEmpty,
+            candidateWindow?.focusNextLearningCharacter(forward: !flags.contains(.shift)) == true {
+            return true
+        }
         if flags.contains(.command) || flags.contains(.control) || flags.contains(.option) {
             return false
         }
