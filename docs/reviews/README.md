@@ -75,3 +75,4 @@
 | [333](333-fullscreen-candidate-space.md) | 全屏 App（飞书/Herdr）里候选窗不显示：`.stationary` 把面板钉在旧 Space，`isVisible=true onActiveSpace=false`；改 `.moveToActiveSpace` + `.fullScreenAuxiliary`，真机 PASS（ADR-392） |
 | [334](334-candidate-ranking-short-code-first.md) | 候选排序缺陷：`code == input` 的布尔位压在权重之前，1–3 键输入 2,772 个前缀受影响（`tsh`→㣔 压「箱」）；改「简码命中 → 权重 → 精确」，真机 10/10 首选（ADR-393） |
 | [335](335-three-key-shortcode-weight-first.md) | 三级简码不再首选：D17-ter 是机械筛选（字频中位数 114，47% 弱于同前缀更热候选），3 键回归权重；一/二级承诺不变，`prefix3` 首选 80%→97.5%（ADR-394） |
+| [336](336-1.6.0-three-changes-one-package.md) | 1.6.0 三条改动一个包：三级简码不再首选（ADR-394）、方向键另一轴翻页（ADR-395）、自造词按选择次数排序（ADR-396）；真机排序 10/10、方向键两轴可区分、自造词 FFI 复核 |
