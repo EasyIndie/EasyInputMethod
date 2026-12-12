@@ -43,8 +43,10 @@ def problems(html):
     for name in links:
         if name != f"Lampyris-{version}-universal.dmg":
             issues.append(f"下载链接与本页版本不一致：{name}")
-    if not re.search(r"SHA-256 <code>[0-9a-f]{64}</code>", html):
-        issues.append("页面必须展示 64 位 SHA-256")
+    if not re.search(r'<code class="full">[0-9a-f]{64}</code>', html):
+        issues.append("页面必须展示完整的 64 位 SHA-256")
+    if 'class="checksum"' not in html:
+        issues.append("校验和必须放在可收起的 details 里，避免撑坏侧栏布局")
     if stamp_site.PLACEHOLDER_RE.search(html):
         issues.append("页面仍有未替换的占位符")
     return issues

@@ -166,6 +166,22 @@
   .side li::before { content: "·"; color: var(--accent); font-weight: 700; }
   .side .btn { width: 100%; }
   .side .meta { margin: 10px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+  .side .checksum { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+  .side .checksum summary { cursor: pointer; text-align: center; list-style: none; }
+  .side .checksum summary::-webkit-details-marker { display: none; }
+  .side .checksum summary::after { content: " ▾"; }
+  .side .checksum[open] summary::after { content: " ▴"; }
+  .side .checksum summary code.short {
+    display: inline-block; max-width: 16ch; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom;
+    font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .side .checksum code.full, .side .checksum code.cmd {
+    display: block; margin-top: 8px; padding: 7px 9px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--line);
+    font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    word-break: break-all; text-align: left; color: var(--text);
+  }
 
   .uninstall-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .choice {
@@ -359,7 +375,11 @@
           </ul>
           <a class="btn primary" href="https://input.jokerhub.cn/download/Lampyris-{{VERSION}}-universal.dmg">下载 DMG</a>
           <p class="meta">v{{VERSION}} · 构建 {{BUILD}} · 约 {{SIZE_MB}} MB<br>Universal · 已签名与公证</p>
-          <p class="meta" id="checksum">SHA-256 <code>{{DMG_SHA256}}</code><br>校验：<code>shasum -a 256 Lampyris-{{VERSION}}-universal.dmg</code></p>
+          <details class="checksum">
+            <summary>SHA-256 <code class="short">{{DMG_SHA256}}</code></summary>
+            <code class="full">{{DMG_SHA256}}</code>
+            <code class="cmd">shasum -a 256 Lampyris-{{VERSION}}-universal.dmg</code>
+          </details>
         </aside>
       </div>
     </section>
