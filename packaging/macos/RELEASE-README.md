@@ -4,7 +4,7 @@
 
 ## 安装
 
-签名公证的最终包才可安装。用 Finder 解压发行 ZIP，或运行 `ditto -x -k Lampyris-@VERSION@-universal.zip ./unpacked`，进入解压目录。请使用保留 Unix 执行权限的解压工具；安装器会拒绝缺少执行权限的程序。终端运行：
+签名公证的最终包才可安装。用 Finder 解压发行 ZIP，或运行 `ditto -x -k Lampyris-@VERSION@-universal-update-payload.zip ./unpacked`，进入解压目录。请使用保留 Unix 执行权限的解压工具；安装器会拒绝缺少执行权限的程序。终端运行：
 
 ```sh
 ./scripts/install.sh --app ./Lampyris.app --dry-run

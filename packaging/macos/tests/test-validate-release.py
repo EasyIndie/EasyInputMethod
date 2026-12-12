@@ -42,7 +42,7 @@ class ReleaseValidationTests(unittest.TestCase):
         self.source_version = "0.1.0"
         for name in ("wubi86-core.tsv", "pinyin-chars.tsv", "pinyin-core.tsv", "variant-s2t.tsv"):
             self.files[APP + "Resources/" + name] = b"synthetic data"
-        self.binary = self.root / "Lampyris-0.1.0-universal.zip"
+        self.binary = self.root / "Lampyris-0.1.0-universal-update-payload.zip"
         self.source = self.root / "Lampyris-0.1.0-source.tar.gz"
 
     def write(self):

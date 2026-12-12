@@ -38,7 +38,7 @@ jobs:
           release = json.load(open('release.json'))
           version = release['tagName'].lstrip('v')
           zip_size = next(asset['size'] for asset in release['assets']
-                          if asset['name'].endswith('-universal.zip'))
+                          if asset['name'].endswith('-universal-update-payload.zip'))
           match = re.search(r'sparkle:version="(\d+)"', open('appcast.xml', encoding='utf-8').read())
           if match is None:
               sys.exit('appcast.xml 里没有 sparkle:version')

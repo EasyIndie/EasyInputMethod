@@ -84,7 +84,7 @@ Corresponding Source（对应源码）：
 源码与本包一样免费可得，构建方式见源码包内 platforms/macos/README.md。
 TXT
 python3 packaging/macos/manifest.py "${STAGE}"
-ZIP="${WORK}/Lampyris-${VERSION}-${ARCH}.zip"
+ZIP="${WORK}/Lampyris-${VERSION}-${ARCH}-update-payload.zip"
 ditto -c -k --norsrc --noextattr --keepParent "${STAGE}" "${ZIP}"
 BYTES="$(stat -f %z "${ZIP}")"
 [ "${BYTES}" -le 15000000 ] || { echo "包超过 15MB：${BYTES}" >&2; exit 1; }

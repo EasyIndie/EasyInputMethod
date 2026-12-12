@@ -253,8 +253,8 @@ jobs:
           cat > "${notes}" <<EOF
           Lampyris ${tag} — 默认离线的五笔/拼音混合输入法（macOS，GPL-3.0-or-later）。
 
-          - **安装（图形界面）**：打开 \`Lampyris-${tag#v}-universal.dmg\`，双击「安装萤火虫」，按提示完成；无需终端。
-          - **安装（命令行）**：解压 \`Lampyris-${tag#v}-universal.zip\`，见包内 \`README.md\`；注销后在「系统设置 → 键盘 → 文字输入」添加。
+          - **普通用户请下载**：\`Lampyris-${tag#v}-universal.dmg\` —— 双击「安装萤火虫」，按提示完成，无需终端。
+          - **\`-update-payload.zip\` 是什么**：自动更新程序下载的载荷，不是给新用户手动安装的；只有走命令行安装的高级用户才需要它（解压后见包内 \`README.md\`，注销后在「系统设置 → 键盘 → 文字输入」添加）。
           - **对应源码**（GPL-3.0 §6(d)）：\`Lampyris-${tag#v}-source.tar.gz\`（与本页同一位置）。
           - **校验**：附件 \`.sha256\`。
           - **更新源**：\`appcast.xml\`（Ed25519 签名，客户端默认从本页 latest 获取）。

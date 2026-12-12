@@ -52,7 +52,7 @@ def validate(directory, tag, commit, review=False):
     require(re.fullmatch(r"v\d+\.\d+\.\d+", tag), "无效发布版本")
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "源码提交须为40位SHA")
     version = tag[1:]
-    binary_name = f"Lampyris-{version}-universal.zip"
+    binary_name = f"Lampyris-{version}-universal-update-payload.zip"
     source_name = f"Lampyris-{version}-source.tar.gz"
     assets = []
     for name in (binary_name, source_name):

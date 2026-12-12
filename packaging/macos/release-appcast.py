@@ -5,9 +5,9 @@
 
 用法：
     python3 packaging/macos/release-appcast.py \
-        --zip Lampyris-0.1.0-universal.zip \
+        --zip Lampyris-0.1.0-universal-update-payload.zip \
         --build 7 --short-version 0.1.0 \
-        --url https://github.com/EasyIndie/EasyInputMethod/releases/download/v0.1.0/Lampyris-0.1.0-universal.zip \
+        --url https://github.com/EasyIndie/EasyInputMethod/releases/download/v0.1.0/Lampyris-0.1.0-universal-update-payload.zip \
         --private-key lampyris-update-private.pem \
         --out appcast.xml
 
