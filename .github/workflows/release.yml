@@ -132,7 +132,7 @@ jobs:
         # 脚本会拒绝缺票据的载荷，避免再把未签名副本塞进安装器。
         run: |
           set -euo pipefail
-          zip="$(grep -E 'Lampyris-.*-universal\.zip$' release-assets.txt | head -1)"
+          zip="$(grep -E 'Lampyris-.*-universal(-update-payload)?\.zip$' release-assets.txt | head -1)"
           test -f "$zip"
           work="$(mktemp -d)"
           ditto -x -k "$zip" "$work"
