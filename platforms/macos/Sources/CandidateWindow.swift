@@ -1137,9 +1137,12 @@ final class CandidateWindow: NSObject {
         let widths = visible.map { ceil($0.attributedStringValue.size().width) + 2 * PaddedCandidateCell.horizontal + 2 }
         let horizontalWidth = widths.reduce(0, +) + CGFloat(max(0, renderedCount - 1)) * 14
         // ADR-397：装不下就必须竖排；装得下也保持本组合已定的竖排（翻页不突变）。
-        let vertical = horizontalWidth > innerLimit || pinnedVertical
+        // 锁定只对**正在组合**的输入生效——空输入（无组合/列表回显）不锁，否则一次窄排版会把
+        // 后续无关的候选集也钉成竖排（预览与离屏用例都靠这条保持"排版跟随真实宽度"）。
+        let canPin = !input.isEmpty
+        let vertical = horizontalWidth > innerLimit || (canPin && pinnedVertical)
         isVertical = vertical
-        if vertical { pinnedVertical = true }
+        if vertical && canPin { pinnedVertical = true }
         let displayedHint = showsNavigationHint ? navigationHint : hint
         hintLabel.stringValue = displayedHint ?? ""
         hintLabel.toolTip = displayedHint
