@@ -174,7 +174,10 @@
       影响：`isolated-update-drill.yml` 的 drill feed 固定走 `https://input.jokerhub.cn/drill/`，
       该域名目前回空 → **跑隔离演练前必须先解决**（或临时改 drill 的 base URL）。
       站点本身仍可用：`https://easyindie.github.io/EasyInputMethod/`（内容正确，下载链接指 GitHub）。
-- [ ] **ECS 上的镜像资产**（`/var/www/input.jokerhub.cn/`、nginx server block、LE 证书）待决定删除还是留作未来复用。
+- [x] **ECS 上的镜像资产已清理**（2026-12-13，按用户要求不留备份）：删除 `sites-enabled`/`sites-available` 的
+      `input.jokerhub.cn.conf{,.acme}`、`/var/www/input.jokerhub.cn/`、Let's Encrypt 证书 `input.jokerhub.cn`；
+      `nginx -t` 通过并 reload。现有 `game`/`bot`/`music`/`jokerhub.cn` 四个站点状态与删除前逐一比对一致
+      （`game` 原本就 502，属其上游问题），nginx 目录内无 `input.jokerhub` 残留。
 - [ ] **提交未推送**：本批 `dev` 提交（ADR-402/405/406/407 等），`make verify` 全绿、工作区干净。
 
 - **1.4.3 已完整闭环**：发布 + 真实下载安装复验全部 PASS，P0-6 / P0-7 关闭，`docs/待办与积压.md` §2 的 P0 段清空。
