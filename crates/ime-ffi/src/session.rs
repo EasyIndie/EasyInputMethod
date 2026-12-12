@@ -1487,7 +1487,9 @@ mod tests {
                 ));
                 std::fs::create_dir_all(&dir).unwrap();
                 let path = dir.join("user.tsv");
-                std::fs::write(&path, "wubi\tab\t历史首项\t1000\n").unwrap();
+                // 基础分给 3（不是 1000）：ADR-399 方案 B 要求"分数 ≥8 且超过首位"，
+                // 这样 4 次主动选择（每次 +1）仍不越首位，正好考"有基础频次时不被学习轻易推翻"。
+                std::fs::write(&path, "wubi\tab\t历史首项\t3\n").unwrap();
                 let mut table = Table::new();
                 table.insert("ab", "历史首项", 100);
                 table.insert(if input == "a" { "ac" } else { "ab" }, "常选后项", 1);
