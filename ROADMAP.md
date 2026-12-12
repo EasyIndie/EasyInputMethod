@@ -17,11 +17,14 @@
       `eval-candidates` jianma3 首选 57.5%→80.0%、ALL 83.9%→87.1%；按键 p95 0.42 ms。
 - [x] **R-3 合入 main**：PR #370 merge commit `b58f245`；四项检查 pass；`dev` 已快进同步。
 - [x] **1.5.0 版本号**：`Cargo.toml` 1.4.3 → 1.5.0、`packaging/build-number` 51 → 52。
-- [ ] **1.5.0 签名候选包**：Acceptance run（签名+公证）→ 记录 ZIP/执行 SHA/`SOURCE-COMMIT`。
-- [ ] **1.5.0 候选真机验收**：`tsh`→箱 / `ddd`→大 / `hhg`→上 / `yid`→就；`g`/`q`/`jgh`/`bn` 不回归；
-      `ip`→学 / `rqy`→的 简码仍首选；真实下载安装三项。
-- [ ] **1.5.0 tag → Release**：SSH 签名 tag `v1.5.0` → Release run → DMG/appcast/站点回读。
-- [ ] **1.5.0 站点上线**：`v1.5.0 · 构建 52`。
+- [x] **1.5.0 签名候选包**：Acceptance run `48902876591` success（push main 自动触发）；ZIP `4e5ac35f…`（12,011,174 B）、
+      执行 `fc9cbe60…`、`SOURCE-COMMIT` = `9299e48`；签名/公证/装订/spctl 全部核对通过，包内数据文件与仓库逐字节一致。
+- [x] **1.5.0 候选真机验收**：**10/10 首选命中**（`tsh`→箱 / `ddd`→大 / `hhg`→上 / `yid`→就 / `g`→一 / `q`→我 /
+      `jgh`→是 / `bn`→也 / `ip`→学 / `rqy`→的），机器判定：清空文档 → 打字 → 空格（= 提交首选）→ 读回文本（报告 334）。
+- [x] **1.5.0 tag → Release**：SSH 签名 tag `v1.5.0` → `9299e48`；Release run `48906442648` success；
+      DMG `2f349cda…`（18,223,330 B，公证+装订，4/4 bundle 带票据）、appcast `fc6f25af…`（`sparkle:version=52`，公钥独立验签通过）。
+- [x] **1.5.0 站点上线**：Pages run `48907013783`；回读 `v1.5.0 · 构建 52 · 约 12.0 MB`。
+- [ ] **1.5.0 真实下载安装（用户）**：走产品页下载 DMG 安装一次，确认 DMG 三样、安装流程、更新程序双击。
 
 ## 上一列车：1.4.3 已发布（2026-12-03；全屏候选窗 Space 归属修复，ADR-392）
 

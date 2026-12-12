@@ -1,11 +1,13 @@
 ## 0. 元信息
 
-- 更新：2026-12-11 / pi（**air 本机**）。阶段：**1.5.0 / build 52 开列车**（候选排序修复 ADR-393 已入 main `b58f245`）。
-  线上仍是 **1.4.3 / build 51**（本机已装，执行 `e83b1d3b…`）；1.5.0 待签名候选包 → 真机复验 → tag。
-- 本版内容：**候选窗/HUD 的 Space 归属修复**（ADR-392，报告 333）——全屏 App 里候选窗不显示。输入行为、码表、词库、配置、隐私口径零改动。
-- 发布身份：ZIP `a248fe11…`（= 验收候选同一文件）、执行 `e83b1d3b…`、DMG `e5c2718e…`（公证+装订）、
-  appcast `be837e0c…`（`sparkle:version=51`）、Release run `46960313777`、Pages run `46962394077`、站点回读 **`v1.4.3 · 构建 51`**。
-- **P0-6 / P0-7 均已关闭**（2026-12-03）：用户在 1.4.3/build 51 上走产品页真实下载，DMG 顶层三样、安装流程、更新程序双击全部符合预期。
+- 更新：2026-12-12 / pi（**air 本机**）。阶段：**1.5.0 / build 52 已发布**（tag `v1.5.0` → `9299e48`）。
+  内容：候选排序修复（ADR-393）——「精确码」不再压权重，生僻字短全码不再抢首选；码表/配置/安装/隐私零改动。
+- 本版范围：**候选排序修复**（ADR-393，报告 334）——「精确码」不再无条件压权重，2,772 个 1–3 键前缀修好；
+  码表文件、配置、安装、隐私口径零改动。真机 **10/10 首选命中**。
+- 发布身份：ZIP `4e5ac35f…`（= 验收候选同一文件）、执行 `fc9cbe60…`、DMG `2f349cda…`（18,223,330 B，公证+装订，4/4 票据）、
+  appcast `fc6f25af…`（`sparkle:version=52`，公钥独立验签通过）、Release run `48906442648`、Pages run `48907013783`、
+  站点回读 **`v1.5.0 · 构建 52`**。
+- 上一版（1.4.3 / build 51，ADR-392）：全屏 App 候选窗 Space 归属修复；再上一版 1.4.2/50 = DMG 布局收敛（ADR-391）。
 - 上一版内容（1.4.2 / build 50）：DMG 顶层只留「安装/卸载/说明」，本体与更新程序作载荷（ADR-391）；
   更早 1.4.1 / 49 = 四处安装体验修复（ADR-390）。
 - 本版内容：**LWS-86 1.0 转正**（S-1 数据包随 Release / S-2 站点标准页 / S-3 独立实现验证 / S-4 转正）+
@@ -43,7 +45,7 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2 / Xcode 27，用户 `joker`；已有辅助功能/事件投递权限；外接 LG HDR 4K） | **1.4.3 / build 51**（签名候选 = Release ZIP 内同一二进制）：执行 **`e83b1d3b22352920…`**，`SOURCE-COMMIT` = `6a29b0a`；2026-12-03 装机并真机验收全屏候选窗 **PASS**（诊断日志 1391 次 `candidate show` 全部 `onActiveSpace=true`） | config `52af2b90…`（mode=mixed / punctuation=chinese / half / simplified，显式 hotkey 8 项）、词库 2,523 行（换包未动数据）；输入源 `Lampyris.default` 已启用并选中；诊断开关 `~/Library/Application Support/Lampyris/hud-diag` 开着 | **回滚**：`~/Library/Application Support/Lampyris/dev-backup/Lampyris-1.4.2-release.app`（= 1.4.2/50 发布包）；另 `uninstalled/` 保留最近两份 |
+| **air**（arm64 / macOS 27.2.1 / Xcode 27，用户 `joker`；已有辅助功能/事件投递权限；外接 LG HDR 4K） | **1.5.0 / build 52**（候选装机，= Release ZIP 与 DMG 载荷内同一二进制）：执行 **`fc9cbe606f39…`**，`SOURCE-COMMIT` = `9299e48`；2026-12-12 候选排序真机 **10/10 首选**（报告 334） | config `52af2b90…`（mode=mixed / punctuation=chinese / half / simplified，显式 hotkey 8 项）、词库 3,585 行（`--keep-data` 换包未动）；输入源 `Lampyris.default` 已启用并选中；诊断开关 `~/Library/Application Support/Lampyris/hud-diag` 开着 | **回滚**：`uninstalled/bundle.5Osm4s`（= 1.4.3/51 包与更新程序）；另 `dev-backup/Lampyris-1.4.2-release.app`（= 1.4.2/50） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 ## 2. 本轮完成
@@ -59,7 +61,8 @@
 | **成本** | 非简码的 3 键全码字（如 `adf` 苦）不再无条件首选；简码优先仍可能压住更热补全（`gcf`→至），这是 ADR-304/345 的既有承诺。 |
 | **本地候选（ad-hoc，仅供审核）** | `packaging/out/candidate-VrpHqU/Lampyris-1.4.3-universal.zip`（`signed_release=false`）：`SOURCE-COMMIT` = `0030beb`、执行 **`75acdd3e…`**、universal、四个 `data/generated` 文件与仓库逐字节一致。**未签名/未公证，不能用 `clean-install.sh` 装**。 |
 | **CI/合并** | PR #370 head `4a7121f`：`check` / `dco` / `fuzz` / `macos` 四项 **pass**（macos 14m00s）→ **merge commit `b58f245`** 入 main；`dev` 已快进到同一提交。 |
-| **1.5.0 版本号** | `Cargo.toml` 1.4.3 → **1.5.0**、`packaging/build-number` 51 → **52**（`cargo metadata` 已刷新 `Cargo.lock`）；发布稿 `docs/releases/1.5.0.md` 已写（身份块待填）。 |
+| **1.5.0 版本号** | `Cargo.toml` 1.4.3 → **1.5.0**、`packaging/build-number` 51 → **52**（`cargo metadata` 已刷新 `Cargo.lock`）；发布稿 `docs/releases/1.5.0.md` 已写。 |
+| **1.5.0 签名候选包** | Acceptance run **`48902876591`**（success）；ZIP `4e5ac35f…`（12,011,174 B）、执行 **`fc9cbe60…`**、`SOURCE-COMMIT` = `9299e48`（= main 合并提交）；公证 `Notarized Developer ID` + 装订 OK；包内四个数据文件与仓库逐字节一致。下载在 `/tmp/acc/…/candidate-R45JHE/`（临时目录，重下：`gh run download 48902876591`）。 |
 | **CI 抖动（记录）** | 同一 PR 的 `macos` job 曾两次在 **15m01s** 被 cancelled（无 step 日志），重跑即绿（11m/14m）；与本改动无关，疑似 runner 侧。 |
 | **待办** | ① 合并后从 **main 提交**打**签名+公证候选包**；② 真机复验清单：`tsh`→箱、`ddd`→大、`hhg`→上、`yid`→就（4 码首选）；`g`→一、`q`→我、`jgh`→是、`bn`→也（不回归）；二级 `ip`→学 / 三级 `rqy`→的（简码仍首选）；`adf`→基地（非简码三码字按权重）。 |
 
@@ -111,9 +114,9 @@
 ## 3. 未决
 
 - **1.4.3 已完整闭环**：发布 + 真实下载安装复验全部 PASS，P0-6 / P0-7 关闭，`docs/待办与积压.md` §2 的 P0 段清空。
-- **1.5.0 待签名候选包（ADR-393）**：代码已在 main（PR #370 → `b58f245`）；版本号已开（`Cargo.toml` 1.5.0 /
-  `packaging/build-number` 52）。本机**没有可用公证凭据**（`notarytool` 无 `lampyris`/`yinghuo-notary` profile），
-  签名候选包只能由 `macOS Acceptance Package`（push main 触发；被 15m 取消时用 `runner=macos-15` 手动派发）产出。
+- **1.5.0 已发布并本机复验（2026-12-12）**：候选装机后机器判定 **10/10 首选命中**（报告 334）；tag → Release → Pages 全部回读通过。
+- **1.5.0 真实下载安装（待用户，非阻塞）**：本机现在装的是**候选包**（执行 `fc9cbe60…` = Release ZIP / DMG 载荷内同一二进制），
+  若要走产品页正常下载安装一次（验 DMG 三样 + 安装流程 + 更新程序双击），可随时做；不做也不影响已发布状态。
 - **dev 与 main**：`main` 已含 PR #368（FAQ）；本轮「文档全面对账」提交在 `dev`，随下一个 `dev → main` PR 合入后快进同步。下一个改动从 dev 迭代（规则见 docs/开发工作流.md）。
 - **下一版范围**：按 `docs/待办与积压.md` 的 P2 触发线与新反馈决定；一级外 27 字与 GB2312 二级仍按证据阻塞。
 - **2026-12-03 环境事件（非产品缺陷，已恢复）**：验收期间状态栏图标点击全部无反应（含 WiFi/月亮），
@@ -165,9 +168,10 @@ R-1 只报出两处**探针**口径问题（ADR-389），产品侧未发现需�
 1. ~~tag → Release → Pages → 回填身份~~ ✅（run `46960313777` / `46962394077`，站点 `v1.4.3 · 构建 51`）；
 2. ~~用户真实下载安装（P0-7）~~ ✅ 2026-12-03 PASS（DMG 三样 / 安装流程 / 更新程序双击）；
 3. 本版闭环，无开放 PR；下一版范围按 `docs/待办与积压.md` 触发线决定。
-4. **1.5.0 发版列车（ADR-393）**：① 版本号提交合入 main → 等 `macOS Acceptance Package` 出签名+公证候选包
-   （记录 ZIP / 执行 SHA / `SOURCE-COMMIT`）；② 走 §2.1 清单做真机复验；③ SSH 签名 tag `v1.5.0` → Release 工作流出
-   DMG/appcast；④ 更新站点到 `v1.5.0 · 构建 52` 并回读；⑤ 用户真实下载安装（P0 类）复验。
+4. **1.5.0 已收口（2026-12-12）**：① 合入 main `9299e48`；② Acceptance `48902876591` 出签名+公证候选包；
+   ③ 真机 **10/10** PASS（报告 334）；④ tag `v1.5.0` → Release `48906442648`；⑤ Pages `48907013783` → 站点 `v1.5.0 · 构建 52`。
+   唯一可选尾巴：用户走一次真实下载安装。下一版范围按 `docs/待办与积压.md` 触发线取项
+   （`jianma3` 样本换考卷；「简码优先 vs 权重」的取舍若要改需另立 ADR）。
 
 以下为历史列车记录（保留作背景）：
 
@@ -248,6 +252,10 @@ make macos-offline-tests
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-12 / pi（air）：**1.5.0 / build 52 已发布**（tag `v1.5.0` → `9299e48`）。候选装机后机器判定 **10/10 首选命中**
+  （打码 + 空格提交首选再读回文档）；Release `48906442648`（ZIP 与候选同一文件 `4e5ac35f…`、DMG `2f349cda…` 4/4 装订、
+  appcast `fc6f25af…` 公钥独立验签）；Pages `48907013783` → 站点回读 `v1.5.0 · 构建 52`。报告 334。
 
 - 2026-12-11 / pi（air）：**开 1.5.0 列车**——用户选「现在就发版」；`Cargo.toml` → 1.5.0、`packaging/build-number` → 52，
   发布稿 `docs/releases/1.5.0.md`（身份块待填）、ROADMAP 新列车、docs 索引同步。范围 = 候选排序修复（ADR-393），
