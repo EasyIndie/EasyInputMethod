@@ -763,6 +763,9 @@ final class CandidateWindow: NSObject {
     private var hint: String?
     private var showsNavigationHint = false
     private(set) var isVertical = false
+    /// ADR-397：本组合内一旦判成竖排就锁住，翻页换了候选也不突变回横排。
+    /// 只在「输入变了（新组合）」或「可用宽度变了（屏幕/布局真的变了）」时重新判定。
+    private var pinnedVertical = false
     private var warning: String?
 
     /// 浏览轴跟随实际排版（ADR-233）；**另一根轴负责翻页**（ADR-395），不再只是空消费。
@@ -1005,6 +1008,11 @@ final class CandidateWindow: NSObject {
                 input: String = "", hint: String? = nil, showsNavigationHint: Bool = false,
                 warning: String? = nil, relayout: Bool = true) {
         refreshAppearance()
+        let previousInput = self.input
+        if candidates.isEmpty || previousInput != input {
+            // 新的一次组合（或收窗）：允许重新判定横/竖排。
+            pinnedVertical = false
+        }
         timed(.state) {
         self.input = candidates.isEmpty ? "" : input
         self.hint = candidates.isEmpty ? nil : hint
@@ -1128,8 +1136,13 @@ final class CandidateWindow: NSObject {
         let visible = Array(labels.prefix(renderedCount))
         let widths = visible.map { ceil($0.attributedStringValue.size().width) + 2 * PaddedCandidateCell.horizontal + 2 }
         let horizontalWidth = widths.reduce(0, +) + CGFloat(max(0, renderedCount - 1)) * 14
-        let vertical = horizontalWidth > innerLimit
+        // ADR-397：装不下就必须竖排；装得下也保持本组合已定的竖排（翻页不突变）。
+        // 锁定只对**正在组合**的输入生效——空输入（无组合/列表回显）不锁，否则一次窄排版会把
+        // 后续无关的候选集也钉成竖排（预览与离屏用例都靠这条保持"排版跟随真实宽度"）。
+        let canPin = !input.isEmpty
+        let vertical = horizontalWidth > innerLimit || (canPin && pinnedVertical)
         isVertical = vertical
+        if vertical && canPin { pinnedVertical = true }
         let displayedHint = showsNavigationHint ? navigationHint : hint
         hintLabel.stringValue = displayedHint ?? ""
         hintLabel.toolTip = displayedHint
@@ -1333,6 +1346,10 @@ final class CandidateWindow: NSObject {
 
     func layout(at caret: NSRect, within area: NSRect) {
         learningAnchor = (caret, area)
+        if area.size != available {
+            // 屏幕/可用宽度真的变了：ADR-233 的"方向取自真实布局"重新生效。
+            pinnedVertical = false
+        }
         available = area.size
         if arrangedSize != available { arrange() }
         let frame = CaretPlacement.frame(CaretPlacement.Request(
