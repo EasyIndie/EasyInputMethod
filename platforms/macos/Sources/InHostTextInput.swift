@@ -66,6 +66,21 @@ final class InHostTextInput {
         guard let session else { return false }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         // 系统快捷键（⌘/⌃/⌥）与 Shift 开头的按键原样放行；组合中先落盘再放行。
+        // ADR-398：与正式宿主同一映射——⌥1–9 只看（移动焦点），Tab/⇧Tab 词内逐字。
+        if session.isComposing, let preview = CandidateWindow.previewIndex(for: event) {
+            let count = session.candidates(limit: candidateCount).count
+            if preview < count {
+                selection.select(preview, count: count)
+                session.setHighlight(selection.index)
+                refresh(editor, session: session)
+            }
+            return true
+        }
+        if session.isComposing, event.keyCode == 48,
+            flags.intersection([.command, .control, .option]).isEmpty,
+            candidates?.focusNextLearningCharacter(forward: !flags.contains(.shift)) == true {
+            return true
+        }
         if flags.contains(.command) || flags.contains(.control) || flags.contains(.option) {
             cancel()
             return false
@@ -131,6 +146,21 @@ final class InHostTextInput {
     func handleForwardedKey(_ event: NSEvent, field: NSTextField) -> ForwardedResult {
         guard event.type == .keyDown else { return .ignored }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if session?.isComposing == true, let preview = CandidateWindow.previewIndex(for: event) {
+            guard let session else { return .ignored }
+            let count = session.candidates(limit: candidateCount).count
+            if preview < count {
+                selection.select(preview, count: count)
+                session.setHighlight(selection.index)
+                refreshAnchored(session: session)
+            }
+            return .consumed
+        }
+        if session?.isComposing == true, event.keyCode == 48,
+            flags.intersection([.command, .control, .option]).isEmpty,
+            candidates?.focusNextLearningCharacter(forward: !flags.contains(.shift)) == true {
+            return .consumed
+        }
         if flags.contains(.command) || flags.contains(.control) || flags.contains(.option) { return .ignored }
         if session == nil {
             session = makeSession()
