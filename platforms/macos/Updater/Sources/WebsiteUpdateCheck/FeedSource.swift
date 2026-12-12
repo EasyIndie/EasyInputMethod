@@ -6,7 +6,15 @@ import ime
 /// 来源优先级：用户配置 `update.feed_url`（经 ime-config，空值=未设置）→ 签名包内 `SUFeedURL`。
 /// 公钥**永远**来自签名包元数据，用户配置不能替换信任锚。
 enum FeedSource {
-    static let defaultFeed = URL(string: "https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/appcast.xml")!
+    static let defaultFeed = URL(string: "https://input.jokerhub.cn/appcast.xml")!
+
+    /// 内置备用源（ADR-404）：与签名包默认源同级、**不依赖用户配置**。
+    ///
+    /// 主源迁到自有域名后，域名解析失败就等于永远检查不了更新；而 `update.feed_mirrors`
+    /// 默认是空串，等于没有兜底。这里把上游 GitHub 固定成第二顺位，配置为空也能回退。
+    static let bundledFallbackFeeds: [URL] = [
+        URL(string: "https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/appcast.xml")!,
+    ]
 
     /// 标准配置路径；与应用共用同一份 `config.toml`（不读 UserDefaults、不建第二份配置）。
     static func configPath() -> String {
@@ -52,7 +60,12 @@ enum FeedSource {
     static func effectiveFeeds(configured: URL?, mirrors: [URL], bundled: URL) -> [URL] {
         var feeds: [URL] = []
         var seen = Set<String>()
-        for candidate in [effectiveFeed(configured: configured, bundled: bundled)] + mirrors {
+        // 顺序：生效主源 → 内置兜底 → 用户镜像。兜底放在镜像之前，
+        // 这样即使用户把 8 个 mirror 名额配满，也不会把唯一的内置后备挤掉。
+        let ordered = [effectiveFeed(configured: configured, bundled: bundled)]
+            + bundledFallbackFeeds
+            + mirrors
+        for candidate in ordered {
             guard secure(candidate), seen.insert(candidate.absoluteString).inserted else { continue }
             feeds.append(candidate)
         }

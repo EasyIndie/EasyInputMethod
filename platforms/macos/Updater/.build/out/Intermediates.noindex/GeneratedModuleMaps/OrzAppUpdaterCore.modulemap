@@ -1,0 +1,4 @@
+module OrzAppUpdaterCore {
+header "OrzAppUpdaterCore-Swift.h"
+export *
+}

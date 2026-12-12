@@ -1,0 +1,89 @@
+{
+  "" : {
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/LampyrisUpdateCheck-primary.dia",
+    "emit-module-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/LampyrisUpdateCheck-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/LampyrisUpdateCheck-primary-emit-module.dia",
+    "pch" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/LampyrisUpdateCheck-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/LampyrisUpdateCheck-primary.swiftdeps"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Sources/WebsiteUpdateCheck/FeedSource.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/FeedSource.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/FeedSource.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/FeedSource.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/FeedSource.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/FeedSource.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/FeedSource.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/FeedSource.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/FeedSource~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Sources/WebsiteUpdateCheck/InstalledVersion.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/InstalledVersion.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/InstalledVersion.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/InstalledVersion.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/InstalledVersion.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/InstalledVersion.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/InstalledVersion.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/InstalledVersion.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/InstalledVersion~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Sources/WebsiteUpdateCheck/IsolatedUpdate.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/IsolatedUpdate.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/IsolatedUpdate.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/IsolatedUpdate.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/IsolatedUpdate.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/IsolatedUpdate.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/IsolatedUpdate.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/IsolatedUpdate.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/IsolatedUpdate~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Sources/WebsiteUpdateCheck/UninstallRunner.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UninstallRunner.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UninstallRunner.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UninstallRunner.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UninstallRunner.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UninstallRunner.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UninstallRunner.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UninstallRunner.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UninstallRunner~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Sources/WebsiteUpdateCheck/UpdateDownloader.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateDownloader.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateDownloader.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateDownloader.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateDownloader.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateDownloader.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateDownloader.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateDownloader.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateDownloader~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Sources/WebsiteUpdateCheck/UpdateWindow.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateWindow.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateWindow.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateWindow.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateWindow.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateWindow.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateWindow.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateWindow.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/UpdateWindow~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Sources/WebsiteUpdateCheck/WebsiteReleaseConfiguration.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteReleaseConfiguration.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteReleaseConfiguration.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteReleaseConfiguration.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteReleaseConfiguration.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteReleaseConfiguration.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteReleaseConfiguration.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteReleaseConfiguration.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteReleaseConfiguration~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Sources/WebsiteUpdateCheck/WebsiteUpdateCheck.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteUpdateCheck.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteUpdateCheck.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteUpdateCheck.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteUpdateCheck.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteUpdateCheck.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteUpdateCheck.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteUpdateCheck.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/LampyrisUpdateCheck-p.build/Objects-normal/arm64/WebsiteUpdateCheck~partial.swiftmodule"
+  }
+}

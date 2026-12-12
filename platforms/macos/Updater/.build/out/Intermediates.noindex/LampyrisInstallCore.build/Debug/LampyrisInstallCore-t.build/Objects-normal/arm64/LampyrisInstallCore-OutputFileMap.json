@@ -1,0 +1,49 @@
+{
+  "" : {
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/LampyrisInstallCore-primary.dia",
+    "emit-module-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/LampyrisInstallCore-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/LampyrisInstallCore-primary-emit-module.dia",
+    "pch" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/LampyrisInstallCore-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/LampyrisInstallCore-primary.swiftdeps"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/InstallCore/Sources/LampyrisInstallCore/DefaultInstallEnvironment.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/DefaultInstallEnvironment.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/DefaultInstallEnvironment.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/DefaultInstallEnvironment.dia",
+    "index-unit-output-path" : "/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/DefaultInstallEnvironment.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/DefaultInstallEnvironment.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/DefaultInstallEnvironment.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/DefaultInstallEnvironment.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/DefaultInstallEnvironment~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/InstallCore/Sources/LampyrisInstallCore/PayloadVerification.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/PayloadVerification.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/PayloadVerification.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/PayloadVerification.dia",
+    "index-unit-output-path" : "/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/PayloadVerification.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/PayloadVerification.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/PayloadVerification.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/PayloadVerification.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/PayloadVerification~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/InstallCore/Sources/LampyrisInstallCore/Uninstall.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/Uninstall.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/Uninstall.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/Uninstall.dia",
+    "index-unit-output-path" : "/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/Uninstall.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/Uninstall.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/Uninstall.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/Uninstall.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/Uninstall~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/InstallCore/Sources/LampyrisInstallCore/UpdateInstaller.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/UpdateInstaller.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/UpdateInstaller.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/UpdateInstaller.dia",
+    "index-unit-output-path" : "/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/UpdateInstaller.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/UpdateInstaller.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/UpdateInstaller.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/UpdateInstaller.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisInstallCore.build/Debug/LampyrisInstallCore-t.build/Objects-normal/arm64/UpdateInstaller~partial.swiftmodule"
+  }
+}

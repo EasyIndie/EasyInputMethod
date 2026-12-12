@@ -1,0 +1,4 @@
+module WebsiteUpdateCheck {
+header "WebsiteUpdateCheck-Swift.h"
+export *
+}

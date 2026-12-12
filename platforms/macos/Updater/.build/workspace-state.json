@@ -1,0 +1,27 @@
+{
+  "object" : {
+    "artifacts" : [
+
+    ],
+    "dependencies" : [
+      {
+        "basedOn" : null,
+        "packageRef" : {
+          "identity" : "installcore",
+          "kind" : "fileSystem",
+          "location" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/InstallCore",
+          "name" : "LampyrisInstallCore"
+        },
+        "state" : {
+          "name" : "fileSystem",
+          "path" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/InstallCore"
+        },
+        "subpath" : "installcore"
+      }
+    ],
+    "prebuilts" : [
+
+    ]
+  },
+  "version" : 7
+}

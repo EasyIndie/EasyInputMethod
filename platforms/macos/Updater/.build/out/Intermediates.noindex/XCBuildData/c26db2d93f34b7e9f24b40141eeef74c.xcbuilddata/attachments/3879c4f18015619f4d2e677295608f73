@@ -1,0 +1,49 @@
+{
+  "" : {
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/OrzAppUpdaterCoreTests-primary.dia",
+    "emit-module-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/OrzAppUpdaterCoreTests-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/OrzAppUpdaterCoreTests-primary-emit-module.dia",
+    "pch" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/OrzAppUpdaterCoreTests-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/OrzAppUpdaterCoreTests-primary.swiftdeps"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/DerivedSources/test_entry_point.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/test_entry_point.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/test_entry_point.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/test_entry_point.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/test_entry_point.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/test_entry_point.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/test_entry_point~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Tests/OrzAppUpdaterCoreTests/FeedBoundsTests.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/FeedBoundsTests.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/FeedBoundsTests.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/FeedBoundsTests.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/FeedBoundsTests.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/FeedBoundsTests.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/FeedBoundsTests.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/FeedBoundsTests.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/FeedBoundsTests~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Tests/OrzAppUpdaterCoreTests/SendabilityTests.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/SendabilityTests.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/SendabilityTests.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/SendabilityTests.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/SendabilityTests.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/SendabilityTests.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/SendabilityTests.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/SendabilityTests.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/SendabilityTests~partial.swiftmodule"
+  },
+  "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/Tests/OrzAppUpdaterCoreTests/UpdateCheckTests.swift" : {
+    "const-values" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/UpdateCheckTests.swiftconstvalues",
+    "dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/UpdateCheckTests.d",
+    "diagnostics" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/UpdateCheckTests.dia",
+    "index-unit-output-path" : "/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/UpdateCheckTests.o",
+    "llvm-bc" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/UpdateCheckTests.bc",
+    "object" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/UpdateCheckTests.o",
+    "swift-dependencies" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/UpdateCheckTests.swiftdeps",
+    "swiftmodule" : "/Users/joker/Documents/EasyInputMethod/platforms/macos/Updater/.build/out/Intermediates.noindex/LampyrisWebsiteUpdater.build/Debug/OrzAppUpdaterCoreTests-p.build/Objects-normal/arm64/UpdateCheckTests~partial.swiftmodule"
+  }
+}
