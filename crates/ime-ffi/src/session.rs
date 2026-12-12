@@ -158,6 +158,8 @@ fn user_candidates(
                 },
             );
             c.is_prefix = !exact;
+            // ADR-396：用户词库条目走单独的档位（选择次数 ≥2 时排在码表候选之前）。
+            c.is_user_word = true;
             c
         })
         .collect()

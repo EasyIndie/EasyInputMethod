@@ -59,6 +59,7 @@ impl PinyinEngine {
                     comment: None,
                     is_prefix: pc.is_completion,
                     is_fuzzy: false,
+                    is_user_word: false,
                     is_short_code: false,
                     consumed,
                 })
@@ -181,6 +182,7 @@ impl Engine for PinyinEngine {
                 is_prefix: pc.is_completion,
                 consumed: pc.consumed,
                 is_fuzzy,
+                is_user_word: false,
                 is_short_code: false,
             })
             .collect();
