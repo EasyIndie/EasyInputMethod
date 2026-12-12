@@ -167,8 +167,13 @@
 
 ## 3. 未决
 
-- [ ] **`input.jokerhub.cn` 的 DNS 要改回 CNAME `easyindie.github.io`**：`isolated-update-drill.yml` 的 drill feed
-      固定走 `https://input.jokerhub.cn/drill/`；DNS 仍指 ECS 时该路径 404，演练会失败。
+- [ ] **`input.jokerhub.cn` 仍是空白页**（2026-12-13）：DNS 已回到 `easyindie.github.io` 且解析正确
+      （`server: GitHub.com`、灰云），但 GitHub Pages 的 `cname` 为 null，重新绑定被拒
+      （`Invalid cname: already taken`）。EasyIndie 名下 18 个仓库的 Pages 都没有占用它，说明占用记录在
+      本账号之外，只能通过 TXT 验证或 GitHub Support 释放。**用户决定暂缓处理。**
+      影响：`isolated-update-drill.yml` 的 drill feed 固定走 `https://input.jokerhub.cn/drill/`，
+      该域名目前回空 → **跑隔离演练前必须先解决**（或临时改 drill 的 base URL）。
+      站点本身仍可用：`https://easyindie.github.io/EasyInputMethod/`（内容正确，下载链接指 GitHub）。
 - [ ] **ECS 上的镜像资产**（`/var/www/input.jokerhub.cn/`、nginx server block、LE 证书）待决定删除还是留作未来复用。
 - [ ] **提交未推送**：本批 `dev` 提交（ADR-402/405/406/407 等），`make verify` 全绿、工作区干净。
 
