@@ -86,6 +86,11 @@ pub struct Candidate {
     pub is_prefix: bool,
     /// A spelling approximation; exact matches rank first within the source.
     pub is_fuzzy: bool,
+    /// 用户词库条目（自造词/新词，ADR-396）：不是码表给的候选。
+    ///
+    /// 选择次数 ≥ 2 时排到码表候选之前（一/二级简码命中仍在最前），只选过一次（很可能打错）
+    /// 仍按原来的"位次上移"处理，避免一次误选翻盘。
+    pub is_user_word: bool,
     /// 简码命中：本候选的码是 `text` 的 1–3 键官方简码，且与本次输入完全相等（ADR-393）。
     ///
     /// 只对码表来源有意义；简码是肌肉记忆的载体，优先级高于静态权重。它不是
@@ -113,6 +118,7 @@ impl Candidate {
             comment: None,
             is_prefix: false,
             is_fuzzy: false,
+            is_user_word: false,
             is_short_code: false,
             consumed: 0,
         }
@@ -141,8 +147,16 @@ impl Candidate {
 /// - **拼音**：类别（精确拼写/补全/分段）在前，模糊音在后，再按学习分与权重。
 ///   拼音的"精确拼写"就是用户打完了整个音节，类别优先仍是硬约束（ADR-104）。
 ///
-/// `score` 是该候选在来源内的频次：拼音用本地学习分，码表用静态权重。
-fn compare_candidates(a: &Candidate, a_score: i64, b: &Candidate, b_score: i64) -> Ordering {
+/// `score` 是该候选在来源内的频次：拼音用本地学习分、用户词用选择次数、码表用静态权重；
+/// `learned` 是该候选的选择次数（码表候选的重码组里也按它排）。
+fn compare_candidates(
+    a: &Candidate,
+    a_score: i64,
+    a_learned: u32,
+    b: &Candidate,
+    b_score: i64,
+    b_learned: u32,
+) -> Ordering {
     let source_rank = |c: &Candidate| usize::from(c.source == CandidateSource::Pinyin);
     source_rank(a).cmp(&source_rank(b)).then_with(|| {
         if a.source == CandidateSource::Pinyin {
@@ -155,12 +169,21 @@ fn compare_candidates(a: &Candidate, a_score: i64, b: &Candidate, b_score: i64) 
         } else {
             b.is_short_code
                 .cmp(&a.is_short_code)
+                .then_with(|| user_word_tier(b, b_learned).cmp(&user_word_tier(a, a_learned)))
                 .then_with(|| a.is_fuzzy.cmp(&b.is_fuzzy))
                 .then_with(|| b_score.cmp(&a_score))
                 .then_with(|| a.class().cmp(&b.class()))
                 .then_with(|| a.text.cmp(&b.text))
         }
     })
+}
+
+/// 用户词进入"码表之前"档所需的最少选择次数（ADR-396）：一次很可能是误选。
+pub const USER_WORD_MIN_PICKS: u32 = 2;
+
+/// 用户词档位：`1` = 用户词且选择次数达到门槛，`0` = 其它。排序时 `1` 在前。
+fn user_word_tier(c: &Candidate, learned: u32) -> u8 {
+    u8::from(c.is_user_word && learned >= USER_WORD_MIN_PICKS)
 }
 
 /// 一次转换的结果。
@@ -481,13 +504,23 @@ impl Session {
     /// 这样"用过一次"不会推翻静态词频排序（老做法 `weight + learned.min(32)` 会让
     /// 一个生僻词永久压住高频词），也修掉了单字完全不吃学习的问题。
     pub fn personalize(&mut self, extra: Vec<Candidate>, score: impl Fn(&Candidate) -> u32) {
+        // ADR-396：表里已有的文本不再作为"用户词"重复插入——它的学习次数仍按原候选的码读取，
+        // 走原来的有界位次上移；只有**表里没有**的自造词/新词才进入用户词档位。
+        let known: std::collections::HashSet<&str> =
+            self.candidates.iter().map(|c| c.text.as_str()).collect();
+        let extra: Vec<Candidate> = extra
+            .into_iter()
+            .filter(|c| !known.contains(c.text.as_str()))
+            .collect();
+        drop(known);
         self.candidates.extend(extra);
         let mut scored: Vec<_> = self
             .candidates
             .drain(..)
             .map(|c| {
                 let learned = score(&c);
-                let frequency = if c.source == CandidateSource::Pinyin {
+                // 拼音与用户词按学习分排；码表候选仍用静态权重（ADR-393/396）。
+                let frequency = if c.source == CandidateSource::Pinyin || c.is_user_word {
                     i64::from(learned)
                 } else {
                     i64::from(c.weight)
@@ -495,8 +528,8 @@ impl Session {
                 (c, frequency, learned)
             })
             .collect();
-        scored.sort_by(|(a, a_score, _), (b, b_score, _)| {
-            compare_candidates(a, *a_score, b, *b_score)
+        scored.sort_by(|(a, a_score, a_learned), (b, b_score, b_learned)| {
+            compare_candidates(a, *a_score, *a_learned, b, *b_score, *b_learned)
         });
         let mut seen = std::collections::HashSet::new();
         let mut scored: Vec<_> = scored
@@ -520,9 +553,10 @@ impl Session {
         if table_count < 2 {
             return;
         }
-        // 简码命中/模糊/其余各成一块（排序键里已保证连续），上移不得跨块：
-        // 否则"学过"的补全候选会压到简码命中前面，破坏"简码优先"的硬约束（ADR-393）。
-        let class = |c: &Candidate| (c.is_short_code, c.is_fuzzy);
+        // 简码命中/用户词/模糊/其余各成一块（排序键里已保证连续），上移不得跨块：
+        // 否则"学过"的补全候选会压到简码命中或用户词前面（ADR-393/396）。
+        let class =
+            |c: &Candidate, learned: u32| (c.is_short_code, user_word_tier(c, learned), c.is_fuzzy);
         let mut index = 0;
         while index < table_count {
             let learned = scored[index].2;
@@ -535,9 +569,9 @@ impl Session {
                 index += 1;
                 continue;
             }
-            let key = class(&scored[index].0);
+            let key = class(&scored[index].0, learned);
             let mut floor = index;
-            while floor > 0 && class(&scored[floor - 1].0) == key {
+            while floor > 0 && class(&scored[floor - 1].0, scored[floor - 1].2) == key {
                 floor -= 1;
             }
             // 首选位保护：学过的候选最多升到第 2 位，永不把当前首选挤下去（ADR-304）。
@@ -891,7 +925,9 @@ impl Session {
                         && candidate.text != *text
                 })
         });
-        merged.sort_by(|a, b| compare_candidates(a, i64::from(a.weight), b, i64::from(b.weight)));
+        merged.sort_by(|a, b| {
+            compare_candidates(a, i64::from(a.weight), 0, b, i64::from(b.weight), 0)
+        });
         let mut seen = std::collections::HashSet::new();
         merged.retain(|c| seen.insert(c.text.clone()));
         self.candidates = merged;
@@ -1432,6 +1468,39 @@ mod tests {
         s.personalize(vec![], |c| u32::from(c.text == "㣔") * 4);
         assert_eq!(s.candidates()[0].text, "箱");
         assert_eq!(s.candidates()[1].text, "㣔");
+    }
+
+    #[test]
+    fn user_word_with_two_or_more_picks_goes_before_table_candidates() {
+        // ADR-396：自造词/新词选过 ≥2 次就是明确意图，排在码表候选之前；简码命中仍在最前。
+        let mut s = Session::new(InputMode::WubiOnly);
+        let mut short = Candidate::new("你", "wq", 234_587, CandidateSource::CodeTable);
+        short.is_short_code = true;
+        let table = Candidate::new("像", "wqje", 31_874, CandidateSource::CodeTable);
+        let mut user = Candidate::new("甲乙丙", "wq", 0, CandidateSource::CodeTable);
+        user.is_user_word = true;
+        s.personalize(vec![short, table, user], |c| {
+            u32::from(c.text == "甲乙丙") * 3
+        });
+        let texts: Vec<_> = s.candidates().iter().map(|c| c.text.as_str()).collect();
+        let mut expected = vec!["甲乙丙", "像"];
+        expected.insert(0, "你");
+        assert_eq!(texts, expected, "简码命中 → 用户词（≥2 次）→ 码表权重");
+    }
+
+    #[test]
+    fn user_word_with_a_single_pick_keeps_the_bounded_promotion() {
+        // ADR-396：只选过一次（很可能打错）不走用户词档位，仍按 ADR-304 的 +1 位次上移。
+        let mut s = Session::new(InputMode::WubiOnly);
+        let mut short = Candidate::new("你", "wq", 234_587, CandidateSource::CodeTable);
+        short.is_short_code = true;
+        let a = Candidate::new("像", "wqje", 31_874, CandidateSource::CodeTable);
+        let b = Candidate::new("你们", "wqwu", 21_386, CandidateSource::CodeTable);
+        let mut user = Candidate::new("丁戊己", "wq", 0, CandidateSource::CodeTable);
+        user.is_user_word = true;
+        s.personalize(vec![short, a, b, user], |c| u32::from(c.text == "丁戊己"));
+        let texts: Vec<_> = s.candidates().iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(texts, ["你", "像", "丁戊己", "你们"], "一次选择只上移一位");
     }
 
     #[test]
