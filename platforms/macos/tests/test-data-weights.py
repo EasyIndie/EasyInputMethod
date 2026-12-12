@@ -24,10 +24,13 @@ def rows(path, *, comments=True):
 class DataWeightTests(unittest.TestCase):
     def setUp(self):
         self.jieba = {}
-        for line in (ROOT / "data/sources/jieba-dict.txt").read_text(encoding="utf-8").splitlines():
-            p = line.split()
-            if len(p) >= 2 and p[1].isdigit():
-                self.jieba[p[0]] = max(self.jieba.get(p[0], 0), int(p[1]))
+        jieba_path = ROOT / "data/sources/jieba-dict.txt"
+        # jieba dict 是**下载**来的源数据（MIT，不入库）：CI 的某些作业不下载它，此时跳过依赖它的断言。
+        if jieba_path.exists():
+            for line in jieba_path.read_text(encoding="utf-8").splitlines():
+                p = line.split()
+                if len(p) >= 2 and p[1].isdigit():
+                    self.jieba[p[0]] = max(self.jieba.get(p[0], 0), int(p[1]))
         self.core = [
             (r[0], r[1], int(r[2]))
             for r in rows(ROOT / "data/generated/wubi86-core.tsv")
@@ -39,10 +42,14 @@ class DataWeightTests(unittest.TestCase):
             self.gb2312.update(ch for ch in text if not ch.isspace() and ch != "#")
 
     def test_jieba_minimum_leaves_room_for_priors(self):
+        if not self.jieba:
+            self.skipTest("jieba dict 未下载（fetch-jieba-dict.sh）；该断言只在有源数据时生效")
         self.assertGreaterEqual(min(self.jieba.values()), 2,
                                 "jieba 词频出现 0/1：兜底权重不再可区分（ADR-401 的前提被破坏）")
 
     def test_single_char_weights_equal_jieba_or_documented_prior(self):
+        if not self.jieba:
+            self.skipTest("jieba dict 未下载（fetch-jieba-dict.sh）；该断言只在有源数据时生效")
         bad = []
         for code, text, weight in self.core:
             if len(text) != 1:
