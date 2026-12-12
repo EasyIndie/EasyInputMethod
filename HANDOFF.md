@@ -326,6 +326,10 @@ make macos-offline-tests
 
 ## 9. 会话日志（最近）
 
+- 2026-12-12 / pi（air）：**收工**。工作区干净：分支只有 `dev`/`main`（同在 `839e87e`），无陈旧远端分支、无 stash、无开放 PR；
+  删掉历史遗留的 `/private/tmp/eim16-base` 工作树（停在已合入的 `221f766`，改动是 ADR-395 的旧拷贝）与本轮临时产物；`git gc` 后 `.git` 58 MB。
+  下一步只有积压项：GB2312 集外 16,092 字按码点排（ADR-401 已知上限）。
+
 - 2026-12-12 / pi（air）：**1.6.3 真实下载安装 PASS**——用户从产品页下载的 DMG 与 Release 资产同 SHA（`465e4e95…`）；
   已装本体 1.6.3/60、执行 `a85c3b56…`（= DMG 载荷）、带 `com.apple.quarantine`、`spctl` = Notarized Developer ID；
   **更新程序也从 1.4.3 旧版升到 1.6.3/60**（DMG 载荷装到位）；config `dab07be6…` 与输入源未变。报告 339 §6。
