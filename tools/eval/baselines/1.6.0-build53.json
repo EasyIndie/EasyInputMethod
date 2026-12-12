@@ -1,0 +1,16 @@
+{
+  "pageSize": 9,
+  "maxCandidates": 500,
+  "overall": {"samples": 280, "hits": 275, "firstChoice": 251, "meanPosition": 0.08, "meanKeystrokes": 4.23, "pages": 0},
+  "categories": {
+    "jianma1": {"samples": 25, "hits": 25, "firstChoice": 25, "meanPosition": 0.00, "meanKeystrokes": 2.00, "pages": 0},
+    "jianma2": {"samples": 40, "hits": 40, "firstChoice": 40, "meanPosition": 0.00, "meanKeystrokes": 3.00, "pages": 0},
+    "prefix2": {"samples": 30, "hits": 30, "firstChoice": 12, "meanPosition": 0.60, "meanKeystrokes": 3.60, "pages": 0},
+    "prefix3": {"samples": 40, "hits": 40, "firstChoice": 39, "meanPosition": 0.03, "meanKeystrokes": 4.03, "pages": 0},
+    "sentence": {"samples": 17, "hits": 12, "firstChoice": 12, "meanPosition": 0.00, "meanKeystrokes": 11.00, "pages": 0},
+    "single": {"samples": 50, "hits": 50, "firstChoice": 50, "meanPosition": 0.00, "meanKeystrokes": 4.46, "pages": 0},
+    "word2": {"samples": 25, "hits": 25, "firstChoice": 25, "meanPosition": 0.00, "meanKeystrokes": 4.16, "pages": 0},
+    "word2v": {"samples": 30, "hits": 30, "firstChoice": 28, "meanPosition": 0.07, "meanKeystrokes": 4.40, "pages": 0},
+    "word34": {"samples": 23, "hits": 23, "firstChoice": 20, "meanPosition": 0.17, "meanKeystrokes": 4.35, "pages": 0}
+  }
+}

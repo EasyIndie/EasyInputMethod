@@ -74,3 +74,4 @@
 | [332](332-install-experience-fixes.md) | 安装体验四处修复（xcrun 依赖、更新程序双击、安装器窗口裁切、四个 app 图标）→ 1.4.1/49 真机 PASS；DMG 顶层只留安装/卸载/说明（ADR-390/391，1.4.2/50） |
 | [333](333-fullscreen-candidate-space.md) | 全屏 App（飞书/Herdr）里候选窗不显示：`.stationary` 把面板钉在旧 Space，`isVisible=true onActiveSpace=false`；改 `.moveToActiveSpace` + `.fullScreenAuxiliary`，真机 PASS（ADR-392） |
 | [334](334-candidate-ranking-short-code-first.md) | 候选排序缺陷：`code == input` 的布尔位压在权重之前，1–3 键输入 2,772 个前缀受影响（`tsh`→㣔 压「箱」）；改「简码命中 → 权重 → 精确」，真机 10/10 首选（ADR-393） |
+| [335](335-three-key-shortcode-weight-first.md) | 三级简码不再首选：D17-ter 是机械筛选（字频中位数 114，47% 弱于同前缀更热候选），3 键回归权重；一/二级承诺不变，`prefix3` 首选 80%→97.5%（ADR-394） |
