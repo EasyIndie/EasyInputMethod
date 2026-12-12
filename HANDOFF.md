@@ -59,7 +59,8 @@
 | **成本** | 非简码的 3 键全码字（如 `adf` 苦）不再无条件首选；简码优先仍可能压住更热补全（`gcf`→至），这是 ADR-304/345 的既有承诺。 |
 | **本地候选（ad-hoc，仅供审核）** | `packaging/out/candidate-VrpHqU/Lampyris-1.4.3-universal.zip`（`signed_release=false`）：`SOURCE-COMMIT` = `0030beb`、执行 **`75acdd3e…`**、universal、四个 `data/generated` 文件与仓库逐字节一致。**未签名/未公证，不能用 `clean-install.sh` 装**。 |
 | **CI/合并** | PR #370 head `4a7121f`：`check` / `dco` / `fuzz` / `macos` 四项 **pass**（macos 14m00s）→ **merge commit `b58f245`** 入 main；`dev` 已快进到同一提交。 |
-| **1.5.0 版本号** | `Cargo.toml` 1.4.3 → **1.5.0**、`packaging/build-number` 51 → **52**（`cargo metadata` 已刷新 `Cargo.lock`）；发布稿 `docs/releases/1.5.0.md` 已写（身份块待填）。 |
+| **1.5.0 版本号** | `Cargo.toml` 1.4.3 → **1.5.0**、`packaging/build-number` 51 → **52**（`cargo metadata` 已刷新 `Cargo.lock`）；发布稿 `docs/releases/1.5.0.md` 已写。 |
+| **1.5.0 签名候选包** | Acceptance run **`48902876591`**（success）；ZIP `4e5ac35f…`（12,011,174 B）、执行 **`fc9cbe60…`**、`SOURCE-COMMIT` = `9299e48`（= main 合并提交）；公证 `Notarized Developer ID` + 装订 OK；包内四个数据文件与仓库逐字节一致。下载在 `/tmp/acc/…/candidate-R45JHE/`（临时目录，重下：`gh run download 48902876591`）。 |
 | **CI 抖动（记录）** | 同一 PR 的 `macos` job 曾两次在 **15m01s** 被 cancelled（无 step 日志），重跑即绿（11m/14m）；与本改动无关，疑似 runner 侧。 |
 | **待办** | ① 合并后从 **main 提交**打**签名+公证候选包**；② 真机复验清单：`tsh`→箱、`ddd`→大、`hhg`→上、`yid`→就（4 码首选）；`g`→一、`q`→我、`jgh`→是、`bn`→也（不回归）；二级 `ip`→学 / 三级 `rqy`→的（简码仍首选）；`adf`→基地（非简码三码字按权重）。 |
 
@@ -111,9 +112,9 @@
 ## 3. 未决
 
 - **1.4.3 已完整闭环**：发布 + 真实下载安装复验全部 PASS，P0-6 / P0-7 关闭，`docs/待办与积压.md` §2 的 P0 段清空。
-- **1.5.0 待签名候选包（ADR-393）**：代码已在 main（PR #370 → `b58f245`）；版本号已开（`Cargo.toml` 1.5.0 /
-  `packaging/build-number` 52）。本机**没有可用公证凭据**（`notarytool` 无 `lampyris`/`yinghuo-notary` profile），
-  签名候选包只能由 `macOS Acceptance Package`（push main 触发；被 15m 取消时用 `runner=macos-15` 手动派发）产出。
+- **1.5.0 候选待装机复验**：签名+公证候选包已产出（Acceptance run `48902876591`，执行 `fc9cbe60…`）。
+  装它需要用户先在「系统设置 → 键盘 → 文字输入」**移除「萤火虫」**（脚本不能代劳），再跑
+  `make macos-fast-reinstall APP=<extracted>/Lampyris.app ARGS="--stop-host --keep-data"`；装完由用户重新添加并选中源。
 - **dev 与 main**：`main` 已含 PR #368（FAQ）；本轮「文档全面对账」提交在 `dev`，随下一个 `dev → main` PR 合入后快进同步。下一个改动从 dev 迭代（规则见 docs/开发工作流.md）。
 - **下一版范围**：按 `docs/待办与积压.md` 的 P2 触发线与新反馈决定；一级外 27 字与 GB2312 二级仍按证据阻塞。
 - **2026-12-03 环境事件（非产品缺陷，已恢复）**：验收期间状态栏图标点击全部无反应（含 WiFi/月亮），
