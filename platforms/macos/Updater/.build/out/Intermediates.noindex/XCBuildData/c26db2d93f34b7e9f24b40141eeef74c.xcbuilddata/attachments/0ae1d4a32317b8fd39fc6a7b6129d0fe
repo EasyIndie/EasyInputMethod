@@ -1,4 +1,0 @@
-module LampyrisInstallCore {
-header "LampyrisInstallCore-Swift.h"
-export *
-}
