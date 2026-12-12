@@ -91,15 +91,20 @@ final class PreviewInput: NSTextView {
             refresh()
             return
         }
+        // 与正式宿主同一映射（ADR-395）：另一根方向轴翻页。
+        if session.isComposing, let delta = candidates.pageDelta(for: event) {
+            session.page(delta)
+            candidateSelection.reset()
+            refresh()
+            return
+        }
         if session.consumesCompositionNavigation(event) {
             refresh()
             return
         }
         guard let text = event.charactersIgnoringModifiers, let scalar = text.unicodeScalars.first else { return }
         if let count = ImeConfig.int("candidate.count") { session.setPageSize(count) }
-        if session.isComposing, scalar.value == 0xF72C || scalar.value == 0xF72D {
-            session.page(scalar.value == 0xF72C ? -1 : 1)
-        } else if session.isComposing, ImeConfig.bool("candidate.page_with_comma"),
+        if session.isComposing, ImeConfig.bool("candidate.page_with_comma"),
             scalar == "," || scalar == "."
         {
             session.page(scalar == "," ? -1 : 1)
