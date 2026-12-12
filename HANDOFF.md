@@ -1,8 +1,8 @@
 ## 0. 元信息
 
-- 更新：2026-12-13 / pi（**air 本机**）。阶段：**分发渠道改造完成**（ADR-402~406）；线上包仍是 **1.6.3 / build 60**，
-  dev 上有 7 个未推送提交（`a9dd297…0e39f8b`），本轮未动输入行为、未出新包。
-- 本轮线：MAS 评估封档 · 大陆镜像 `input.jokerhub.cn` 上线 · 更新源内置兜底 · 更新载荷改名 · 镜像发布脚本化与站点 SHA。
+- 更新：2026-12-13 / pi（**air 本机**）。阶段：**分发渠道结论：仅 GitHub**（ADR-407 取代 ADR-403/404）；
+  线上包仍是 **1.6.3 / build 60**，本轮未动输入行为、未出新包。
+- 本轮线：MAS 封档（ADR-402，结论维持）· 镜像上线后又撤下（ADR-403/404 → ADR-407）· 载荷改名与站点 SHA 保留。
 - 本版范围（报告 338）：**学习区查看与选择**——`⌥1–9` 只定位看拆字（不提交）、`Tab`/`⇧Tab` 词内逐字、悬停即预览（ADR-398）；纯宿主改动。
   真机：`wq`+`⌥2` 高亮到第 2 项且不提交、随后空格/数字都提交该项；`ao`+`Tab` 展开逐字；悬停预览；排序 10 码与 `cg` 翻页不回归。
 - 发布身份：ZIP `2bc1f85d…`（= 验收候选同一文件）、执行 `77056f1e…`、DMG `ba16b256…`（18,207,581 B，公证+装订，4/4 票据）、
@@ -50,17 +50,14 @@
 
 ## 2. 本轮完成
 
-### 2.6 分发渠道：MAS 封档 + 大陆镜像上线（2026-12-13，ADR-402~406）
+### 2.6 分发渠道：MAS 封档，分发维持仅 GitHub（2026-12-13，ADR-402/407）
 
 | 范围 | 结果 |
 |---|---|
-| **MAS 评估** | `build.sh --mas-probe[-1b]` 四档**独立 id** 隔离实测：位置是唯一决定因素（`~/Library/Input Methods/` → matched=1，`build/`、`/tmp`、`~/Applications` 全 0）；`TISRegisterInputSource` 在错误位置**静默返回 noErr**。技术可行，但 App Review **2.4.5(ii)/(iv) + 2.5.2** 明文禁止把 code 装进 shared location / 写容器外 → **封档、不排期**。TSI 材料留在 `platforms/macos/build/mas-tsi-repro/`（不进源码树）。 |
-| **镜像** | `input.jokerhub.cn` A→`59.110.25.23`（阿里云北京 ECS，Cloudflare **灰云**）。新增 nginx server block + Let's Encrypt（certbot timer 续期）；备案号由 `http{}` 层 `sub_filter` 自动注入，无需逐站配置。目录 `releases/<ver>/` + `current` 软链，回滚只改软链。**未用 docker**（该机 1.7 GiB，已用 680 MiB）。 |
-| **带宽** | 3 Mbps，实测 **440 KB/s**，18 MB DMG ≈ 41 秒。放量路径：`location /download/` 改 302 跳 OSS，页面链接不变。 |
-| **更新兜底** | `FeedSource.bundledFallbackFeeds` 内置 GitHub；顺序改为「主源 → 内置兜底 → 用户 mirrors」，8 个 mirror 也挤不掉它。`DEFAULT_FEED` → 镜像，**随下一个包生效**。 |
-| **载荷改名** | `-universal.zip` → `-universal-update-payload.zip`；Release 正文首行改「普通用户请下载 `.dmg`」。否决了「删 ZIP 改从 DMG 更新」：`ditto` 换 `hdiutil` 会引入挂载态，只省 2–3 秒 CI。 |
-| **发布脚本** | `scripts/publish-mirror.sh`：本地 SHA → 传 `.incoming-` 临时名 → 原子改名 → **回读远端 sha256sum** → 切软链；三道硬门禁，支持 `--dry-run`。 |
-| **站点** | 展示 DMG SHA-256 + `shasum` 命令（`{{DMG_SHA256}}` 占位符，默认收起的 `details`，summary 只放「SHA-256 校验」小字）。 |
+| **MAS 评估** | `build.sh --mas-probe[-1b]` 四档**独立 id** 隔离实测：位置是唯一决定因素（`~/Library/Input Methods/` → matched=1，`build/`、`/tmp`、`~/Applications` 全 0）；`TISRegisterInputSource` 在错误位置**静默返回 noErr**。技术可行，但 App Review **2.4.5(ii)/(iv) + 2.5.2** 明文禁止把 code 装进 shared location → **封档、不排期**。材料留在 `platforms/macos/build/mas-tsi-repro/`（不进源码树）。 |
+| **镜像先建后撤** | `input.jokerhub.cn` 曾迁到阿里云北京 ECS 并跑通（3 Mbps / 实测 440 KB/s / DMG SHA 与 GitHub 逐字节一致）。量化维护面后（证书续期、双 appcast、SHA 对账、域名失败时下载无兜底、每次发版多一条路径），用户判断成本超出当前阶段需要 → **ADR-407 回退为仅 GitHub**；ECS 资产与 DNS 待用户处理。 |
+| **保留的改进** | ① 载荷改名 `-universal-update-payload.zip`（ADR-405），Release 首行直说"普通用户下 `.dmg`"；② 站点展示 DMG SHA-256 与 `shasum` 命令（`{{DMG_SHA256}}`，可收起的 `details`）。两者都与分发渠道无关。 |
+| **更新源** | `SUFeedURL` / `FeedSource.defaultFeed` 均为 GitHub；`bundledFallbackFeeds` 已删除，解析恢复为「用户配置/签名默认 → 用户 `feed_mirrors`」。用户仍可自建镜像写进配置。 |
 
 ### 2.5 学习可推翻首位 + 权重口径更正（2026-12-12，ADR-399/400）
 
@@ -170,11 +167,10 @@
 
 ## 3. 未决
 
-- [ ] **下个版本的 `SUFeedURL`**：ADR-404 已改 `build.py` 与 `FeedSource`，但已装 1.6.3 的 SUFeedURL 仍是 GitHub；
-      下一个包发出后更新链路才真正落到国内。**老用户本次需手动从镜像重下一次包**（一次性）。
-- [ ] **镜像单点**：`input.jokerhub.cn` 解析失败时下载无兜底（更新有 GitHub 兜底）；备选是 DMG 传 OSS，
-      用 `*.aliyuncs.com` 直链（不依赖自有 DNS）。未做。
-- [ ] **7 个提交未推送**：`a9dd297..0e39f8b`（ADR-402~406），`make verify` 全绿、工作区干净。
+- [ ] **`input.jokerhub.cn` 的 DNS 要改回 CNAME `easyindie.github.io`**：`isolated-update-drill.yml` 的 drill feed
+      固定走 `https://input.jokerhub.cn/drill/`；DNS 仍指 ECS 时该路径 404，演练会失败。
+- [ ] **ECS 上的镜像资产**（`/var/www/input.jokerhub.cn/`、nginx server block、LE 证书）待决定删除还是留作未来复用。
+- [ ] **提交未推送**：本批 `dev` 提交（ADR-402/405/406/407 等），`make verify` 全绿、工作区干净。
 
 - **1.4.3 已完整闭环**：发布 + 真实下载安装复验全部 PASS，P0-6 / P0-7 关闭，`docs/待办与积压.md` §2 的 P0 段清空。
 - **1.6.3 已发布、真机复验并完成真实下载安装（2026-12-12）**：`gcf`→到、`aff`→鞋、`agk`→蔌、`wq`→你、6 个不回归码、`cg` 排版一致；
@@ -344,6 +340,12 @@ make macos-offline-tests
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-13 / pi（air）：**分发渠道定稿：仅 GitHub**。MAS 用四档独立 id 隔离实测定性后封档（沙盒不阻止注册，
+  卡点只在必须写 `~/Library/Input Methods/`，而 2.4.5 禁止写 shared location）；镜像 `input.jokerhub.cn` 建成并跑通后，
+  因维护面（证书/双 appcast/对账/下载无兜底/发版多一条路径）超出当前阶段需要，按用户判断回退（ADR-407）。
+  保留：载荷改名 + 站点 SHA-256 展示。验证：`make verify`、updater 7+7 项、site 10 项全绿。
+  待办：DNS 改回 GitHub Pages（否则 drill 404）、ECS 资产处置、本批提交推送。
 
 - 2026-12-13 / pi（air）：**分发渠道一轮做完**（7 提交，未推送）。MAS 用四档独立 id 隔离实测定性：
   沙盒不阻止注册，卡点只在"必须写 `~/Library/Input Methods/`"，而 2.4.5 禁止写 shared location → 封档。

@@ -125,9 +125,7 @@ if isolated:
                 CFBundleVersion=current_build,
                 CFBundleName='LampyrisUpdateCheckTest',
                 CFBundleDisplayName='萤火虫 更新（测试）')
-# ADR-404：默认更新源走自有域名（大陆可达）；上游 GitHub 由 FeedSource.bundledFallbackFeeds
-# 作为内置第二顺位兜底，不依赖用户配置。
-DEFAULT_FEED = 'https://input.jokerhub.cn/appcast.xml'
+DEFAULT_FEED = 'https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/appcast.xml'
 # 公钥是公开值：默认取自仓库文件（可审计、可离线复验），不依赖 CI 变量/Secret。
 public_key = args.public_key or PINNED_PUBLIC_KEY.read_text().strip()
 import base64
