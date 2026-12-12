@@ -181,6 +181,13 @@ fn compare_candidates(
 /// 用户词进入"码表之前"档所需的最少选择次数（ADR-396）：一次很可能是误选。
 pub const USER_WORD_MIN_PICKS: u32 = 2;
 
+/// 学过的**表内**候选升到首位所需的显式选择次数（ADR-399）。
+///
+/// 词库记的是 ADR-159 的**自适应分数**（每次主动选择加 `同组最大/4 + 1`），不是裸次数。
+/// 因此"8 次"要换算成同一刻度：8 次约等于 `2 × 同组最大 + 8`（每次 ≈ leader/4，8 次 ≈ 2·leader）。
+/// 空历史时退化成字面的 8 次；首位有 1000 的历史时同样要约 8 次才够。
+pub const PROMOTE_TO_FIRST_PICKS: u32 = 8;
+
 /// 用户词档位：`1` = 用户词且选择次数达到门槛，`0` = 其它。排序时 `1` 在前。
 fn user_word_tier(c: &Candidate, learned: u32) -> u8 {
     u8::from(c.is_user_word && learned >= USER_WORD_MIN_PICKS)
@@ -546,9 +553,11 @@ impl Session {
         self.page = self.page.min(self.page_count().saturating_sub(1));
     }
 
-    /// 有界位次上移：只在码表候选段内、按学习次数走固定步长，绝不越过首位。
+    /// 有界位次上移：只在码表候选段内、按学习次数走固定步长。
     ///
     /// 单字与多字同一规则（老实现给单字 `bonus = 0`，等于单字永远学不动）。
+    /// 首位保护（ADR-304）自 ADR-399 起有一个例外：**选满 [`PROMOTE_TO_FIRST_PICKS`] 次**、
+    /// 且当前首位**不是一/二级简码命中**时，允许升到第一（否则"永远第二"无解）。
     fn promote_learned(scored: &mut Vec<(Candidate, i64, u32)>, table_count: usize) {
         if table_count < 2 {
             return;
@@ -557,6 +566,8 @@ impl Session {
         // 否则"学过"的补全候选会压到简码命中或用户词前面（ADR-393/396）。
         let class =
             |c: &Candidate, learned: u32| (c.is_short_code, user_word_tier(c, learned), c.is_fuzzy);
+        // ADR-399：首位只在"首位不是简码命中"时才可被学过的候选推翻。
+        let first_is_short_code = scored.first().is_some_and(|(c, _, _)| c.is_short_code);
         let mut index = 0;
         while index < table_count {
             let learned = scored[index].2;
@@ -574,8 +585,13 @@ impl Session {
             while floor > 0 && class(&scored[floor - 1].0, scored[floor - 1].2) == key {
                 floor -= 1;
             }
-            // 首选位保护：学过的候选最多升到第 2 位，永不把当前首选挤下去（ADR-304）。
-            let protected = usize::from(index > 0);
+            // 首位保护（ADR-304）+ ADR-399 例外：选满 8 次且首位不是简码命中时允许升到第一。
+            let first_learned = scored.first().map_or(0, |(_, _, learned)| *learned);
+            let threshold = first_learned
+                .saturating_mul(2)
+                .saturating_add(PROMOTE_TO_FIRST_PICKS);
+            let reaches_first = learned >= threshold && !first_is_short_code;
+            let protected = usize::from(index > 0 && !reaches_first);
             let target = index.saturating_sub(steps).max(floor).max(protected);
             if target < index {
                 let entry = scored.remove(index);
@@ -1090,18 +1106,23 @@ mod tests {
         assert_eq!(texts(&s)[7], "拼一");
         assert_eq!(texts(&s)[8], "拼二");
 
-        // 首选位保护：学了多少次都不能把当前首选挤下去（ADR-304）。
-        s.personalize(vec![], |c| if c.text == "词01" { 100 } else { 0 });
+        // 首位保护：选择次数未到门槛（<8）时，最多升到第 2 位（ADR-304）。
+        s.personalize(vec![], |c| if c.text == "词01" { 7 } else { 0 });
         assert_eq!(texts(&s)[0], "词00");
         assert_eq!(texts(&s)[1], "词01");
         assert_eq!(texts(&s)[7], "拼一");
 
-        // 第三位学过一次也停在第二位，兜底位置不变。
-        s.personalize(vec![], |c| if c.text == "词02" { 100 } else { 0 });
-        assert_eq!(texts(&s)[0], "词00");
-        assert_eq!(texts(&s)[1], "词02");
-        assert_eq!(texts(&s)[2], "词01");
-        assert_eq!(texts(&s)[7], "拼一");
+        // ADR-399：选满 8 次即可推翻首位（此时首位不是简码命中）。
+        s.personalize(vec![], |c| if c.text == "词01" { 8 } else { 0 });
+        assert_eq!(texts(&s)[0], "词01", "选满 8 次应升到第一");
+        assert_eq!(texts(&s)[1], "词00");
+        assert_eq!(texts(&s)[7], "拼一", "兜底位置不因学习改变");
+
+        // 第三位学过一次仍只上移一位。
+        s.personalize(vec![], |c| u32::from(c.text == "词02"));
+        let texts_after = texts(&s);
+        let index = texts_after.iter().position(|t| t == "词02").unwrap();
+        assert!(index <= 2, "一次选择最多上移一位：{texts_after:?}");
 
         // 翻页与原顺序无关；缩小每页后兜底仍在前两页之内。
         s.page(1);
@@ -1468,6 +1489,47 @@ mod tests {
         s.personalize(vec![], |c| u32::from(c.text == "㣔") * 4);
         assert_eq!(s.candidates()[0].text, "箱");
         assert_eq!(s.candidates()[1].text, "㣔");
+    }
+
+    #[test]
+    fn learning_reaches_first_after_enough_picks_but_never_displaces_a_short_code() {
+        // ADR-399：选满 8 次的表内候选可以升到第一……
+        let mut s = Session::new(InputMode::WubiOnly);
+        let a = Candidate::new("甲", "a", 100, CandidateSource::CodeTable);
+        let mut b = Candidate::new("乙", "a", 90, CandidateSource::CodeTable);
+        b.is_prefix = false;
+        s.personalize(vec![a, b], |c| u32::from(c.text == "乙") * 7);
+        assert_eq!(s.candidates()[0].text, "甲", "7 次仍不越首位");
+        s.personalize(vec![], |c| u32::from(c.text == "乙") * 8);
+        assert_eq!(s.candidates()[0].text, "乙", "8 次允许升到第一");
+        assert_eq!(s.candidates()[1].text, "甲");
+
+        // 自适应刻度（ADR-159）：首位有 1000 的历史时，阈值 = 2×1000+8 = 2008；
+        // 每次主动选择约加 251（leader/4+1），所以同样是"约 8 次"才能越过。
+        let mut s = Session::new(InputMode::WubiOnly);
+        let first = Candidate::new("历史", "a", 100, CandidateSource::CodeTable);
+        let other = Candidate::new("常选", "a", 1, CandidateSource::CodeTable);
+        let score = |c: &Candidate| match c.text.as_str() {
+            "历史" => 1000,
+            "常选" => 2007,
+            _ => 0,
+        };
+        s.personalize(vec![first.clone(), other.clone()], score);
+        assert_eq!(s.candidates()[0].text, "历史", "2007 < 2008：还差一次");
+        s.personalize(vec![], |c| match c.text.as_str() {
+            "历史" => 1000,
+            _ => 2008,
+        });
+        assert_eq!(s.candidates()[0].text, "常选", "2008 达到阈值，首位让位");
+
+        // ……但首位是简码命中时例外：简码承诺不动（ADR-304/394）。
+        let mut s = Session::new(InputMode::WubiOnly);
+        let mut short = Candidate::new("你", "wq", 234_587, CandidateSource::CodeTable);
+        short.is_short_code = true;
+        let other = Candidate::new("像", "wqje", 31_874, CandidateSource::CodeTable);
+        s.personalize(vec![short, other], |c| u32::from(c.text == "像") * 50);
+        assert_eq!(s.candidates()[0].text, "你", "简码命中永不被学习推翻");
+        assert_eq!(s.candidates()[1].text, "像");
     }
 
     #[test]
