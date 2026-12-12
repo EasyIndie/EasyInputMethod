@@ -4,14 +4,18 @@
 # 纯命令行构建（本机无 Xcode 亦可）：
 #   cargo 构建 ime-ffi staticlib → swiftc 编译 Swift 宿主 → 拼装 .app bundle。
 #
-# 用法：./platforms/macos/build.sh [--strict] [--universal] [--sandbox]
+# 用法：./platforms/macos/build.sh [--strict] [--universal] [--sandbox] [--mas-probe]
 #   --strict     发布构建：缺少正式数据文件即失败
 #   --universal  同时构建 arm64 + x86_64，lipo 成通用可执行文件
 #                （需先：rustup target add aarch64-apple-darwin x86_64-apple-darwin）
 #   --sandbox    额外产出一份开启 App Sandbox 的本地原型 LampyrisSandbox.app
 #                （ADR-260，仅供商店可行性验证；不安装、不分发）
+#   --mas-probe  额外产出一份可跑 `--mas-probe` 的沙盒探针 LampyrisStoreProbe.app
+#                （Gate 1 / ADR-402：判定沙盒下输入源能否被 TIS 注册；不安装、不分发）
+#   --mas-probe-1b  同上，但改用 1B 档 entitlements（额外申请 ~/Library/Input Methods 写入例外）
 #
-# 产物：platforms/macos/build/Lampyris.app（--sandbox 时另有 LampyrisSandbox.app）
+# 产物：platforms/macos/build/Lampyris.app
+#       （--sandbox 时另有 LampyrisSandbox.app；--mas-probe 时另有 LampyrisStoreProbe.app）
 #
 # ⚠️ 必须是 .app：macOS 13 的 LaunchServices 无法扫描 .inputmethod（实测 -10811）。
 # ⚠️ bundle 名与 CFBundleName 用 ASCII（Lampyris）；中文显示名由 InfoPlist.strings 提供。
@@ -29,14 +33,22 @@ GENERATED="${ROOT}/data/generated"
 STRICT=false
 UNIVERSAL=false
 SANDBOX=false
+MAS_PROBE=false
+# Gate 1 探针身份：独立 bundle id / connection / 输入源 ID，绝不沿用网站渠道身份（ADR-284）。
+PROBE_ID="${PROBE_ID:-cn.jokerhub.inputmethod.Lampyris.storeprobe}"
+PROBE_ENTITLEMENTS_FILE="Lampyris-mas-probe.entitlements"
 for arg in "$@"; do
   case "${arg}" in
     --strict) STRICT=true ;;
     --universal) UNIVERSAL=true ;;
     --sandbox) SANDBOX=true ;;
-    *) echo "用法：$0 [--strict] [--universal] [--sandbox]" >&2; exit 2 ;;
+    --mas-probe) MAS_PROBE=true ;;
+    --mas-probe-1b) MAS_PROBE=true; PROBE_ENTITLEMENTS_FILE="Lampyris-mas-probe-1b.entitlements" ;;
+    *) echo "用法：$0 [--strict] [--universal] [--sandbox] [--mas-probe|--mas-probe-1b]" >&2; exit 2 ;;
   esac
 done
+SWIFT_DEFINES=()
+if ${MAS_PROBE}; then SWIFT_DEFINES+=(-D MAS_PROBE); fi
 HOST_ARCH="$(uname -m)"
 if ${UNIVERSAL}; then
   ARCHES=(arm64 x86_64)
@@ -85,6 +97,7 @@ build_arch() {
       exit 1
     fi
     swiftc -O -whole-module-optimization -warnings-as-errors \
+      ${SWIFT_DEFINES[@]+"${SWIFT_DEFINES[@]}"} \
       -target "${arch}-apple-macosx13.0" \
       -Xlinker -oso_prefix -Xlinker "${ROOT}/" -Xlinker -reproducible -Xlinker -S \
       -file-prefix-map "${ROOT}=/lampyris-src" \
@@ -193,6 +206,42 @@ if command -v codesign >/dev/null 2>&1; then
     ditto "${APP_DIR}" "${SANDBOX_APP}"
     codesign --force --deep --sign - --entitlements "${SCRIPT_DIR}/Lampyris-sandbox.entitlements" "${SANDBOX_APP}" >/dev/null
     echo "   ✅ 沙盒原型：${SANDBOX_APP}（entitlements：app-sandbox + mach-register 例外）"
+  fi
+  if ${MAS_PROBE}; then
+    PROBE_APP="${BUILD_DIR}/LampyrisStoreProbe.app"
+    rm -rf "${PROBE_APP}"
+    ditto "${APP_DIR}" "${PROBE_APP}"
+    python3 - "${PROBE_APP}/Contents/Info.plist" "${PROBE_ID}" <<'PY'
+import plistlib, sys
+path, probe_id = sys.argv[1], sys.argv[2]
+old_id = 'cn.jokerhub.inputmethod.Lampyris'
+old_source, new_source = old_id + '.default', probe_id + '.default'
+with open(path, 'rb') as handle:
+    info = plistlib.load(handle)
+info['CFBundleIdentifier'] = probe_id
+info['InputMethodConnectionName'] = probe_id + '_Connection'
+def rewrite(node):
+    if isinstance(node, dict):
+        return {(new_source if key == old_source else key): rewrite(value)
+                for key, value in node.items()}
+    if isinstance(node, list):
+        return [rewrite(item) for item in node]
+    if isinstance(node, str) and node == old_source:
+        return new_source
+    return node
+info = rewrite(info)
+with open(path, 'wb') as handle:
+    plistlib.dump(info, handle)
+PY
+    PROBE_ENTITLEMENTS="${SCRIPT_DIR}/${PROBE_ENTITLEMENTS_FILE}"
+    if [ -n "${MAS_PROBE_SIGN_ID:-}" ]; then
+      codesign --force --deep --sign "${MAS_PROBE_SIGN_ID}" --entitlements "${PROBE_ENTITLEMENTS}" "${PROBE_APP}" >/dev/null
+      echo "   ✅ MAS 探针：${PROBE_APP}（签名：${MAS_PROBE_SIGN_ID}）"
+    else
+      codesign --force --deep --sign - --entitlements "${PROBE_ENTITLEMENTS}" "${PROBE_APP}" >/dev/null
+      echo "   ✅ MAS 探针：${PROBE_APP}（ad-hoc 签名，${PROBE_ENTITLEMENTS_FILE}；真实 MAS 行为请用 MAS_PROBE_SIGN_ID 复验）"
+    fi
+    echo "   ▶ 运行：'${PROBE_APP}/Contents/MacOS/Lampyris' --mas-probe"
   fi
 else
   echo "   ⚠️  未找到 codesign，跳过签名（装载时可能被 Gatekeeper 拦截）"

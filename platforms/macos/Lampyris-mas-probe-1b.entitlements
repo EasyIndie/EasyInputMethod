@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  App Store 可行性探针 · 1B 档（Gate 1 / ADR-402）：只用于本地判定，不随任何渠道分发。
+
+  与 1A 的唯一差别：申请 file 临时例外，允许沙盒进程写
+  `~/Library/Input Methods/`——系统输入法扫描目录。
+
+  为什么需要它：1A 实测证明「沙盒本身不阻止 TIS 注册」，但输入源必须是
+  位于标准扫描目录的 bundle 才会被系统接受。沙盒下 NSHomeDirectory() 指向容器，
+  所以把嵌套 IME 放进真实用户目录必须有这条例外。
+
+  风险：临时例外在 App Store 审核中需要向 Apple 说明"没有其他办法"。
+  若 1B 是唯一可行路径，上架前必须把理由写进 ADR 与审核备注。
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.temporary-exception.mach-register.global-name</key>
+	<string>cn.jokerhub.inputmethod.Lampyris.storeprobe_Connection</string>
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+	<array>
+		<string>/Library/Input Methods/</string>
+	</array>
+</dict>
+</plist>

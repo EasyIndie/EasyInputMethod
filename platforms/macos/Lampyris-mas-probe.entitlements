@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  App Store 可行性探针（Gate 1 / ADR-402）：只用于本地判定，不随任何渠道分发。
+
+  这是最"干净"的一档（1A）：只有 App Store 硬性要求的 app-sandbox，
+  加上 InputMethodKit 通过 NSConnection 暴露固定名称所必需的 mach-register
+  临时例外。**故意不申请**：
+
+    - 网络（network.*）—— 本项目宿主零网络；
+    - 文件系统临时例外（files.*，含 home-relative-path.read-write）
+      —— 若 Gate 1A 不通过才启用 1B，届时另开一份 entitlements 并单独记录。
+
+  mach-register 名称必须是 $(PROBE_BUNDLE_ID)_Connection，见 build.sh 的 mas-probe 分支。
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.temporary-exception.mach-register.global-name</key>
+	<string>cn.jokerhub.inputmethod.Lampyris.storeprobe_Connection</string>
+</dict>
+</plist>
