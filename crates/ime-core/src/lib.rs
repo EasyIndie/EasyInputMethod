@@ -181,11 +181,13 @@ fn compare_candidates(
 /// 用户词进入"码表之前"档所需的最少选择次数（ADR-396）：一次很可能是误选。
 pub const USER_WORD_MIN_PICKS: u32 = 2;
 
-/// 学过的**表内**候选升到首位所需的显式选择次数（ADR-399）。
+/// 学过的**表内**候选升到首位所需的门槛分（ADR-399，方案 B）。
 ///
-/// 词库记的是 ADR-159 的**自适应分数**（每次主动选择加 `同组最大/4 + 1`），不是裸次数。
-/// 因此"8 次"要换算成同一刻度：8 次约等于 `2 × 同组最大 + 8`（每次 ≈ leader/4，8 次 ≈ 2·leader）。
-/// 空历史时退化成字面的 8 次；首位有 1000 的历史时同样要约 8 次才够。
+/// 词库记的是 ADR-159 的**自适应分数**（每次主动选择加 `同组最大/4 + 1`），不是裸次数，
+/// 所以门槛写成"分数"：**≥ 8 分且严格超过首位**。首位没有历史（或历史很小）时每次只 +1，
+/// 等价于字面的 8 次；首位有重历史时增量是 `首位/4`，约 4 次就能越过——那本来就该更快，
+/// 因为首位的分大多来自"空格默认提交"而不是主动选择。
+/// （曾想用 `2×首位+8` 换算成"永远 8 次"，但首位每被默认提交一次就 +1，门槛会一直往前跑。）
 pub const PROMOTE_TO_FIRST_PICKS: u32 = 8;
 
 /// 用户词档位：`1` = 用户词且选择次数达到门槛，`0` = 其它。排序时 `1` 在前。
@@ -585,12 +587,11 @@ impl Session {
             while floor > 0 && class(&scored[floor - 1].0, scored[floor - 1].2) == key {
                 floor -= 1;
             }
-            // 首位保护（ADR-304）+ ADR-399 例外：选满 8 次且首位不是简码命中时允许升到第一。
+            // 首位保护（ADR-304）+ ADR-399 例外（方案 B）：分数 ≥ 8、严格超过首位，且首位不是简码命中。
             let first_learned = scored.first().map_or(0, |(_, _, learned)| *learned);
-            let threshold = first_learned
-                .saturating_mul(2)
-                .saturating_add(PROMOTE_TO_FIRST_PICKS);
-            let reaches_first = learned >= threshold && !first_is_short_code;
+            let reaches_first = learned >= PROMOTE_TO_FIRST_PICKS
+                && learned > first_learned
+                && !first_is_short_code;
             let protected = usize::from(index > 0 && !reaches_first);
             let target = index.saturating_sub(steps).max(floor).max(protected);
             if target < index {
@@ -1504,23 +1505,24 @@ mod tests {
         assert_eq!(s.candidates()[0].text, "乙", "8 次允许升到第一");
         assert_eq!(s.candidates()[1].text, "甲");
 
-        // 自适应刻度（ADR-159）：首位有 1000 的历史时，阈值 = 2×1000+8 = 2008；
-        // 每次主动选择约加 251（leader/4+1），所以同样是"约 8 次"才能越过。
-        let mut s = Session::new(InputMode::WubiOnly);
+        // 方案 B：分数 ≥8 **且严格超过首位**。首位有 1000 历史时，8 分不够、1001 分才够。
         let first = Candidate::new("历史", "a", 100, CandidateSource::CodeTable);
         let other = Candidate::new("常选", "a", 1, CandidateSource::CodeTable);
-        let score = |c: &Candidate| match c.text.as_str() {
-            "历史" => 1000,
-            "常选" => 2007,
-            _ => 0,
-        };
-        s.personalize(vec![first.clone(), other.clone()], score);
-        assert_eq!(s.candidates()[0].text, "历史", "2007 < 2008：还差一次");
-        s.personalize(vec![], |c| match c.text.as_str() {
-            "历史" => 1000,
-            _ => 2008,
-        });
-        assert_eq!(s.candidates()[0].text, "常选", "2008 达到阈值，首位让位");
+        for (challenger, expected) in [(7u32, "历史"), (8, "历史"), (1000, "历史"), (1001, "常选")]
+        {
+            let mut s = Session::new(InputMode::WubiOnly);
+            s.personalize(vec![first.clone(), other.clone()], |c| {
+                match c.text.as_str() {
+                    "历史" => 1000,
+                    _ => challenger,
+                }
+            });
+            assert_eq!(
+                s.candidates()[0].text,
+                expected,
+                "挑战者 {challenger} 分时的首位"
+            );
+        }
 
         // ……但首位是简码命中时例外：简码承诺不动（ADR-304/394）。
         let mut s = Session::new(InputMode::WubiOnly);
