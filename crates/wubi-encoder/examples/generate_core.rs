@@ -59,6 +59,10 @@ const LEVEL2_PATH: &str = "data/sources/wubi86-level2-codes.tsv";
 /// 三级简码表（D17-ter，由 D9 三字母条目筛选；ADR-345）。
 const LEVEL3_PATH: &str = "data/sources/wubi86-level3-codes.tsv";
 
+/// GB2312-1980 一/二级汉字参考列表（公开标准，参考非数据源；ADR-401）。
+const GB2312_LEVEL1_PATH: &str = "data/generated/gb2312-level1.txt";
+const GB2312_LEVEL2_PATH: &str = "data/generated/gb2312-level2.txt";
+
 /// 码表勘误表（D26，ADR-384）：`char\terroneous\tcorrected\tfamily\tstatus\tevidence`，
 /// 只有 `status = active` 的行生效。勘误必须**同时**作用于本表与 B0 教学数据，
 /// 否则会破坏「学 = 用」不变量（`test-learning-consistency.py`）。
@@ -115,6 +119,16 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let mut singles = parse_rows(&single_text, "单字码表")?;
     let errata_applied = apply_errata(&mut singles, &fs::read_to_string(root.join(ERRATA_PATH))?);
+    // ADR-401：单字权重 = jieba 词频；jieba 无词条（生成器给 1）的单字按 GB2312 归属定兜底权重，
+    // 让“兜底”与“真实词频”在数值上可区分（jieba 的最小词频是 2）。
+    let gb2312: std::collections::HashSet<char> = [
+        fs::read_to_string(root.join(GB2312_LEVEL1_PATH))?,
+        fs::read_to_string(root.join(GB2312_LEVEL2_PATH))?,
+    ]
+    .iter()
+    .flat_map(|text| text.chars().filter(|c| !c.is_whitespace() && *c != '#'))
+    .collect();
+    let priors_applied = apply_substitute_priors(&mut singles, &gb2312);
     let mut phrases = parse_rows(&phrases_text, "词组码表")?;
     if singles.is_empty() {
         return Err("单字码表为空".into());
@@ -138,6 +152,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let kept_phrases = top_phrases(&phrases, phrase_limit, &selected);
     verify_required(&singles, &kept_phrases)?;
 
+    println!("→ 生僻字兜底权重改写：{priors_applied} 条（ADR-401）");
     let core_tsv = render_core(&singles, &kept_phrases, &level1, &level2, &level3);
     let core_bytes = core_tsv.len();
     if budget_bytes > 0 && core_bytes > budget_bytes {
@@ -171,6 +186,29 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("\n→ {label}码表已写入 {}", core_path.display());
     println!("→ 报告已写入 {}", report_path.display());
     Ok(())
+}
+
+/// ADR-401：给 jieba 无词条（`weight == 1`）的单字打兜底权重——GB2312 内 1、集外 0。
+///
+/// jieba `dict.txt` 的最小词频是 2，所以 0/1 不可能与真实词频混淆；`tools/check-weights.py` 会核对这条不变量。
+/// 返回被改写的条数（供生成报告）。
+fn apply_substitute_priors(rows: &mut [Row], gb2312: &std::collections::HashSet<char>) -> usize {
+    let mut changed = 0;
+    for row in rows.iter_mut() {
+        if row.weight != 1 {
+            continue;
+        }
+        let mut chars = row.text.chars();
+        let (Some(ch), None) = (chars.next(), chars.next()) else {
+            continue;
+        };
+        let prior = if gb2312.contains(&ch) { 1 } else { 0 };
+        if prior != row.weight {
+            row.weight = prior;
+            changed += 1;
+        }
+    }
+    changed
 }
 
 /// 解析 `code\ttext\tweight`，忽略注释与空行。
@@ -498,7 +536,15 @@ fn render_core(
     );
     let _ = writeln!(
         out,
-        "# 单字来源：WindInput（MIT，D3）；词组/词频：jieba（MIT，D10）及自编组合词（CC-BY-SA-4.0，D16）。"
+        "# 单字词频：jieba dict.txt（MIT，D10）；字根序列与码验证：WindInput（MIT，D3，仅构建期 oracle，不发布）。"
+    );
+    let _ = writeln!(
+        out,
+        "# 权重口径（ADR-400/401）：≥2 = jieba 词频；1 = GB2312 内单字兜底 / 非 jieba 来源的组合词；0 = GB2312 集外单字兜底。"
+    );
+    let _ = writeln!(
+        out,
+        "# 生僻字兜底按 GB2312 归属分档（ADR-401）：GB2312 内 1、集外 0；同档内按码点升序（已无更好许可信号）。"
     );
     let _ = writeln!(
         out,
