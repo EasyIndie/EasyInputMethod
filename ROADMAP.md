@@ -21,8 +21,10 @@
       `.dmg.sha256` 盖章；放在可收起的 `details` 里，不撑坏安装卡片。
 - [x] **G-5 顺带修复**：`Updater/.build/` 误提交（375 文件 / 76 MB）已忽略并移出索引；
       `run-repro.sh` 与 `release.yml` 对旧载荷名的假设已修正。
-- [ ] **1.6.4 签名候选包** + 真实下载安装复验（走一次 DMG，确认三样/流程/更新程序双击）。
-- [ ] **1.6.4 tag → Release + 站点**（发版后回填身份与 run id）。
+- [x] **1.6.4 签名候选包**：Acceptance `49055557534` success；ZIP `4ea791fc…bac42d`、执行 `35583463…`、`SOURCE-COMMIT` = `5676e6a`。
+- [x] **1.6.4 tag → Release + 站点**：SSH 签名 tag `v1.6.4` → `5676e6a`；Release `49056393146`（11 资产，载荷名为新的
+      `-universal-update-payload.zip`；DMG `78bc777e…f817ca`、appcast `sparkle:version=61`）；Pages 后站点回读 `v1.6.4 · 构建 61`。
+- [ ] **1.6.4 真实下载安装（用户）**：走一次 DMG，确认三样/流程/更新程序双击（本版无输入行为改动）。
 
 ## 上一列车：1.6.3 已发布（2026-12-12；学习可推翻首位 + 权重口径更正，ADR-399/400）
 
