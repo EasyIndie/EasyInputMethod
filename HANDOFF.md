@@ -350,6 +350,12 @@ make macos-offline-tests
 
 ## 9. 会话日志（最近）
 
+- 2026-12-13 / pi（air）：**收工（第二轮）**。PUA 解码实验：`tools/wubi86-pua-decode.py` 落地，
+  103 个 PUA 中 73 个可解码、目标 22 个里 17 个高置信；追字形参考**失败**——aardio 字体是笔形符号
+  （非字根）、qingg 无许可，只确认 `U+F0013 = 豕 = E`，其余 4 个维持 partial。
+  顺带纠正两个方法缺陷：字根串≠五笔取码序列、高置信仍需抽验（T-ROOT86 §1.5/§1.6）。
+  `dev` 领先 `main` 4 个文档/工具提交，工作区干净、仓库 278 M。
+
 - 2026-12-13 / pi（air）：**收工**。分支只剩 `dev`/`main`（同在 `b583047`），远程只有 `origin/dev`/`origin/main`，
   无 stash、无额外 worktree、工作区干净；`git gc` 后 `.git` 82 MB。删掉本地构建产物
   `platforms/macos/build`（2.4 G）与 `packaging/out`（1.0 G），仓库 **3.7 G → 278 M**；
