@@ -350,6 +350,11 @@ make macos-offline-tests
 
 ## 9. 会话日志（最近）
 
+- 2026-12-13 / pi（air）：**收工**。分支只剩 `dev`/`main`（同在 `b583047`），远程只有 `origin/dev`/`origin/main`，
+  无 stash、无额外 worktree、工作区干净；`git gc` 后 `.git` 82 MB。删掉本地构建产物
+  `platforms/macos/build`（2.4 G）与 `packaging/out`（1.0 G），仓库 **3.7 G → 278 M**；
+  `build/`（7.9 M 数据中间产物）与 `target/`（0 B，mbx 共享缓存）保留。
+
 - 2026-12-13 / pi（air）：**1.6.4 / build 61 已发布**（tag `v1.6.4` → `5676e6a`，PR #389/#390）。
   本版只碰分发：MAS 封档（ADR-402）、镜像建成后撤回（ADR-403/404 → ADR-407）、载荷改名（ADR-405）、
   站点 SHA-256（ADR-406）。身份：ZIP `4ea791fc…bac42d`（新命名 `-update-payload.zip`）、执行 `35583463…`、
