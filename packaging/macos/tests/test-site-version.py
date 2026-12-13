@@ -22,7 +22,7 @@ stamp_site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stamp_site)
 
 VERSION_LINE = re.compile(r"v(\d+)\.(\d+)\.(\d+) · 构建 ([1-9][0-9]{0,3})")
-DOWNLOAD_LINK = re.compile(r"releases/latest/download/([^\"]+)")
+DOWNLOAD_LINK = re.compile(r"/download/(Lampyris-[^\"]+\.dmg)")
 ANY_VERSION = re.compile(r"v(\d+\.\d+\.\d+)")
 
 
@@ -43,6 +43,10 @@ def problems(html):
     for name in links:
         if name != f"Lampyris-{version}-universal.dmg":
             issues.append(f"下载链接与本页版本不一致：{name}")
+    if not re.search(r'<code class="full">[0-9a-f]{64}</code>', html):
+        issues.append("页面必须展示完整的 64 位 SHA-256")
+    if 'class="checksum"' not in html:
+        issues.append("校验和必须放在可收起的 details 里，避免撑坏侧栏布局")
     if stamp_site.PLACEHOLDER_RE.search(html):
         issues.append("页面仍有未替换的占位符")
     return issues
@@ -57,7 +61,7 @@ class SiteSourceTests(unittest.TestCase):
 
     def test_stamped_page_is_consistent(self):
         html = SITE.read_text(encoding="utf-8")
-        stamped = stamp_site.stamp(html, "1.1.0", "38", "7.0")
+        stamped = stamp_site.stamp(html, "1.1.0", "38", "7.0", "a" * 64)
         self.assertEqual(problems(stamped), [])
         self.assertIn("v1.1.0 · 构建 38", stamped)
         self.assertIn("Lampyris-1.1.0-universal.dmg", stamped)
@@ -68,15 +72,15 @@ class StampRuleTests(unittest.TestCase):
 
     def test_rejects_bad_version(self):
         with self.assertRaises(ValueError):
-            stamp_site.stamp("{{VERSION}}", "1.2", "38", "7.0")
+            stamp_site.stamp("{{VERSION}}", "1.2", "38", "7.0", "a" * 64)
 
     def test_rejects_bad_build(self):
         with self.assertRaises(ValueError):
-            stamp_site.stamp("{{BUILD}}", "1.1.0", "0", "7.0")
+            stamp_site.stamp("{{BUILD}}", "1.1.0", "0", "7.0", "a" * 64)
 
     def test_rejects_leftover_placeholder(self):
         with self.assertRaises(ValueError):
-            stamp_site.stamp("{{VERSION}} {{BUILD}} {{SIZE_MB}} {{OTHER}}", "1.1.0", "38", "7.0")
+            stamp_site.stamp("{{VERSION}} {{BUILD}} {{SIZE_MB}} {{OTHER}}", "1.1.0", "38", "7.0", "a" * 64)
 
     def test_page_without_build_number_is_rejected(self):
         page = ("<p>v1.1.0 · 约 7 MB</p>\n"

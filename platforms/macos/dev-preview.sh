@@ -78,6 +78,7 @@ swiftc -g -Onone -warnings-as-errors -module-name LampyrisPreview \
   "${ROOT}/modules/keymap/Sources/KeymapPanelView.swift" \
   "${ROOT}/modules/keymap/Sources/KeyRootLayout.swift" \
   "${SCRIPT_DIR}/Sources/WubiHints.generated.swift" \
+  "${SCRIPT_DIR}/Sources/MasProbe.swift" \
   "${ROOT}/target/debug/libime_ffi.a" \
   -framework AppKit -o "${BIN}"
 echo "调试窗口构建完成：${BIN}"

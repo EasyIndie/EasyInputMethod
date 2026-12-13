@@ -56,7 +56,7 @@
 
   # 从 Release 下载 appcast.xml，取出 sparkle:edSignature 解码为 sig.bin 后：
   openssl pkeyutl -verify -rawin -pubin -inkey pub.pem \
-    -in Lampyris-<版本>-universal.zip -sigfile sig.bin
+    -in Lampyris-<版本>-universal-update-payload.zip -sigfile sig.bin
   ```
 
 - 签名 tag 校验**已启用**：`packaging/git-allowed-signers` 已提交允许的 SSH 签名者，Release 工作流会对 tag 执行 `git tag -v`，验签失败即拒绝发布；详见 [更新发布流程](docs/更新发布流程.md)。

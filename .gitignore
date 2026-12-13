@@ -23,6 +23,9 @@ docs/experiments/runs/sessions/
 /dist/
 /packaging/out/
 /platforms/macos/build/
+# SwiftPM 的本地构建缓存：`swift test` 会在包目录下生成几十 MB 的 .build/，
+# 只应存在于工作区，绝不入库（ADR-404 的提交里误带过一次，见 ADR-407 收尾）。
+/platforms/macos/**/.build/
 *.log
 
 # data/sources/ 下只提交抓取脚本与项目自编的小表；其余数据大文件一律不入库

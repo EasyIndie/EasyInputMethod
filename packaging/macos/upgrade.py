@@ -7,7 +7,7 @@
 
 用法（真实升级，需已构建的更新程序提供验签入口）：
     python3 packaging/macos/upgrade.py \
-        --payload-url https://example.invalid/Lampyris-0.1.0-universal.zip \
+        --payload-url https://example.invalid/Lampyris-0.1.0-universal-update-payload.zip \
         --signature <base64 Ed25519> \
         --verifier <LampyrisUpdateCheck 可执行文件> \
         --apply

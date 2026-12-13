@@ -166,6 +166,22 @@
   .side li::before { content: "·"; color: var(--accent); font-weight: 700; }
   .side .btn { width: 100%; }
   .side .meta { margin: 10px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+  /* 校验和默认收起：summary 只放一行小字，字号与上方 meta 完全一致，
+     避免 64 位哈希把安装卡片撑高或抢走视觉重心。 */
+  .side .checksum { margin: 8px 0 0; text-align: center; }
+  .side .checksum summary {
+    display: inline-block; cursor: pointer; list-style: none;
+    font-size: 12px; line-height: 1.6; color: var(--muted);
+  }
+  .side .checksum summary::-webkit-details-marker { display: none; }
+  .side .checksum summary::after { content: "▾"; margin-left: 4px; font-size: 9px; }
+  .side .checksum[open] summary::after { content: "▴"; }
+  .side .checksum code.full, .side .checksum code.cmd {
+    display: block; margin-top: 8px; padding: 7px 9px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--line);
+    font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    word-break: break-all; text-align: left; color: var(--text);
+  }
 
   .uninstall-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .choice {
@@ -359,6 +375,11 @@
           </ul>
           <a class="btn primary" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/Lampyris-{{VERSION}}-universal.dmg">下载 DMG</a>
           <p class="meta">v{{VERSION}} · 构建 {{BUILD}} · 约 {{SIZE_MB}} MB<br>Universal · 已签名与公证</p>
+          <details class="checksum">
+            <summary>SHA-256 校验</summary>
+            <code class="full">{{DMG_SHA256}}</code>
+            <code class="cmd">shasum -a 256 Lampyris-{{VERSION}}-universal.dmg</code>
+          </details>
         </aside>
       </div>
     </section>

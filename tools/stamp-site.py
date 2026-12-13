@@ -13,11 +13,11 @@ import shutil
 import sys
 from pathlib import Path
 
-PLACEHOLDERS = ('{{VERSION}}', '{{BUILD}}', '{{SIZE_MB}}')
+PLACEHOLDERS = ('{{VERSION}}', '{{BUILD}}', '{{SIZE_MB}}', '{{DMG_SHA256}}')
 PLACEHOLDER_RE = re.compile(r'\{\{[A-Z0-9_]+\}\}')
 
 
-def stamp(html: str, version: str, build: str, size_mb: str) -> str:
+def stamp(html: str, version: str, build: str, size_mb: str, dmg_sha256: str) -> str:
     """替换占位符；版本/构建号格式非法或替换后仍有占位符时抛 ValueError。"""
     parts = version.split('.')
     if len(parts) != 3 or not all(part.isdigit() for part in parts):
@@ -26,7 +26,11 @@ def stamp(html: str, version: str, build: str, size_mb: str) -> str:
         raise ValueError(f'构建号必须是正整数：{build!r}')
     if not size_mb.replace('.', '', 1).isdigit():
         raise ValueError(f'体积必须是数字（MB）：{size_mb!r}')
-    out = html.replace('{{VERSION}}', version).replace('{{BUILD}}', build).replace('{{SIZE_MB}}', size_mb)
+    digest = dmg_sha256.strip().lower()
+    if len(digest) != 64 or any(ch not in '0123456789abcdef' for ch in digest):
+        raise ValueError(f'SHA-256 必须是 64 位十六进制：{dmg_sha256!r}')
+    out = (html.replace('{{VERSION}}', version).replace('{{BUILD}}', build)
+           .replace('{{SIZE_MB}}', size_mb).replace('{{DMG_SHA256}}', digest))
     left = PLACEHOLDER_RE.findall(out)
     if left:
         raise ValueError('仍有未替换的占位符：' + ', '.join(left))
@@ -38,6 +42,8 @@ def main() -> int:
     parser.add_argument('--version', required=True)
     parser.add_argument('--build', required=True)
     parser.add_argument('--size-mb', required=True)
+    parser.add_argument('--dmg-sha256', required=True,
+                        help='DMG 的 SHA-256（64 位十六进制），取自发布资产的 .dmg.sha256')
     parser.add_argument('--src', default='site')
     parser.add_argument('--out', required=True)
     args = parser.parse_args()
@@ -51,7 +57,8 @@ def main() -> int:
         shutil.rmtree(out)
     shutil.copytree(src, out)
     try:
-        stamped = stamp(index.read_text(encoding='utf-8'), args.version, args.build, args.size_mb)
+        stamped = stamp(index.read_text(encoding='utf-8'), args.version, args.build,
+                        args.size_mb, args.dmg_sha256)
     except ValueError as error:
         print(f'盖章失败：{error}', file=sys.stderr)
         return 1

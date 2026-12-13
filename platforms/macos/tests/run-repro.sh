@@ -4,7 +4,9 @@
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "用法：$0 <本项目候选 ZIP>" >&2; exit 2; }
 ZIP="$1"
-VERSION="$(basename "${ZIP}" | sed -E 's/^Lampyris-(.+)-(universal|arm64|x86_64)\.zip$/\1/')"
+# 载荷名自 ADR-405 起带 -update-payload 后缀，两种形态都要能解析出版本号。
+VERSION="$(basename "${ZIP}" \
+  | sed -E 's/^Lampyris-(.+)-(universal|arm64|x86_64)(-update-payload)?\.zip$/\1/')"
 # 对应源码包与二进制同处发布（GPL-3.0 §6(d)，ADR-064）。
 SRC="$(dirname "${ZIP}")/Lampyris-${VERSION}-source.tar.gz"
 [ -f "${SRC}" ] || { echo "找不到对应源码包：${SRC}" >&2; exit 1; }
