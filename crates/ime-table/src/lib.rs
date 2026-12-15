@@ -83,6 +83,20 @@ struct Packed {
 /// （该表字频中位数只有 114，47% 的条目弱于同前缀的更热补全），因此 3 键回归权重排序。
 const PRIVILEGED_SHORT_CODE_MAX_LEN: usize = 2;
 
+/// 3 键输入里“常用精确单字”的门槛权重（ADR-408）。
+///
+/// 经验证：阈值 500 覆盖 `讯`(4086)、`否`(1000)、若/五/性/加 等常用三码字，
+/// 同时保住 `aat`→荛(1) / `adg`→葳(5) 这类生僻字不抢回首位。权重来自 jieba 词频
+/// （ADR-400），阈值用于区分“真实常用字”与低频/兜底条目，不是新的数据列。
+const COMMON_EXACT_SINGLE_MIN_WEIGHT: i32 = 500;
+
+/// 命中门槛时，多字词组补全相对单字的权重折减倍数（ADR-408）。
+///
+/// `weight` 是 jieba 的同源词频（ADR-400），但 3 键补全一个尚未打完的词组时，
+/// 词组词频天然高于精确单字词频；折减 8 倍后 `讯`/`否` 等常用精确单字回到首位，
+/// 同时仍让真正更热门的词组保持竞争力。实现用整数比：非词组补全乘 8，词组补全保持原值。
+const PHRASE_COMPLETION_DISCOUNT: i64 = 8;
+
 /// 内存码表：紧凑连续存储 + 按 `code` 字典序排列的组索引。
 ///
 /// 精确查询用二分；前缀预测用区间扫描（同前缀的 code 在排序后连续）。
@@ -327,6 +341,16 @@ impl Table {
             .ok()
     }
 
+    /// 精确码 `code` 下是否存在权重达到门槛的单字条目（ADR-408）。
+    fn has_common_exact_single(&self, code: &str) -> bool {
+        let Some(index) = self.group_index(code) else {
+            return false;
+        };
+        self.group_entries(index).any(|(text, weight)| {
+            text.chars().nth(1).is_none() && weight >= COMMON_EXACT_SINGLE_MIN_WEIGHT
+        })
+    }
+
     /// 解码为可变的 `(code, 候选)` 行（仅供构建/自测）。
     fn rows(&self) -> Vec<(String, Vec<Entry>)> {
         (0..self.groups.len())
@@ -383,9 +407,13 @@ impl Table {
     }
 }
 
-/// 候选排序键：一/二级简码命中优先 → 权重降序 → 精确命中 → 文本升序 → 码升序（ADR-393/394）。
+/// 候选排序键：一/二级简码命中优先 → 有效权重降序 → 原始权重降序 → 精确命中 → 文本升序 → 码升序。
+///
+/// 有效权重默认等于原始权重；ADR-408 的 3 键常用精确单字门槛命中时，
+/// 非词组补全候选乘 [`PHRASE_COMPLETION_DISCOUNT`]，等价于把多字词组补全折减后再比较。
 type Rank<'a> = (
     bool,
+    i64,
     i32,
     std::cmp::Reverse<bool>,
     std::cmp::Reverse<&'a str>,
@@ -400,16 +428,25 @@ fn push_ranked<'a>(
     code: &'a str,
     entries: impl Iterator<Item = (&'a str, i32)>,
     max: usize,
+    discount_phrase_completions: bool,
 ) {
     let exact = code == input;
     // 1 键精确命中一律算简码命中（ADR-304，一级简码里有 7 个不是全码前缀）；
-    // 2 键才需要判断"这个码是不是该字的二级简码"；3 键按权重排（ADR-394）。
+    // 2 键才需要判断"这个码是不是该字的二级简码"；3 键按权重排（ADR-394），
+    // 但同码存在常用精确单字时多字词组补全按 ADR-408 折减。
     let derive = exact && input.len() == PRIVILEGED_SHORT_CODE_MAX_LEN;
     for (text, weight) in entries {
         let short_hit =
             exact && (input.len() == 1 || (derive && table.code_is_short_for(code, text)));
+        let phrase_completion = !exact && text.chars().nth(1).is_some();
+        let score = if discount_phrase_completions && !phrase_completion {
+            i64::from(weight) * PHRASE_COMPLETION_DISCOUNT
+        } else {
+            i64::from(weight)
+        };
         let rank: Rank<'a> = (
             short_hit,
+            score,
             weight,
             std::cmp::Reverse(exact),
             std::cmp::Reverse(text),
@@ -457,6 +494,9 @@ impl Engine for CodeTableEngine {
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
         let wildcard = self.z_wildcard && input.contains('z');
+        // ADR-408：仅 3 键、非通配、存在常用精确单字时，3 键词组补全才折减。
+        let discount_phrase_completions =
+            !wildcard && input.len() == 3 && self.table.has_common_exact_single(input);
         let mut top: BinaryHeap<Reverse<Rank<'_>>> = BinaryHeap::new();
         if wildcard {
             // 首个 'z' 之前的字面前缀即所有匹配码的公共前缀；z 在首位时只能扫全表。
@@ -483,6 +523,7 @@ impl Engine for CodeTableEngine {
                         code,
                         self.table.group_entries(i),
                         max,
+                        discount_phrase_completions,
                     );
                 }
             }
@@ -504,6 +545,7 @@ impl Engine for CodeTableEngine {
                     code,
                     self.table.group_entries(i),
                     max,
+                    discount_phrase_completions,
                 );
             }
         }
@@ -512,10 +554,11 @@ impl Engine for CodeTableEngine {
         let candidates = ranked
             .into_iter()
             .map(
-                |(short_hit, weight, Reverse(exact), Reverse(text), Reverse(code))| {
+                |(short_hit, score, weight, Reverse(exact), Reverse(text), Reverse(code))| {
                     let mut c = Candidate::new(text, code, weight, CandidateSource::CodeTable);
                     c.is_prefix = !exact;
                     c.is_short_code = short_hit;
+                    c.rank_weight = score;
                     c
                 },
             )
@@ -666,6 +709,67 @@ mod tests {
     }
 
     #[test]
+    fn three_key_common_exact_single_beats_phrase_completion_with_floor() {
+        // ADR-408：3 键精确单字 weight>=500 时，多字词组补全折减 8 倍；
+        // 低频精确字（<500）不触发，仍由词组补全胜出。
+        let mut table = Table::new();
+        table.insert("ynf", "讯", 4_086);
+        table.insert("ynft", "记者", 24_649);
+        table.insert("gik", "否", 1_000);
+        table.insert("gikt", "不吃", 1_059);
+        table.insert("aat", "荛", 1);
+        table.insert("aatk", "工程", 16_869);
+        table.insert("adg", "葳", 5);
+        table.insert("adgc", "甚至", 15_239);
+        table.insert("gcf", "至", 43_708);
+        table.insert("gcfj", "到", 205_341);
+        table.finalize();
+        let engine = CodeTableEngine::new(table, 4);
+        for input in ["ynf", "gik"] {
+            let result = engine.convert(input, 9);
+            let expected = if input == "ynf" { "讯" } else { "否" };
+            assert_eq!(result.candidates[0].text, expected, "{input}");
+            assert!(!result.candidates[0].is_prefix);
+        }
+        // 低权重精确单字不触发门槛：生僻字不能抢回首位（ADR-394 不回归）。
+        assert_eq!(engine.convert("aat", 9).candidates[0].text, "工程");
+        assert_eq!(engine.convert("adg", 9).candidates[0].text, "甚至");
+        // 单字补全仍按原始权重竞争（ADR-393 不回归）。
+        assert_eq!(engine.convert("gcf", 9).candidates[0].text, "到");
+    }
+
+    #[test]
+    fn three_key_phrase_discount_floor_is_exactly_500() {
+        let mut below = Table::new();
+        below.insert("abc", "甲", 499);
+        below.insert("abcd", "词组", 3_000);
+        below.finalize();
+        assert_eq!(
+            CodeTableEngine::new(below, 4).convert("abc", 9).candidates[0].text,
+            "词组"
+        );
+        let mut at = Table::new();
+        at.insert("abc", "甲", 500);
+        at.insert("abcd", "词组", 3_999);
+        at.finalize();
+        assert_eq!(
+            CodeTableEngine::new(at, 4).convert("abc", 9).candidates[0].text,
+            "甲"
+        );
+    }
+
+    #[test]
+    fn four_key_exact_single_and_phrase_keep_pure_weight() {
+        // ADR-408：4 键两边都是精确匹配，维持纯权重，不套用 3 键词组折减。
+        let mut table = Table::new();
+        table.insert("wwwu", "众", 11_353);
+        table.insert("wwwu", "人们", 24_841);
+        table.finalize();
+        let engine = CodeTableEngine::new(table, 4);
+        assert_eq!(engine.convert("wwwu", 9).candidates[0].text, "人们");
+    }
+
+    #[test]
     fn two_key_short_code_keeps_its_privilege() {
         // 二级简码是官方高频表（598 条），仍是「命中即首选」。
         let mut table = Table::new();
@@ -767,8 +871,24 @@ mod tests {
             wildcard: bool,
         ) -> Vec<(String, i32, bool, bool)> {
             use std::cmp::Reverse;
-            type Item<'a> = (bool, i32, Reverse<bool>, Reverse<&'a str>, Reverse<&'a str>);
+            type Item<'a> = (
+                bool,
+                i64,
+                i32,
+                Reverse<bool>,
+                Reverse<&'a str>,
+                Reverse<&'a str>,
+            );
             let rows = table.rows();
+            let discount_phrase_completions = !(wildcard && input.contains('z'))
+                && input.len() == 3
+                && rows.iter().any(|(code, list)| {
+                    code == input
+                        && list.iter().any(|entry| {
+                            entry.text.chars().nth(1).is_none()
+                                && entry.weight >= COMMON_EXACT_SINGLE_MIN_WEIGHT
+                        })
+                });
             // 一级/二级简码 = 同一文字还有以该码为前缀的更长的码（ADR-393/394）。
             let is_short = |code: &str, text: &str| {
                 code.len() <= PRIVILEGED_SHORT_CODE_MAX_LEN
@@ -797,8 +917,15 @@ mod tests {
                     // 1 键一律算命中；2 键看是否官方二级简码；3 键不再享有硬优先（ADR-394）。
                     let short_hit = exact
                         && (input.len() == 1 || (input.len() == 2 && is_short(code, &e.text)));
+                    let phrase_completion = !exact && e.text.chars().nth(1).is_some();
+                    let score = if discount_phrase_completions && !phrase_completion {
+                        i64::from(e.weight) * PHRASE_COMPLETION_DISCOUNT
+                    } else {
+                        i64::from(e.weight)
+                    };
                     items.push((
                         short_hit,
+                        score,
                         e.weight,
                         Reverse(exact),
                         Reverse(e.text.as_str()),
@@ -811,7 +938,7 @@ mod tests {
                 .into_iter()
                 .take(max)
                 .map(
-                    |(short_hit, weight, Reverse(exact), Reverse(text), _code)| {
+                    |(short_hit, _score, weight, Reverse(exact), Reverse(text), _code)| {
                         (text.to_string(), weight, !exact, short_hit)
                     },
                 )

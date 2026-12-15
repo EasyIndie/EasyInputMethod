@@ -86,14 +86,24 @@ pub struct Candidate {
     pub is_prefix: bool,
     /// A spelling approximation; exact matches rank first within the source.
     pub is_fuzzy: bool,
+    /// Initial-letter (简拼) match for pinyin candidates (not part of the C ABI).
+    ///
+    /// Full-spelling exact matches outrank initial abbreviations at the same match class
+    /// (ADR-409); `jsj` → 计算机 remains a normal exact candidate because it has no full-spelling peer.
+    pub is_initial: bool,
+    /// Effective ranking score produced by the engine (not part of the C ABI).
+    ///
+    /// Defaults to `weight`; the code table sets a scaled score for ADR-408's
+    /// 3-key phrase-completion discount while keeping the displayed/raw `weight`.
+    pub rank_weight: i64,
     /// 用户词库条目（自造词/新词，ADR-396）：不是码表给的候选。
     ///
     /// 选择次数 ≥ 2 时排到码表候选之前（一/二级简码命中仍在最前），只选过一次（很可能打错）
     /// 仍按原来的"位次上移"处理，避免一次误选翻盘。
     pub is_user_word: bool,
-    /// 简码命中：本候选的码是 `text` 的 1–3 键官方简码，且与本次输入完全相等（ADR-393）。
+    /// 简码命中：本候选的码是 `text` 的 1–2 键官方简码，且与本次输入完全相等（ADR-393/394）。
     ///
-    /// 只对码表来源有意义；简码是肌肉记忆的载体，优先级高于静态权重。它不是
+    /// 只对码表来源有意义；一/二级简码是肌肉记忆的载体，优先级高于静态权重。它不是
     /// `is_prefix` 的反面——「码恰好等于输入但只是生僻字全码」不算简码命中，那种情况按权重排。
     pub is_short_code: bool,
     /// Bytes of the input this candidate stands for; `0` means the whole input.
@@ -118,6 +128,8 @@ impl Candidate {
             comment: None,
             is_prefix: false,
             is_fuzzy: false,
+            is_initial: false,
+            rank_weight: i64::from(weight),
             is_user_word: false,
             is_short_code: false,
             consumed: 0,
@@ -139,16 +151,18 @@ impl Candidate {
     }
 }
 
-/// 候选排序：来源优先（五笔在拼音前），再按来源内的次序（ADR-393）。
+/// 候选排序：来源优先（五笔在拼音前），再按来源内的次序（ADR-393/394/396/408）。
 ///
-/// - **码表**（`CodeTable`/`Phrase`）：简码命中 → 精确拼写 → 权重降序 → 精确/补全/分段
-///   → 文本。精确码**不再**无条件压住高权重补全——`tsh` 里生僻字「㣔」（3 码全码，权重 1）
-///   不该抢「箱」（4 码，权重 1196）的首选位；只有官方 1–3 键简码保留硬优先。
-/// - **拼音**：类别（精确拼写/补全/分段）在前，模糊音在后，再按学习分与权重。
-///   拼音的"精确拼写"就是用户打完了整个音节，类别优先仍是硬约束（ADR-104）。
+/// - **非拼音来源**（`CodeTable`/`Phrase`/`Dynamic`，实际操作顺序）：
+///   `is_short_code → 用户词档 → 模糊 → score → class（精确/补全/分段）→ 文本`。
+///   码表的权重顺序在 `ime-table` 生成阶段已经确定（1–2 键简码硬优先、3 键常用精确单字时
+///   词组补全折减 ADR-408）；精确码本身不再无条件压住高权重补全（`tsh` 的 㣔 不抢「箱」）。
+/// - **拼音**：类别（精确拼写/补全/分段）在前，非模糊在模糊前，完整拼音精确命中在
+///   简拼精确命中前，再按学习分与权重。拼音的"精确拼写"就是用户打完了整个音节，
+///   类别优先仍是硬约束（ADR-104/409）。
 ///
 /// `score` 是该候选在来源内的频次：拼音用本地学习分、用户词用选择次数、码表用静态权重；
-/// `learned` 是该候选的选择次数（码表候选的重码组里也按它排）。
+/// `learned` 是该候选的选择分数（码表候选的重码组里也按它排）。
 fn compare_candidates(
     a: &Candidate,
     a_score: i64,
@@ -163,6 +177,7 @@ fn compare_candidates(
             a.class()
                 .cmp(&b.class())
                 .then_with(|| a.is_fuzzy.cmp(&b.is_fuzzy))
+                .then_with(|| a.is_initial.cmp(&b.is_initial))
                 .then_with(|| b_score.cmp(&a_score))
                 .then_with(|| b.weight.cmp(&a.weight))
                 .then_with(|| a.text.cmp(&b.text))
@@ -172,6 +187,7 @@ fn compare_candidates(
                 .then_with(|| user_word_tier(b, b_learned).cmp(&user_word_tier(a, a_learned)))
                 .then_with(|| a.is_fuzzy.cmp(&b.is_fuzzy))
                 .then_with(|| b_score.cmp(&a_score))
+                .then_with(|| b.weight.cmp(&a.weight))
                 .then_with(|| a.class().cmp(&b.class()))
                 .then_with(|| a.text.cmp(&b.text))
         }
@@ -532,7 +548,7 @@ impl Session {
                 let frequency = if c.source == CandidateSource::Pinyin || c.is_user_word {
                     i64::from(learned)
                 } else {
-                    i64::from(c.weight)
+                    c.rank_weight
                 };
                 (c, frequency, learned)
             })
@@ -943,9 +959,7 @@ impl Session {
                         && candidate.text != *text
                 })
         });
-        merged.sort_by(|a, b| {
-            compare_candidates(a, i64::from(a.weight), 0, b, i64::from(b.weight), 0)
-        });
+        merged.sort_by(|a, b| compare_candidates(a, a.rank_weight, 0, b, b.rank_weight, 0));
         let mut seen = std::collections::HashSet::new();
         merged.retain(|c| seen.insert(c.text.clone()));
         self.candidates = merged;
