@@ -59,6 +59,8 @@ impl PinyinEngine {
                     comment: None,
                     is_prefix: pc.is_completion,
                     is_fuzzy: false,
+                    is_initial: pc.is_initial,
+                    rank_weight: i64::from(pc.weight),
                     is_user_word: false,
                     is_short_code: false,
                     consumed,
@@ -182,6 +184,8 @@ impl Engine for PinyinEngine {
                 is_prefix: pc.is_completion,
                 consumed: pc.consumed,
                 is_fuzzy,
+                is_initial: pc.is_initial,
+                rank_weight: i64::from(pc.weight),
                 is_user_word: false,
                 is_short_code: false,
             })
@@ -190,6 +194,7 @@ impl Engine for PinyinEngine {
             a.class()
                 .cmp(&b.class())
                 .then_with(|| a.is_fuzzy.cmp(&b.is_fuzzy))
+                .then_with(|| a.is_initial.cmp(&b.is_initial))
                 .then_with(|| b.weight.cmp(&a.weight))
                 .then_with(|| a.text.cmp(&b.text))
         });
@@ -199,6 +204,7 @@ impl Engine for PinyinEngine {
                 a.class()
                     .cmp(&b.class())
                     .then_with(|| a.is_fuzzy.cmp(&b.is_fuzzy))
+                    .then_with(|| a.is_initial.cmp(&b.is_initial))
                     .then_with(|| b.weight.cmp(&a.weight))
                     .then_with(|| a.text.cmp(&b.text))
             });
@@ -311,6 +317,19 @@ mod tests {
             double_pinyin: false,
         });
         assert_eq!(e.convert("zhang", 9).candidates[0].text, "脏");
+    }
+
+    #[test]
+    fn full_spelling_precedes_initial_abbreviation_even_when_initial_is_heavier() {
+        // ADR-409：`ce` 的完整音节「侧」优先于简拼「从而」。
+        let backend =
+            TablePinyinBackend::from_tsv("ce\t侧\t30\n", "cong er\t从而\t90\n", "initial-vs-full")
+                .unwrap();
+        let e = PinyinEngine::new(Box::new(backend), 32);
+        let candidates = e.convert("ce", 9).candidates;
+        assert_eq!(candidates[0].text, "侧");
+        assert!(!candidates[0].is_initial);
+        assert!(candidates.iter().any(|c| c.text == "从而" && c.is_initial));
     }
 
     #[test]

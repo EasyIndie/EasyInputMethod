@@ -579,8 +579,8 @@ impl PinyinBackend for TablePinyinBackend {
         out.sort_by(|a, b| {
             a.class()
                 .cmp(&b.class())
-                .then(b.weight.cmp(&a.weight))
                 .then(a.is_initial.cmp(&b.is_initial))
+                .then(b.weight.cmp(&a.weight))
                 .then(a.text.cmp(&b.text))
         });
         let mut seen = HashSet::new();
@@ -712,6 +712,18 @@ mod tests {
         let c = b.convert("nh", 9);
         assert_eq!(c.first().unwrap().text, "你好");
         assert!(c.first().unwrap().is_initial);
+    }
+
+    #[test]
+    fn full_spelling_exact_precedes_initial_abbreviation() {
+        // ADR-409：`ce` 是完整音节（侧），也是「从而」的简拼；完整拼音在前，哪怕权重更低。
+        let b =
+            TablePinyinBackend::from_tsv("ce\t侧\t30\n", "cong er\t从而\t90\n", "initial-vs-full")
+                .unwrap();
+        let candidates = b.convert("ce", 9);
+        assert_eq!(candidates[0].text, "侧");
+        assert!(!candidates[0].is_initial);
+        assert!(candidates.iter().any(|c| c.text == "从而" && c.is_initial));
     }
 
     #[test]

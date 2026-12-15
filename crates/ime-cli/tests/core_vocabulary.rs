@@ -88,3 +88,84 @@ fn common_input_terms_are_reachable_and_submit_the_displayed_candidate() {
         }
     }
 }
+
+#[test]
+fn three_key_common_singles_beat_phrase_completions_through_session() {
+    let table = Table::from_tsv(include_str!("../../../data/generated/wubi86-core.tsv")).unwrap();
+    let mut session = Session::new(InputMode::WubiOnly);
+    session.set_wubi_engine(Box::new(CodeTableEngine::new(table, 4)));
+    session.configure_engines(&EngineOptions {
+        auto_commit: false,
+        fuzzy: false,
+        z_wildcard: false,
+        double_pinyin: false,
+    });
+    for (input, expected) in [
+        ("ynf", "讯"),
+        ("gik", "否"),
+        ("aat", "工程"),
+        ("adg", "甚至"),
+        ("gcf", "到"),
+        ("www", "人"),
+        ("tsh", "箱"),
+    ] {
+        session.cancel();
+        for ch in input.chars() {
+            let _ = session.handle_key(ch);
+        }
+        assert_eq!(
+            session.candidates()[0].text,
+            expected,
+            "{input} should lead with {expected}"
+        );
+    }
+    // ADR-408：4 键精确单字/词组维持纯权重。
+    session.cancel();
+    for ch in "wwwu".chars() {
+        let _ = session.handle_key(ch);
+    }
+    assert_eq!(session.candidates()[0].text, "人们");
+}
+
+#[test]
+fn pinyin_full_syllable_beats_initial_abbreviation_through_session() {
+    let backend = TablePinyinBackend::from_tsv(
+        include_str!("../../../data/generated/pinyin-chars.tsv"),
+        include_str!("../../../data/generated/pinyin-core.tsv"),
+        "pinyin-initial-vs-full",
+    )
+    .unwrap();
+    let mut session = Session::new(InputMode::PinyinOnly);
+    session.set_pinyin_engine(Box::new(PinyinEngine::new(Box::new(backend), 32)));
+    session.configure_engines(&EngineOptions {
+        auto_commit: false,
+        fuzzy: false,
+        z_wildcard: false,
+        double_pinyin: false,
+    });
+    for (input, full, initial) in [
+        ("ce", "侧", "从而"),
+        ("ca", "擦", "长安"),
+        ("ga", "夹", "公安"),
+    ] {
+        session.cancel();
+        for ch in input.chars() {
+            let _ = session.handle_key(ch);
+        }
+        assert_eq!(session.candidates()[0].text, full, "{input}");
+        // 简拼候选仍可达，只是排在完整拼音精确候选之后（可能需要翻页）。
+        let mut found = false;
+        for _ in 0..session.page_count() {
+            if session
+                .candidates()
+                .iter()
+                .any(|candidate| candidate.text == initial)
+            {
+                found = true;
+                break;
+            }
+            session.page(1);
+        }
+        assert!(found, "{input}: 简拼候选 {initial} 不可达");
+    }
+}
