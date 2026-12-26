@@ -123,24 +123,19 @@ final class PreviewInput: NSTextView {
         {
             session.page(scalar == "," ? -1 : 1)
             candidateSelection.reset()
-        } else if session.isComposing, event.keyCode == 49, candidateSelection.index > 0,
-                  let text = session.select(candidateSelection.index) {
-            committed += text
-            candidateSelection.reset()
         } else if scalar == "\r" || scalar == "\n" {
             if session.isComposing {
                 if case .committed(let raw) = session.feed(scalar.value) { committed += raw }
             } else { committed += "\n" }
         } else {
-            candidateSelection.reset()
             let input = !session.isEnglish && scalar.isASCII && scalar.properties.isAlphabetic
                 ? String(scalar).lowercased().unicodeScalars.first?.value : scalar.value
             guard let input else { return }
             if flags.contains(.shift), scalar.properties.isAlphabetic, !session.isComposing {
                 committed += text
             } else {
-                switch session.feed(input) {
-                case .committed(let value): committed += value; candidateSelection.reset()
+                switch candidateSelection.feed(input, to: session) {
+                case .committed(let value): committed += value
                 case .consumed: break
                 case .passThrough:
                     if scalar.value == 127 || scalar.value == 8 {

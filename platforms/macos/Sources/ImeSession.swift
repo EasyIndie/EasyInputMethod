@@ -31,6 +31,17 @@ struct CandidateSelectionState {
         return index
     }
 
+    /// Use the visible keyboard focus for this key only (ADR-339).
+    mutating func feed(_ codepoint: UInt32, to session: ImeSession) -> ImeKeyResult {
+        let highlight = index
+        reset()
+        if codepoint == 0x20, highlight > 0, session.isComposing,
+           let text = session.select(highlight) {
+            return session.isComposing ? .consumed : .committed(text)
+        }
+        return session.feed(codepoint, highlight: highlight)
+    }
+
     mutating func reset() { index = 0 }
 }
 
@@ -183,9 +194,10 @@ final class ImeSession {
     }
 
     /// 喂入一个 Unicode 码点。
-    func feed(_ codepoint: UInt32) -> ImeKeyResult {
+    func feed(_ codepoint: UInt32, highlight: Int = 0) -> ImeKeyResult {
         guard let handle else { return .failure(IME_ERR_NULL) }
         _ = ime_session_configure(handle)
+        _ = ime_session_set_highlight(handle, Int32(highlight))
         let code = ime_session_key(handle, codepoint)
         switch code {
         case IME_KEY_COMMITTED:
@@ -404,12 +416,6 @@ final class ImeSession {
         if code == IME_SELECT_PARTIAL { return "" }
         guard code == IME_OK else { return nil }
         return commit()
-    }
-
-    /// 候选窗当前高亮项：`[` / `]` 以词定字按它取字（ADR-327）。
-    func setHighlight(_ index: Int) {
-        guard let handle else { return }
-        _ = ime_session_set_highlight(handle, Int32(index))
     }
 
     /// 把本地时间交给核心，用于日期/时间候选（ADR-342）。传 nil 表示不可用。

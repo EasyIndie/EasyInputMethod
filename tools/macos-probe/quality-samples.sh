@@ -190,6 +190,10 @@ run "数字后逗号保持半角"       '3,14'                                  
 run "拼音没打完给补全"         'nih '                                  'exact:你好'
 run "以词定字取首字"           'nihao['                                'exact:你'
 run "以词定字取末字"           'nihao]'                                'exact:好'
+# ADR-339：北京与背景的首末字都不同，防止预览后仍按首项提交。
+run "高亮词取首字"              'beijing;opt+2;['                       'exact:背'
+run "高亮词取末字"              'beijing;opt+2;]'                       'exact:景'
+run "高亮词空格确认"            'beijing;opt+2;space'                   'exact:背景'
 # 选走前半段（第二候选「你好」只覆盖 nihao）后回车：已选文字 + 余码原文一起上屏。
 run "分段选词后回车"           'nihaoshijie2;return'                   'exact:你好shijie'
 # 带 Shift 的标点（ADR-337）：宿主按键码 + Shift 重新计算字符，合成事件与真实按键走同一条路。

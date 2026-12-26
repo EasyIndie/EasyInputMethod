@@ -999,33 +999,19 @@ final class LampyrisInputController: IMKInputController {
             return true
         }
 
-        if session.isComposing, event.keyCode == 49, candidateSelection.index > 0 {
-            let offered = session.candidates(limit: candidateCount)
-            if let text = session.select(candidateSelection.index) {
-                commit(text, to: client)
-                candidateSelection.reset()
-                refreshAfterSelection(client, session: session)
-                recordWeakChar(for: text, offered: offered)
-                return true
-            }
-        }
-
         let codepoint = feedCodepoint(scalar, shift: flags.contains(.shift), session: session)
         guard let codepoint else { return false }
 
-        candidateSelection.reset()
         // 上屏前先记下「此刻给出的候选」：上屏后据此判断选中的是不是拼音候选（ADR-335）。
         // 字母键只会继续组合、不会选词，不取；其余键才可能上屏，此时多取一次本页候选（至多 9 条）。
         let isLetter = scalar.isASCII && scalar.properties.isAlphabetic
         let offered = session.isComposing && !isLetter ? session.candidates(limit: candidateCount) : []
         let trace = PerfTrace.shared.begin()
-        // 方向键移动过高亮时，`[` / `]` 要按高亮项取字（ADR-327）。
-        session.setHighlight(candidateSelection.index)
         // 日期/时间候选需要当下的本地时间；双拼与五笔模式不生成（ADR-342）。
         if session.mode != "wubi" {
             session.setNow(Int64(Date().timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT())))
         }
-        let outcome = session.feed(codepoint)
+        let outcome = candidateSelection.feed(codepoint, to: session)
         let engineStamp = PerfTrace.shared.stamp()
         switch outcome {
         case .consumed:

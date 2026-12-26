@@ -15,6 +15,17 @@ KEYMAP_SOURCES = ["KeyboardMapView.swift", "KeymapPanelView.swift", "KeyRootLayo
 
 @unittest.skipUnless(sys.platform == "darwin", "requires AppKit")
 class CandidatePresentationTests(unittest.TestCase):
+    def test_key_dispatch_preserves_focus_until_feed(self):
+        for file, state, count in [
+            ("Sources/InputController.swift", "candidateSelection", 1),
+            ("Sources/InHostTextInput.swift", "selection", 2),
+            ("Preview/main.swift", "candidateSelection", 1),
+        ]:
+            with self.subTest(file=file):
+                source = (ROOT / "platforms/macos" / file).read_text()
+                self.assertEqual(source.count(f"{state}.feed("), count)
+                self.assertNotIn("session.setHighlight(", source)
+
     def test_release_layout_logging_is_compiled_out(self):
         sources = ROOT / "platforms/macos/Sources"
         controller = (sources / "InputController.swift").read_text()
@@ -44,7 +55,7 @@ class CandidatePresentationTests(unittest.TestCase):
             commands = [
                 (["cargo", "build", "--release", "-p", "ime-ffi"], 60),
                 ([*compile_command, "-o", str(temporary / "probe")], 90),
-                ([str(temporary / "probe"), str(temporary), str(output)], 30),
+                ([str(temporary / "probe"), str(temporary), str(output), str(ROOT / "data/generated")], 30),
             ]
             for command, timeout in commands:
                 if command[0] == str(temporary / "probe"):
