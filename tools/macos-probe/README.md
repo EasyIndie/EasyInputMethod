@@ -56,6 +56,13 @@ Safari / Chrome / Xcode 客户端矩阵已移除：它们不是系统自带、�
 URL/标题认领窗口。真实客户端只保留系统自带 TextEdit（由 `quality-samples.sh` 覆盖正文输入），
 IME 协议路径由自建 `lampyris-imetype.app` 覆盖。
 
+### 输入质量验收（ADR-414）
+
+- 离线先跑 `cargo test -p ime-cli --test mixed_input` 和 `python3 platforms/macos/tests/test-quality-samples.py`。前者使用随仓词表，后者在临时目录替代系统命令，给真实脚本注入截断、错页、失焦等反例。两者都不能代替实机结论。
+- 实机运行 `./tools/macos-probe/quality-samples.sh` 前先构建探针和 release 版 ime-cli，并取得重启宿主、切源和键入授权。每轮使用新的 OUT，默认隔离根、核心表、混输、每页 7 项。`ISOLATE=0` 会写真实数据，不能作为默认基线。
+- 33 项逐条检查完整正文。一级简码 `r` 加空格得「的」，`cg1` 得「骊」，`cg=1` 得「马到成功」。连续四次 `nihao` 加空格，最后输入 `wqiy`，必须恰好得到「你好你好你好你好你」。日期、时间、星期只接受键入前后对应的本地值。
+- 正文不符记 FAIL，退出 1。身份、焦点、发键、回读或清场无法确认时以 78 阻断。撤销必须先读到「你」，再成功读到空正文。仅在样本与清场都成功时报告 PASS。完整流程遇阻停止，避免继续重启宿主。
+
 ### 自动化键入的组合方式（报告188）
 
 `CGEvent` 是否生效取决于**投递进程的 TCC 信任**，而 IMK 的 mach 服务只在 Aqua 会话里可达。实测可行组合：
@@ -75,11 +82,9 @@ IME 协议路径由自建 `lampyris-imetype.app` 覆盖。
 
 ### 新增探针脚本检查清单（报告 231，机器强制）
 
-1. 只要脚本里出现 `open -a TextEdit` 或拉起 `lampyris-imetype.app`，
-   **必须**开头写 `cleanup_run() { "$PROBE/cleanup-windows.sh" --out "$OUT" --textedit; }` +
-   `trap cleanup_run EXIT INT TERM`（失败与 Ctrl-C 也要清）。
-2. 只按"属于自己的证据"认领窗口：TextEdit 只关未保存且内容命中探针签名的文档；不要碰用户文档。
-3. 收尾自检：`pgrep -x TextEdit` 为空、`pgrep -f lampyris-imetype.app` 为空。
+1. 拉起窗口的脚本必须注册 `trap`，让 EXIT、INT、TERM 都走清场，调用 `"$PROBE/cleanup-windows.sh" --out "$OUT" --processes-only`。
+2. 质量样本复用 `platforms/macos/tests/owned-resources.sh`，按本轮创建的文件路径和窗口 ID 验证身份，只关闭登记过的测试文档。
+3. 收尾核对本轮窗口与 imetype 进程已退出。用户先前打开的 TextEdit 文档应保持原样。
 4. 以上由 `platforms/macos/tests/test-probe-cleanup.py` 在离线回归里强制，包含一条反向自检
    （故意写一个没有 `trap` 的假脚本，必须被判违规）。
 5. Safari/Chrome/Xcode/VS Code/微信探针与 fixture 已删除；新增第三方客户端依赖会被
@@ -98,7 +103,7 @@ IME 协议路径由自建 `lampyris-imetype.app` 覆盖。
 
 **改完探针先重建测试 App**：`/tmp/lampyris-imetype.app` 里是 `bin/imetype` 的副本；`acceptance-preflight.sh` 会在二进制更新后自动重建（报告199 之前只在目录缺失时重建，导致“改了没效果”）。
 
-**探针自建窗口对长拼音组合不可靠**（`zhonghua ` 会得到裸 ASCII，真实客户端正常），输入质量用例请用 `quality-samples.sh`（在文本编辑里键入 + AX 回读）。
+**探针自建窗口对长拼音组合不可靠**（`zhonghua ` 会得到裸 ASCII，真实客户端正常），输入质量用例请用 `quality-samples.sh`（在文本编辑里键入并按文档身份回读全文）。
 
 跑矩阵前先确认 `mode=mixed`：`opt+m` 是持久化开关，停在五笔模式会让「拼音兜底」看起来像坏了。
 

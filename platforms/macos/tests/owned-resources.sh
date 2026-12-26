@@ -98,6 +98,9 @@ owned_do() {
                 *) statement="tell application \"System Events\" to keystroke \"$argument\" using command down" ;;
             esac
             ;;
+        focus)
+            statement="tell application \"System Events\" to return unix id of process \"$OWNED_APP\""
+            ;;
         marked-range)
             [ "$OWNED_APP" = TextEdit ] || { echo 'BLOCKED 非TextEdit范围查询' >&2; exit 1; }
             statement='tell application "System Events" to tell process "TextEdit"
