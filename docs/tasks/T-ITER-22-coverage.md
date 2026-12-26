@@ -30,6 +30,8 @@
 | 11.3 内存趋势 | 久用 + 内存门禁 | `make macos-soak`、`tools/macos-probe/memory-gate.sh` |
 | 简码 25 键位首选 | 数据校验 + 评测 | `python3 tools/check-level1-codes.py`、`make eval-candidates` |
 
+评测工具自身的回归见 [五笔评测 §4](../../tools/eval/README.md)。`cargo test -p ime-cli --bin ime-eval --test candidate_eval` 检查分段、提前提交、跨页选词与失败计数，并逐条对照 280 条样本。默认 7 项/页时第 8 项比 9 项/页多一次翻页，位次同为 7。
+
 ### 1.1 按功能选择回归用例（报告 340）
 
 以下是用例定义，运行结果另记到对应提交或候选包报告。用干净的私有数据根、简体、中文半角、核心词库、混输 7 项起步，每行独立复位。标明纯模式或扩展档时再切换。用「空格」「回车」表示按键。每次上屏核对**完整正文、次数、预编辑与候选窗**，除分段外只提交一次并结束组合。
