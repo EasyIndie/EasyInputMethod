@@ -74,4 +74,4 @@
 
 设计目标色（2026-12-26 矢量重绘版）：墨青 `#0E3A35`（渐变 `#124740` → `#0E3A35` → `#082622`）、玉白 `#E9F2E9`、琥珀 `#F0BF58`；背景仅有克制的深浅变化。主体及尾部对背景的目标色对比分别约 10.95:1 / 7.34:1，是图形辨识预检，不作为文字WCAG验收。矢量源 `site/assets/lampyris-icon.svg` 为配色真源，PNG 由它栅格化；旧版目标色 `#163C38` / `#E5EEE4` / `#EBC46B` 仅作历史记录。
 
-遵循 [Apple App icons指引](https://developer.apple.com/design/human-interface-guidelines/app-icons/) 的简单背景、清晰主体、满铺不透明底层与一致品牌特征；官方母版1024×1024。传统macOS ICNS使用单独的透明外围圆角导出图，外圈不是白边。当前没有Icon Composer分层文件，不把兼容ICNS宣称为新版全部外观资源交付。历史深蓝母版独立保留。
+遵循 [Apple App icons指引](https://developer.apple.com/design/human-interface-guidelines/app-icons/) 的简单背景、清晰主体、满铺不透明底层与一致品牌特征；官方母版1024×1024。当前 ICNS 直接由 full-bleed 母版经 `tools/build-macos-icons.sh` 生成，不另做透明外围圆角导出；历史上曾使用单独的透明圆角导出图，ADR-390 起已废弃，旧 `yinghuo-official-macos.png` 仅作历史资产保留。当前没有Icon Composer分层文件，不把兼容ICNS宣称为新版全部外观资源交付。历史深蓝母版独立保留。

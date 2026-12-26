@@ -84,9 +84,9 @@
             <summary>看混合输入细节</summary>
             <ul>
               <li>一、二级简码优先；三级简码按权重，不让机械简码压住更热的词。</li>
-              <li>3 键常用精确单字不再被多字词组补全压住。</li>
+              <li>3 键常用精确单字命中时降低多字词组补全权重，并非绝对优先（高权重词组仍可能在前）。</li>
               <li>完整拼音音节优先于简拼。</li>
-              <li>自造词按选择次数进入排序；表内候选选满 8 次且达到阈值后才可越位，简码保护不被推翻。</li>
+              <li>自造词按选择次数排序；表内候选按学习分数逐步提升位次，保留一、二级简码保护。</li>
             </ul>
           </details>
         </article>
@@ -103,8 +103,8 @@
             <summary>看学习区怎么用</summary>
             <ul>
               <li><code>⌥L</code> 显示或隐藏候选上的完整五笔码与拆字。</li>
-              <li><code>⌥1–9</code> 只把焦点移到第 N 项看拆字，不提交；空格或数字再上屏。</li>
-              <li>多字词用 <code>Tab</code> / <code>⇧Tab</code> 在词内逐字看根序，鼠标悬停也会即时预览。</li>
+              <li>学习区可见时，<code>⌥1–9</code> 只把焦点移到第 N 项看拆字，不提交；空格或数字再上屏。</li>
+              <li>学习区可见时，多字词用 <code>Tab</code> / <code>⇧Tab</code> 在词内逐字看根序，鼠标悬停也会即时预览；关闭学习区后 <code>Tab</code> 不逐字预览。</li>
               <li>拆字口径公开为 <a href="standards.html">LWS-86 标准</a>，可逐条核对。</li>
             </ul>
           </details>
@@ -143,7 +143,7 @@
           </section>
           <section class="mini">
             <h3>原生而轻量</h3>
-            <p>Apple Silicon 与 Intel 共用 Universal 包，支持 macOS 13+；核心码表约 0.5 MB。</p>
+            <p>Apple Silicon 与 Intel 共用 Universal 包，支持 macOS 13+；核心码表约 0.7 MB。</p>
           </section>
           <section class="mini">
             <h3>手动更新，干净卸载</h3>
@@ -226,10 +226,9 @@
           <summary>常用快捷键有哪些？</summary>
           <div class="faq-body">
             <ul>
-              <li><code>⌥L</code>：显示/隐藏候选上的完整五笔码与拆字（学习区）。</li>
-              <li><code>⌥1–9</code>：只看第 N 项拆字，不提交。</li>
-              <li><code>Tab</code> / <code>⇧Tab</code>：多字词内逐字查看根序。</li>
-              <li>方向键另一轴、PageUp/PageDown：组合态翻页；具体全部可在设置页修改。</li>
+              <li><code>⌥L</code> 等常用开关可在设置页改键或留空关闭（学习区显示/隐藏）。</li>
+              <li>学习区可见时：<code>⌥1–9</code> 只看第 N 项拆字，不提交；<code>Tab</code> / <code>⇧Tab</code> 在多字词内逐字查看根序，关闭学习区后 <code>Tab</code> 不逐字预览；这些组合键为固定行为。</li>
+              <li>方向键另一轴、PageUp/PageDown：组合态翻页；方向轴翻页为固定行为，PageUp/PageDown 键位也固定；仅部分快捷键可在设置页修改，<code>candidate.page_with_comma</code> 可另启用 <code>,</code> / <code>.</code> 翻页。</li>
             </ul>
           </div>
         </details>

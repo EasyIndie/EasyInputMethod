@@ -1,7 +1,7 @@
 /* 萤火虫 / Lampyris 站点共享样式
  * 亮暗同源：所有颜色只通过下列令牌切换。
  * 对比度（WCAG 2.1，正文 ≥ 4.5:1，大字/图形 ≥ 3:1）：
- *   亮色：text/bg 15.91，muted/bg 5.97，accent/bg 6.50，白字/accent 6.99，warm/bg 5.50
+ *   亮色：text/bg 15.91，muted/bg 5.97，accent/bg 6.50，on-accent/accent 6.70（纯白 6.99），warm/bg 5.50
  *   暗色：text/bg 16.80，muted/bg 9.49，accent/bg 12.14，深字/accent 11.66，warm/bg 11.68
  */
 :root {
