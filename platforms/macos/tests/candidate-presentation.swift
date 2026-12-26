@@ -267,11 +267,12 @@ guard let focusedSession = ImeSession(
     let second = CandidateWindow.previewIndex(for: optionTwo)
 else { fail("highlight fixture") }
 focusedSession.setMode("mixed")
-for (key, expected) in [(91, "背"), (93, "景"), (93, "京"), (32, "背景")] {
+for (key, expected, useArrow) in [(91, "背", true), (91, "背", false), (93, "景", false),
+                                  (93, "京", false), (32, "背景", false)] {
     for letter in "beijing".utf8 { _ = navigation.feed(UInt32(letter), to: focusedSession) }
     guard focusedSession.candidates(limit: 2).map(\.text) == ["北京", "背景"] else { fail("focus order") }
-    if expected == "背" { navigation.move(1, count: 2) }
-    if expected == "景" || expected == "背景" { navigation.select(second, count: 2) }
+    if useArrow { navigation.move(1, count: 2) }
+    else if expected != "京" { navigation.select(second, count: 2) }
     guard case .committed(let text) = navigation.feed(UInt32(key), to: focusedSession),
           text == expected, navigation.index == 0, !focusedSession.isComposing
     else { fail("selection must follow keyboard focus once: " + expected) }

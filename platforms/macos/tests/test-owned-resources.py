@@ -10,6 +10,13 @@ LIB = Path(__file__).with_name('owned-resources.sh')
 
 
 class OwnershipTests(unittest.TestCase):
+    def test_only_running_textedit_contributes_preexisting_ids(self):
+        source = LIB.with_name("owned-textedit.applescript").read_text()
+        self.assertRegex(source, r'set originalIDs to \{\}\s+if .*application "TextEdit" is running then\s+'
+                                 r'tell application "TextEdit" to set originalIDs to id of every window\s+end if')
+        self.assertEqual(source.count("id of every window"), 1)
+        self.assertIn("if testID is in originalIDs then error", source)
+
     def run_case(self, ending):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

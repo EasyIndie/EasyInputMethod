@@ -18,6 +18,7 @@ OUT="$(cd "$OUT" && pwd -P)" || exit 78
 WORK="$OUT"
 # 报告267：键入样本默认在私有数据根里跑（ADR-215），不再往用户的 config/词库/薄弱字清单留痕。
 # 进出私有根各要重启一次宿主；ISOLATE=0 可退回旧行为（直接写真实数据目录）。
+IME_CLI="$ROOT/target/release/ime-cli"
 ISOLATE="${ISOLATE:-1}"
 case "$ISOLATE" in 0|1) ;; *) echo "BLOCKED ISOLATE 仅支持 0 或 1" >&2; exit 78 ;; esac
 SUPPORT_DIR="$HOME/Library/Application Support/Lampyris"
@@ -52,6 +53,10 @@ start_isolation() {
         *) echo "BLOCKED 私有数据根不是绝对路径：$PRIVATE_SUPPORT" >&2; return 1 ;;
     esac
     mkdir "$PRIVATE_SUPPORT" || { echo "BLOCKED 私有根必须是新目录，请更换 OUT" >&2; return 1; }
+    # A fresh root has no persisted defaults. Seed through ime-config before starting IMK.
+    [ -x "$IME_CLI" ] || { echo "BLOCKED 请先构建 release 版 ime-cli" >&2; return 1; }
+    printf ':set mode "mixed"\n:quit\n' | "$IME_CLI" --config "$PRIVATE_SUPPORT/config.toml" >/dev/null &&
+        [ -s "$PRIVATE_SUPPORT/config.toml" ] || { echo "BLOCKED 无法初始化私有配置" >&2; return 1; }
     ORIGINAL_SUPPORT_ENV=$(launchctl getenv LAMPYRIS_SUPPORT_DIR 2>/dev/null || true)
     launchctl setenv LAMPYRIS_SUPPORT_DIR "$PRIVATE_SUPPORT" || return 1
     # 从这一刻起环境变量已改：无论后面哪一步失败，trap 都必须把它还原。
@@ -103,28 +108,32 @@ result = "FAIL" if failed else ("BLOCKED" if blocked else "PASS")
 print(json.dumps({"total": total, "failed": failed, "blocked": blocked, "evidence": sys.argv[4], "result": result}, ensure_ascii=False))
 raise SystemExit(1 if failed else (78 if blocked else 0))' "$TOTAL" "$FAILED" "$BLOCKED_CASES" "$OUT"
 }
-"$BIN/session" | python3 -c 'import json,sys
+require_desktop() {
+    local state
+    state=$("$BIN/session") && python3 -c 'import json,sys
 session = json.load(sys.stdin)
-sys.exit(0 if session.get("locked") is False and session.get("on_console") is True else 78)' || {
-    echo "BLOCKED 请先解锁本机图形会话" >&2
-    exit 78
+sys.exit(0 if session.get("locked") is False and session.get("on_console") is True else 78)' <<< "$state" || {
+        echo "BLOCKED 无法确认本机图形会话已解锁" >&2
+        exit 78
+    }
 }
+require_desktop
 ORIGINAL_SOURCE=$(current_source) || exit 78
 [[ "$ORIGINAL_SOURCE" =~ ^[^[:space:]]+$ ]] || { echo "BLOCKED 无法确认原输入源" >&2; exit 78; }
 trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 start_isolation || { echo "BLOCKED 无法进入私有数据根（见上）"; exit 78; }
-state_tool --snapshot "$STATE_BEFORE" || exit 78
-SNAPSHOT_OK=1
-state_tool --ensure >&2 || { echo "BLOCKED 输入法状态无法归位"; exit 78; }
-
 "$PROBE/acceptance-preflight.sh" > "$OUT/preflight.json" 2>&1 || {
     code=$?
     cat "$OUT/preflight.json"
     [ "$code" -eq 78 ] && { echo "SKIP 环境不具备（见 preflight.json）"; exit 78; }
     exit 1
 }
+state_tool --snapshot "$STATE_BEFORE" || exit 78
+SNAPSHOT_OK=1
+state_tool --ensure >&2 || { echo "BLOCKED 输入法状态无法归位"; exit 78; }
+
 # 多实例 TextEdit 可能使建文档和投递按键落到不同进程（报告207）。
 instances=$(pgrep -x TextEdit | wc -l | tr -d ' ')
 if [ "${instances}" -gt 1 ]; then
@@ -140,6 +149,7 @@ new_doc() {
 }
 send_keys() {
     local pid status
+    require_desktop
     check_host || stop_probe "私有数据根失效"
     "$PROBE/guard-focus.sh" TextEdit 文本编辑 >/dev/null || stop_probe "TextEdit 已失焦"
     [ "$(current_source)" = "$LAMPYRIS" ] || stop_probe "输入源已变化"
@@ -183,7 +193,7 @@ run() { # 名称 按键 完整正文
         expected=$(clock_text "${3#clock:}") || stop_probe "无法读取本地时间"
     fi
     if [ "$got" = "$expected" ]; then printf '%-26s PASS  %s\n' "$1" "$got"
-    else failed "$1" "期望「$expected」，实得「$got」"; fi
+    else failed "$1" "期望「${expected}」，实得「${got}」"; fi
 }
 
 clock_text() {
@@ -273,7 +283,6 @@ run "星期候选"                 'xingqi '                               'cloc
 run "三级简码"                 'jgh '                                  '是'
 
 # 改配置只走 ime-config 的写路径（ime-cli :set），用完还原；缺 ime-cli 就记 BLOCKED，不手改 config.toml。
-IME_CLI="$ROOT/target/release/ime-cli"
 CONFIG_FILE="$SUPPORT_DIR/config.toml"
 cfg_set() {
     local output
@@ -346,6 +355,7 @@ ensure_cn
 
 # 每段使用独立窗口；明确传入输入源，避免测试窗口自行切回默认源。
 ts_text() {
+    require_desktop
     check_host || stop_probe "私有数据根失效"
     expect_text "$2" "$3" "${TS_SETTLE:-4}" "$1"
 }
