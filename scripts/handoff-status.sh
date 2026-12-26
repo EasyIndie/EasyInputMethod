@@ -148,13 +148,13 @@ if ${PROMPT}; then
   echo
   echo '```text'
   cat <<PROMPT_TEXT
-项目：萤火虫输入法（macOS 中文输入法），仓库 ~/Documents/EasyInputMethod。
-先完整阅读 AGENTS.md → HANDOFF.md（重点 §0/§1/§3/§4）。
+项目：萤火虫输入法（macOS 中文输入法），仓库 ${ROOT}。
+先完整阅读 AGENTS.md → HANDOFF.md（重点 §0/§1/§3/§4）→ ROADMAP.md → docs/交接提示词模板.md。
 
 当前状态（$(date '+%Y-%m-%d')）：
-- 分支：main @ ${head}（${subject}）。
+- 分支：${branch} @ ${head}（${subject}）。
 - 已装包：执行 SHA $( if [ "$(uname -s)" = "Darwin" ]; then [ -x "${APP}/Contents/MacOS/Lampyris" ] && echo "\`$(short "${APP}/Contents/MacOS/Lampyris")…\`" || echo "未安装"; else echo "非 macOS，按平台补"; fi )；
-  待装包：$( zip="$(ls -t "${ROOT}"/packaging/out/*/*/*.zip 2>/dev/null | head -1)"; if [ -n "${zip}" ]; then echo "\`${zip#"${ROOT}/"}\`（SHA $(short "${zip}")…）"; else echo "需从 CI artifact 取（见 HANDOFF §1）"; fi )。
+  如需换包，按 HANDOFF §1 核对来源提交、ZIP SHA 和执行 SHA，单独取得授权。
 - 本机：$(hostname -s) / $(uname -m) / $( [ "$(uname -s)" = "Darwin" ] && echo "macOS $(sw_vers -productVersion)" || uname -s )；
   config ${CONFIG}（$(short "${CONFIG}")…）；词库 $( [ -f "${DICT}" ] && wc -l < "${DICT}" | tr -d ' ' || echo 未生成 ) 行。
 - 上一轮遗留：见 HANDOFF §3。
@@ -162,11 +162,11 @@ if ${PROMPT}; then
 任务：{{一句话目标}}。结果写 docs/reviews/{{NNN}}-{{slug}}.md。
 
 步骤：
-1. git fetch origin && git checkout main && git pull --ff-only
+1. git status -sb，确认工作树安全后 git fetch origin && git switch dev && git pull --ff-only origin dev
 2. {{构建或取包命令}}
 3. 逐项验收（PASS/FAIL/BLOCKED + 证据）：{{a/b/c…}}
 4. 还原 {{mode/输入源/窗口/文档}} 并核对 config 字节、宿主 PID、包 SHA。
-5. 收尾：写报告；更新 HANDOFF（§1/§3/§4/§9）与 ROADMAP；make verify 后提交推送 main。
+5. 收尾：写报告；更新 HANDOFF（§1/§3/§4/§9）与 ROADMAP；make verify 后提交推送固定 dev，同批 dev → main 只开一个 PR，检查通过后用 merge commit 合入。
 
 边界：
 - {{本次禁止的动作}}
