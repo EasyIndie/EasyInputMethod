@@ -5,273 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>萤火虫 Lampyris — 默认离线的中文输入法</title>
 <meta name="description" content="萤火虫（Lampyris）：五笔优先、拼音兜底，默认离线、零遥测、开源可审计的 macOS 中文输入法。">
-<style>
-  :root {
-    color-scheme: light dark;
-    --bg: #f6faf8;
-    --surface: #ffffff;
-    --surface-soft: #eef7f3;
-    --text: #10231d;
-    --muted: #5c7169;
-    --line: #dce9e3;
-    --accent: #0b6b52;
-    --accent-strong: #08543f;
-    --accent-soft: #e2f3ec;
-    --warm: #c58a1c;
-    --glow: rgba(60, 179, 137, .18);
-    --shadow: 0 10px 30px rgba(16, 35, 29, .06);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0c1411;
-      --surface: #111d18;
-      --surface-soft: #16251f;
-      --text: #eef7f2;
-      --muted: #9db3aa;
-      --line: #24362e;
-      --accent: #62d3ab;
-      --accent-strong: #8ce4c3;
-      --accent-soft: #17332a;
-      --warm: #edc16b;
-      --glow: rgba(46, 160, 122, .16);
-      --shadow: 0 10px 30px rgba(0, 0, 0, .3);
-    }
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    color: var(--text);
-    background:
-      radial-gradient(1100px 620px at 50% -180px, var(--glow), transparent 72%),
-      var(--bg);
-    font: 16px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
-    overflow-x: clip;
-  }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { color: var(--accent-strong); }
-  a:focus-visible, .btn:focus-visible {
-    outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    .btn { transition: none; }
-  }
-  .wrap { width: min(1040px, calc(100% - 40px)); margin: 0 auto; }
-
-  .nav {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 24px; padding: 22px 0;
-  }
-  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; }
-  .brand img { width: 32px; height: 32px; border-radius: 8px; box-shadow: var(--shadow); }
-  .brand small { color: var(--muted); font-weight: 500; }
-  .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; }
-  .nav-links a { color: var(--muted); }
-  .nav-links a:hover { color: var(--accent); }
-
-  .hero {
-    display: grid; grid-template-columns: 1fr 300px; gap: 64px;
-    align-items: center; padding: 72px 0 84px;
-  }
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    margin: 0 0 18px; padding: 5px 12px; border: 1px solid var(--line);
-    border-radius: 999px; background: var(--surface);
-    color: var(--muted); font-size: 13px; letter-spacing: .02em;
-  }
-  .eyebrow::before {
-    content: ""; width: 7px; height: 7px; border-radius: 50%;
-    background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft);
-  }
-  h1 {
-    margin: 0; font-size: clamp(40px, 6vw, 60px); line-height: 1.16;
-    letter-spacing: -.035em; font-weight: 720;
-  }
-  h1 em { color: var(--accent); font-style: normal; }
-  .lead {
-    max-width: 34em; margin: 22px 0 0; color: var(--muted);
-    font-size: 18px; line-height: 1.75;
-  }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 30px; }
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-    min-height: 46px; padding: 0 20px; border-radius: 11px;
-    border: 1px solid var(--line); background: var(--surface);
-    color: var(--text); font-size: 15px; font-weight: 600;
-    transition: transform .15s ease, border-color .15s ease, background .15s ease;
-  }
-  .btn:hover { transform: translateY(-1px); border-color: var(--accent); }
-  .btn.primary {
-    border-color: var(--accent); background: var(--accent); color: #fff;
-    box-shadow: 0 8px 20px rgba(11, 107, 82, .18);
-  }
-  .btn.primary:hover { background: var(--accent-strong); color: #fff; }
-  .btn small { font-weight: 500; opacity: .8; }
-  .trust { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px; color: var(--muted); font-size: 13px; }
-  .trust span { display: inline-flex; align-items: center; gap: 6px; }
-  .trust span::before { content: "✓"; color: var(--accent); font-weight: 700; }
-
-  .app-icon {
-    width: 100%; max-width: 260px; aspect-ratio: 1;
-    border-radius: 58px; display: block; margin-left: auto;
-    box-shadow: 0 30px 70px rgba(11, 60, 46, .22);
-  }
-
-  .section { padding: 24px 0 78px; }
-  .section-head { max-width: 640px; margin-bottom: 28px; }
-  .section-label {
-    margin: 0 0 10px; color: var(--accent); font-size: 13px;
-    font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
-  }
-  h2 { margin: 0; font-size: clamp(26px, 3.4vw, 34px); letter-spacing: -.025em; line-height: 1.3; }
-  .section-head p { margin: 12px 0 0; color: var(--muted); }
-
-  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  .feature {
-    padding: 22px; border: 1px solid var(--line); border-radius: 16px;
-    background: var(--surface); box-shadow: var(--shadow);
-  }
-  .feature svg { width: 22px; height: 22px; color: var(--accent); }
-  .feature h3 { margin: 14px 0 6px; font-size: 16px; letter-spacing: -.01em; }
-  .feature p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
-
-  .install {
-    display: grid; grid-template-columns: 1fr 380px; gap: 28px; align-items: start;
-    padding: 30px; border: 1px solid var(--line); border-radius: 22px;
-    background: var(--surface); box-shadow: var(--shadow);
-  }
-  .steps { display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; }
-  .step { display: grid; grid-template-columns: 38px 1fr; gap: 14px; }
-  .step-num {
-    display: grid; place-items: center; width: 38px; height: 38px;
-    border-radius: 50%; background: var(--accent-soft); color: var(--accent);
-    font-size: 13px; font-weight: 700;
-  }
-  .step h3 { margin: 0 0 3px; font-size: 16px; }
-  .step p { margin: 0; color: var(--muted); font-size: 14px; }
-  .step code {
-    padding: .12em .4em; border-radius: 5px; background: var(--surface-soft);
-    font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text);
-  }
-  .side {
-    padding: 22px; border-radius: 16px; background: var(--surface-soft);
-    border: 1px solid var(--line);
-  }
-  .side h3 { margin: 0 0 12px; font-size: 15px; }
-  .side ul { margin: 0 0 18px; padding: 0; list-style: none; display: grid; gap: 9px; }
-  .side li { display: flex; gap: 9px; color: var(--muted); font-size: 14px; }
-  .side li::before { content: "·"; color: var(--accent); font-weight: 700; }
-  .side .btn { width: 100%; }
-  .side .meta { margin: 10px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
-  /* 校验和默认收起：summary 只放一行小字，字号与上方 meta 完全一致，
-     避免 64 位哈希把安装卡片撑高或抢走视觉重心。 */
-  .side .checksum { margin: 8px 0 0; text-align: center; }
-  .side .checksum summary {
-    display: inline-block; cursor: pointer; list-style: none;
-    font-size: 12px; line-height: 1.6; color: var(--muted);
-  }
-  .side .checksum summary::-webkit-details-marker { display: none; }
-  .side .checksum summary::after { content: "▾"; margin-left: 4px; font-size: 9px; }
-  .side .checksum[open] summary::after { content: "▴"; }
-  .side .checksum code.full, .side .checksum code.cmd {
-    display: block; margin-top: 8px; padding: 7px 9px; border-radius: 8px;
-    background: var(--surface); border: 1px solid var(--line);
-    font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-    word-break: break-all; text-align: left; color: var(--text);
-  }
-
-  .uninstall-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .choice {
-    padding: 24px; border: 1px solid var(--line); border-radius: 16px;
-    background: var(--surface); box-shadow: var(--shadow);
-  }
-  .choice h3 { margin: 0 0 8px; font-size: 16px; }
-  .choice p { margin: 0; color: var(--muted); font-size: 14px; }
-  .choice .tag {
-    display: inline-block; margin-bottom: 12px; padding: 3px 9px;
-    border-radius: 999px; background: var(--accent-soft); color: var(--accent);
-    font-size: 12px; font-weight: 650;
-  }
-  .choice.warn .tag { background: rgba(197, 138, 28, .12); color: var(--warn); }
-  .note { margin: 16px 0 0; color: var(--muted); font-size: 13px; }
-
-  .platform {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 16px; padding: 20px 24px; border: 1px solid var(--line);
-    border-radius: 16px; background: var(--surface);
-  }
-  .platform strong { font-size: 15px; }
-  .platform p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pill {
-    padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px;
-    color: var(--muted); font-size: 12px; background: var(--surface-soft);
-  }
-  .pill.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-
-  .closing {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 22px; padding: 34px; border-radius: 22px;
-    border: 1px solid var(--line); background: var(--surface-soft);
-  }
-  .closing h2 { font-size: 24px; }
-  .closing p { margin: 8px 0 0; color: var(--muted); font-size: 14px; max-width: 46em; }
-
-  footer {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 14px; padding: 36px 0 46px; color: var(--muted); font-size: 13px;
-  }
-  footer nav { display: flex; flex-wrap: wrap; gap: 16px; }
-
-  @media (max-width: 860px) {
-    .hero { grid-template-columns: 1fr; gap: 36px; padding: 48px 0 64px; }
-    .app-icon { max-width: 150px; margin: 0; border-radius: 34px; }
-    .features { grid-template-columns: 1fr 1fr; }
-    .install { grid-template-columns: 1fr; padding: 22px; }
-    .uninstall-grid { grid-template-columns: 1fr; }
-    .nav-links { display: none; }
-  }
-  @media (max-width: 560px) {
-    .features { grid-template-columns: 1fr; }
-    .hero { padding-top: 34px; }
-    .lead { font-size: 16px; }
-    .actions .btn { width: 100%; }
-  }
-</style>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" type="image/svg+xml" href="assets/lampyris-icon.svg">
 </head>
 <body>
+<a class="skip-link" href="#main">跳到正文</a>
 <div class="wrap">
   <header class="nav">
     <a class="brand" href="#">
-      <img src="assets/lampyris-icon.png" alt="">
+      <img src="assets/lampyris-icon.png" alt="" width="34" height="34">
       <span>萤火虫 <small>Lampyris</small></span>
     </a>
     <nav class="nav-links" aria-label="页面导航">
       <a href="#features">特性</a>
-      <a href="#install">安装</a>
-      <a href="#uninstall">卸载</a>
-      <a href="standards.html">标准</a>
+      <a href="#install">快速上手</a>
+      <a href="#faq">常见问题</a>
+      <a href="standards.html">拆字标准</a>
       <a href="https://github.com/EasyIndie/EasyInputMethod">源码</a>
     </nav>
   </header>
 
-  <main>
+  <main id="main">
     <section class="hero">
       <div>
         <p class="eyebrow">macOS 中文输入法 · 默认离线</p>
         <h1>五笔优先，<br>想不起码时<em>拼音兜底</em>。</h1>
         <p class="lead">
-          萤火虫把中文输入做小、做干净：不登录、不联网、不打扰。
-          熟悉的五笔手感，加上随时可用的拼音候选。
+          萤火虫把中文输入做小、做干净：<strong>不登录、不联网、不打扰</strong>。
+          熟悉的五笔手感，加上随时可用的拼音候选，以及只看本机数据的「学·练·用」。
         </p>
         <div class="actions">
           <a class="btn primary" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/Lampyris-{{VERSION}}-universal.dmg">
             下载 DMG <small>macOS 13+ · Universal</small>
           </a>
-          <a class="btn" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest">查看版本与源码</a>
+          <a class="btn" href="#features">了解特性</a>
         </div>
         <div class="trust">
           <span>Developer ID 签名与公证</span>
@@ -279,64 +46,116 @@
           <span>无需账号，无需管理员密码</span>
         </div>
       </div>
-      <img class="app-icon" src="assets/lampyris-icon.png" alt="萤火虫应用图标">
+
+      <div class="hero-stage" aria-label="产品外观与候选窗示意">
+        <img class="hero-icon" src="assets/lampyris-icon.png" alt="萤火虫应用图标" width="512" height="512">
+        <div class="demo">
+          <div class="demo-top">
+            <span class="keys" aria-label="输入 w q"><kbd>w</kbd><kbd>q</kbd></span>
+            <code>五笔 · 2 键</code>
+          </div>
+          <div class="candidates" aria-label="候选示意：你、像">
+            <span class="active"><i>1</i>你</span>
+            <span><i>2</i>像</span>
+            <span>空格确认 · 数字直选</span>
+          </div>
+          <p class="demo-note">候选窗为静态示意。想不起五笔编码时，直接继续输入拼音即可，无需切换模式。</p>
+        </div>
+      </div>
     </section>
 
     <section class="section" id="features">
       <div class="section-head">
-        <p class="section-label">Why Lampyris</p>
+        <p class="section-label">核心特性</p>
         <h2>为中文输入做减法</h2>
-        <p>保留真正影响打字的部分，去掉不需要的账号、云服务和打扰。</p>
+        <p>保留真正影响打字的部分，去掉账号、云服务和打扰。先看三件事，展开可核对细节。</p>
       </div>
+
       <div class="features">
         <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>
-          </svg>
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>
+            </svg>
+          </div>
           <h3>五笔优先，拼音兜底</h3>
           <p>会五笔就用五笔；一时想不起编码，直接输入拼音，候选自动出现，不必切换模式。</p>
+          <details class="more">
+            <summary>看混合输入细节</summary>
+            <ul>
+              <li>一、二级简码优先；三级简码按权重，不让机械简码压住更热的词。</li>
+              <li>3 键常用精确单字命中时降低多字词组补全权重，并非绝对优先（高权重词组仍可能在前）。</li>
+              <li>完整拼音音节优先于简拼。</li>
+              <li>自造词按选择次数排序；表内候选按学习分数逐步提升位次，保留一、二级简码保护。</li>
+            </ul>
+          </details>
         </article>
+
         <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>
-          </svg>
-          <h3>默认离线，零遥测</h3>
-          <p>输入法内核不联网、不统计、不上报。只有你主动点「检查更新」时，独立的更新程序才会联网；它不随系统启动，不后台检查。</p>
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5Z"/><path d="M9 8h7M9 12h5"/>
+            </svg>
+          </div>
+          <h3>本地「学·练·用」</h3>
+          <p>候选窗里的学习区可看完整五笔码与拆字，帮助把不会的字练成会打。</p>
+          <details class="more">
+            <summary>看学习区怎么用</summary>
+            <ul>
+              <li><code>⌥L</code> 显示或隐藏候选上的完整五笔码与拆字。</li>
+              <li>学习区可见时，<code>⌥1–9</code> 只把焦点移到第 N 项看拆字，不提交；空格或数字再上屏。</li>
+              <li>学习区可见时，多字词用 <code>Tab</code> / <code>⇧Tab</code> 在词内逐字看根序，鼠标悬停也会即时预览；关闭学习区后 <code>Tab</code> 不逐字预览。</li>
+              <li>拆字口径公开为 <a href="standards.html">LWS-86 标准</a>，可逐条核对。</li>
+            </ul>
+          </details>
         </article>
+
         <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>
-          </svg>
-          <h3>开源，可被验证</h3>
-          <p>从引擎到宿主全部开源，GPL-3.0-or-later；二进制与对应源码在同一个 Release 页面发布。</p>
-        </article>
-        <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/><path d="M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>
-          </svg>
-          <h3>数据留在本机</h3>
-          <p>配置只有一份 config.toml，个人词库存为本地 TSV；可以导出、导入，也可以随时删除。</p>
-        </article>
-        <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 17c4-1 6-4 7-8 1 4 3 7 7 8"/><path d="M12 3v4M9.5 5L12 7l2.5-2"/><path d="M5 21h14"/>
-          </svg>
-          <h3>轻量而直接</h3>
-          <p>核心码表约 0.5 MB，安装包不到 10 MB；候选、状态提示和设置面板都保持原生、克制。</p>
-        </article>
-        <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8M12 8v8"/>
-          </svg>
-          <h3>为 macOS 原生打造</h3>
-          <p>Apple Silicon 与 Intel 通用包，支持 macOS 13+；安装、卸载与更新都由 DMG 里的小工具完成，装完即可在输入法菜单里检查更新。</p>
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>
+            </svg>
+          </div>
+          <h3>离线，开源可审计</h3>
+          <p>输入引擎与宿主零网络、零遥测、无广告、无账号；从核心到宿主全部开源。</p>
+          <details class="more">
+            <summary>看隐私与审计边界</summary>
+            <ul>
+              <li>核心 crate 禁止 <code>unsafe</code>，仅 FFI 边界集中处理。</li>
+              <li>只有主动点「检查更新」时，独立的更新程序才联网；它不随系统启动，不后台检查。</li>
+              <li>更新包由项目 Ed25519 私钥签名，公钥随源码公开，可独立验签。</li>
+              <li>二进制与对应源码在同一 Release 发布，码表可复现生成。</li>
+            </ul>
+          </details>
         </article>
       </div>
+
+      <details class="feature-index">
+        <summary>展开更多特性（4 项）</summary>
+        <div class="mini-grid">
+          <section class="mini">
+            <h3>数据留在本机</h3>
+            <p>配置只有一份 <code>config.toml</code>，个人词库保存为本地 TSV；可导出、导入，也可随时删除。</p>
+          </section>
+          <section class="mini">
+            <h3>候选窗交互</h3>
+            <p>组合内锁定横排或竖排；方向键另一轴翻页，PageUp/PageDown 也可翻页，减少误触。</p>
+          </section>
+          <section class="mini">
+            <h3>原生而轻量</h3>
+            <p>Apple Silicon 与 Intel 共用 Universal 包，支持 macOS 13+；核心码表约 0.7 MB。</p>
+          </section>
+          <section class="mini">
+            <h3>手动更新，干净卸载</h3>
+            <p>更新程序只在点菜单时运行；卸载默认保留配置与词库，也可选择彻底清理。</p>
+          </section>
+        </div>
+      </details>
     </section>
 
     <section class="section" id="install">
       <div class="section-head">
-        <p class="section-label">Install</p>
+        <p class="section-label">快速上手</p>
         <h2>三步开始使用</h2>
         <p>不需要终端，也不需要管理员密码。</p>
       </div>
@@ -353,14 +172,14 @@
             <span class="step-num">02</span>
             <div>
               <h3>点「安装」</h3>
-              <p>安装器会校验签名、备份旧版本，写入当前用户目录，并顺带装好更新程序；已有配置和词库会保留。</p>
+              <p>安装器会校验签名、备份旧版本，写入当前用户目录，并装好输入法本体与更新程序；已有配置和词库会保留。</p>
             </div>
           </li>
           <li class="step">
             <span class="step-num">03</span>
             <div>
-              <h3>选择「萤火虫」</h3>
-              <p>按 <code>⌃Space</code>，或从输入法菜单中选择。首次使用需要手动选择一次输入源。</p>
+              <h3>选择「萤火虫」输入源</h3>
+              <p>到「系统设置 → 键盘 → 文字输入 → 输入法」添加 <strong>中文(简体) → 萤火虫</strong>，再用 <code>⌃Space</code> 或菜单栏切换。</p>
             </div>
           </li>
         </ol>
@@ -369,11 +188,10 @@
           <ul>
             <li>安装萤火虫</li>
             <li>卸载萤火虫</li>
-            <li>更新程序（萤火虫更新）</li>
             <li>安装与卸载说明</li>
-            <li>Lampyris 应用本体</li>
           </ul>
-          <a class="btn primary" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/Lampyris-{{VERSION}}-universal.dmg">下载 DMG</a>
+          <p class="side-note">输入法本体与更新程序作为安装器载荷，安装后写入当前用户目录。</p>
+          <a class="btn primary block" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/Lampyris-{{VERSION}}-universal.dmg">下载 DMG</a>
           <p class="meta">v{{VERSION}} · 构建 {{BUILD}} · 约 {{SIZE_MB}} MB<br>Universal · 已签名与公证</p>
           <details class="checksum">
             <summary>SHA-256 校验</summary>
@@ -384,9 +202,54 @@
       </div>
     </section>
 
+    <section class="section" id="faq">
+      <div class="section-head">
+        <p class="section-label">常见问题</p>
+        <h2>先看这里，少走弯路</h2>
+        <p>安装与日常使用的高频问题；完整排查见仓库 FAQ 与故障恢复文档。</p>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>打不出中文，或候选窗没有出现？</summary>
+          <div class="faq-body">
+            <p>先确认输入源「中文(简体) → 萤火虫」已添加并选中，再检查系统设置里的输入法菜单与快捷键。旧版本的全屏/多屏候选窗问题已在后续版本修复，建议使用最新 Release。</p>
+            <p><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98.md">查看常见问题</a> · <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/%E6%95%85%E9%9A%9C%E6%81%A2%E5%A4%8D.md">查看故障恢复</a></p>
+          </div>
+        </details>
+        <details>
+          <summary>更新会偷偷联网吗？</summary>
+          <div class="faq-body">
+            <p>输入法内核与宿主不联网。只有你主动点输入法菜单里的「检查更新…」时，独立的更新程序才会联网；它不随系统启动，也不后台检查。更新包必须由项目 Ed25519 私钥签名，否则验签失败、不会安装。</p>
+          </div>
+        </details>
+        <details>
+          <summary>常用快捷键有哪些？</summary>
+          <div class="faq-body">
+            <ul>
+              <li><code>⌥L</code> 等常用开关可在设置页改键或留空关闭（学习区显示/隐藏）。</li>
+              <li>学习区可见时：<code>⌥1–9</code> 只看第 N 项拆字，不提交；<code>Tab</code> / <code>⇧Tab</code> 在多字词内逐字查看根序，关闭学习区后 <code>Tab</code> 不逐字预览；这些组合键为固定行为。</li>
+              <li>方向键另一轴、PageUp/PageDown：组合态翻页；方向轴翻页为固定行为，PageUp/PageDown 键位也固定；仅部分快捷键可在设置页修改，<code>candidate.page_with_comma</code> 可另启用 <code>,</code> / <code>.</code> 翻页。</li>
+            </ul>
+          </div>
+        </details>
+        <details>
+          <summary>怎么卸载？会删掉我的词库吗？</summary>
+          <div class="faq-body">
+            <p>DMG 里的「卸载萤火虫」提供两种方式：默认保留 <code>config.toml</code> 与个人词库，适合重装；选择彻底清理会连同配置、词库、备份与缓存一起删除，不可恢复。</p>
+          </div>
+        </details>
+        <details>
+          <summary>如何确认「离线、开源、可审计」不是口号？</summary>
+          <div class="faq-body">
+            <p>源码、构建材料与每个版本的二进制一起公开发布，许可证为 GPL-3.0-or-later。更新公钥与指纹写在 README，可离线独立验签；拆字口径与判定器见 <a href="standards.html">LWS-86 标准</a>。</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
     <section class="section" id="uninstall">
       <div class="section-head">
-        <p class="section-label">Uninstall</p>
+        <p class="section-label">卸载</p>
         <h2>卸载也保持干净</h2>
         <p>DMG 中的「卸载萤火虫」提供两种方式，按你的需要选择。</p>
       </div>
@@ -394,7 +257,7 @@
         <article class="choice">
           <span class="tag">适合重装</span>
           <h3>保留配置与词库</h3>
-          <p>移除应用、更新程序、更新备份、缓存和偏好设置；只保留 config.toml 与个人词库，重新安装后继续使用。</p>
+          <p>移除应用、更新程序、更新备份、缓存和偏好设置；只保留 <code>config.toml</code> 与个人词库，重新安装后继续使用。</p>
         </article>
         <article class="choice warn">
           <span class="tag">不可恢复</span>
@@ -409,7 +272,7 @@
       <div class="platform">
         <div>
           <strong>macOS 13+ · Universal</strong>
-          <p>Apple Silicon 与 Intel 共用同一个安装包；仅通过官网 / GitHub Releases 的 DMG 分发，暂无 Mac App Store 版本。</p>
+          <p>Apple Silicon 与 Intel 共用同一个安装包；仅通过 GitHub Releases 的 DMG 分发，暂无 Mac App Store 版本。</p>
         </div>
         <div class="pills" aria-label="平台支持状态">
           <span class="pill on">macOS 可用</span>
@@ -435,7 +298,7 @@
     <span>© 2026 萤火虫 / Lampyris · GPL-3.0-or-later</span>
     <nav>
       <a href="https://github.com/EasyIndie/EasyInputMethod/releases/latest">发布记录</a>
-      <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/故障恢复.md">故障恢复</a>
+      <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/%E6%95%85%E9%9A%9C%E6%81%A2%E5%A4%8D.md">故障恢复</a>
       <a href="https://github.com/EasyIndie/EasyInputMethod">源码</a>
     </nav>
     <span>本页不加载第三方资源，不收集数据。</span>
