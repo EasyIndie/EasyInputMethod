@@ -1440,7 +1440,7 @@ final class CandidateWindow: NSObject {
     func show(at caret: NSRect) {
         // 不变量 1：没有候选就不显示。空面板一旦 orderFront 就是幽灵窗口，没有任何内容可供用户关闭。
         guard renderedCount > 0 else {
-            ImeDiag.log("candidate show-skip: empty content")
+            ImeDiag.log(.emptyPanel)
             hide()
             return
         }
@@ -1452,14 +1452,8 @@ final class CandidateWindow: NSObject {
         let area = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
         layout(at: caret, within: area)
         panel.orderFront(nil)
-        // 报告 333：「候选框不显示」现场只能靠这段判断——是被 orderFront 了但落在别的屏/Space，
-        // 还是根本没进窗口列表（isVisible=false 时 AX 也读不到）。
-        if ImeDiag.enabled {
-            ImeDiag.log("candidate show screen=\(index.map(String.init) ?? "nil") caret=\(NSStringFromRect(caret)) "
-                + "area=\(NSStringFromRect(area)) frame=\(NSStringFromRect(panel.frame)) "
-                + "isVisible=\(panel.isVisible) onActiveSpace=\(panel.isOnActiveSpace) "
-                + "level=\(panel.level.rawValue) front=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
-        }
+        ImeDiag.log(.shown(caret: caret, area: area, frame: panel.frame,
+                           visible: panel.isVisible, activeSpace: panel.isOnActiveSpace))
     }
     /// 与插入点行的间距（报告216 §11.1、ADR-301）：几何决策全部交给 `CaretPlacement`，
     /// 这里只负责「优先向下、左对齐插入点」。
@@ -1479,7 +1473,7 @@ final class CandidateWindow: NSObject {
         panel.setFrameOrigin(frame.origin)
     }
     func hide() {
-        if ImeDiag.enabled, panel.isVisible { ImeDiag.log("candidate hide") }
+        if panel.isVisible { ImeDiag.log(.hidden) }
         themeTimer?.invalidate()
         themeTimer = nil
         panel.orderOut(nil)
@@ -1512,8 +1506,7 @@ final class CandidateWindow: NSObject {
         let empty = renderedCount == 0
         let stays = shouldStayVisible?() ?? true
         guard empty || !stays else { return false }
-        ImeDiag.log("candidate hidden by invariant empty=\(empty) stays=\(stays) "
-            + "onActiveSpace=\(panel.isOnActiveSpace) front=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
+        ImeDiag.log(.invalidated(empty: empty, stays: stays, activeSpace: panel.isOnActiveSpace))
         themeTimer?.invalidate()
         themeTimer = nil
         panel.orderOut(nil)

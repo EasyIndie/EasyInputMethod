@@ -5,6 +5,21 @@ func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data(("FAIL: " + message + "\n").utf8))
     exit(1)
 }
+if CommandLine.arguments.contains("--layout-only") {
+    let dir = URL(fileURLWithPath: CommandLine.arguments[2])
+    let table = dir.appendingPathComponent("canary.tsv")
+    try "ab\t诊断测试词\t100\n".write(to: table, atomically: true, encoding: .utf8)
+    guard ime_config_init(dir.appendingPathComponent("config.toml").path) == IME_OK,
+          let probe = ImeSession(wubiPath: table.path, pinyinCharsPath: nil, pinyinWordsPath: nil)
+    else { fail("private diagnostic fixture") }
+    probe.setMode("wubi")
+    _ = probe.feed(97)
+    _ = probe.feed(98)
+    ImeDiag.log(.inlineStatus)
+    guard case .committed("诊断测试词") = probe.feed(32) else { fail("canary commit") }
+    ImeDiag.log(.hidden)
+    exit(0)
+}
 let application = NSApplication.shared
 application.setActivationPolicy(.prohibited)
 let root = URL(fileURLWithPath: CommandLine.arguments[1])

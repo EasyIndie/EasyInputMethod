@@ -100,12 +100,8 @@ swift tools/macos-probe/bin/../tissrc list > "$E/99-restore.txt"   # 还原后�
 - 客户端必须属于**前台应用**（`bundleIdentifier()` 对比），否则会把提示放到上一个应用的插入点。
 - Finder 桌面/图标视图会给出「伪光标」：`length()==0` + Finder 时不显示。
 - 矩形必须落在屏内（终端可能返回翻转/像素坐标）。
-- 定位偏移可疑时开诊断：`launchctl setenv LAMPYRIS_HUD_DIAG 1` → 重启宿主 → 读 `$TMPDIR/lampyris-hud-diag.log`
-  （记录每次 `line<i>` / `first<i>` / `pick`，用完 `launchctl unsetenv LAMPYRIS_HUD_DIAG`）。
-- **候选窗也有日志（报告 333）**：同一份文件里看 `candidate show`（含 `screen` / `caret` / `frame` /
-  `isVisible` / `onActiveSpace` / `level` / `front`）、`candidate hide`、`candidate hidden by invariant`。
-  “字能打进去但候选框不见”先看 `onActiveSpace=false`——那是 Space 归属问题，不是锚点问题；
-  锚点解析失败只会写 `caret fallback=…`（那时面板会在鼠标/上一次位置附近，而不是消失）。
+- ADR-411 起常规构建没有布局日志。用 `python3.13 platforms/macos/tests/test-candidate-presentation.py` 离屏核验普通版和专用诊断版。不要全局设开关或向用户索取输入日志。
+- 专用本地构建仅在 Swift 定义 `LAMPYRIS_LAYOUT_DIAGNOSTICS` 且该进程设置 `LAMPYRIS_HUD_DIAG=1` 时向标准错误输出固定事件。定位时先看 `shown` 的 `activeSpace` 和 `visible`，再看 `line`、`first`、`fallback` 的矩形。
 
 ## 6. 发布验收（必须注销）
 

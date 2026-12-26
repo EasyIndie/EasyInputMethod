@@ -53,6 +53,10 @@ class ControllerMenuTests(unittest.TestCase):
                                         capture_output=True, text=True, timeout=180)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("PASS controller-menu", result.stdout)
+            # This probe links the full controller, including the IMK event callbacks.
+            host = binary.read_bytes()
+            self.assertNotIn(b"LAMPYRIS_HUD_DIAG", host)
+            self.assertNotIn(b"lampyris-hud-diag.log", host)
 
 
 if __name__ == "__main__":
