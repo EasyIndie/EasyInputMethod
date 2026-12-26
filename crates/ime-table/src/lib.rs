@@ -415,14 +415,43 @@ type Rank<'a> = (
     bool,
     i64,
     i32,
-    std::cmp::Reverse<bool>,
+    bool,
     std::cmp::Reverse<&'a str>,
     std::cmp::Reverse<&'a str>,
 );
 
-/// 把 `code` 下的条目按 [`Rank`] 有界并入 top-k 堆（只保留最好的 `max` 个）。
+/// ADR-410：只索引入围文本，借用码表数据，空间随候选上限而非匹配数增长。
+#[derive(Default)]
+struct DistinctTop<'a> {
+    ranked: std::collections::BTreeSet<Rank<'a>>,
+    by_text: std::collections::HashMap<&'a str, Rank<'a>>,
+}
+
+impl<'a> DistinctTop<'a> {
+    fn insert(&mut self, rank: Rank<'a>, max: usize) {
+        if max == 0 || (self.ranked.len() == max && self.ranked.first().is_some_and(|r| rank <= *r))
+        {
+            return;
+        }
+        let (_, _, _, _, std::cmp::Reverse(text), _) = rank;
+        if let Some(old) = self.by_text.get(text) {
+            if rank <= *old {
+                return;
+            }
+            self.ranked.remove(old);
+        } else if self.ranked.len() == max {
+            let Some((_, _, _, _, std::cmp::Reverse(worst), _)) = self.ranked.pop_first() else {
+                return;
+            };
+            self.by_text.remove(worst);
+        }
+        self.by_text.insert(text, rank);
+        self.ranked.insert(rank);
+    }
+}
+
 fn push_ranked<'a>(
-    top: &mut std::collections::BinaryHeap<std::cmp::Reverse<Rank<'a>>>,
+    top: &mut DistinctTop<'a>,
     table: &Table,
     input: &str,
     code: &'a str,
@@ -448,16 +477,11 @@ fn push_ranked<'a>(
             short_hit,
             score,
             weight,
-            std::cmp::Reverse(exact),
+            exact,
             std::cmp::Reverse(text),
             std::cmp::Reverse(code),
         );
-        if top.len() < max {
-            top.push(std::cmp::Reverse(rank));
-        } else if top.peek().is_some_and(|worst| rank > worst.0) {
-            top.pop();
-            top.push(std::cmp::Reverse(rank));
-        }
+        top.insert(rank, max);
     }
 }
 
@@ -492,12 +516,11 @@ impl Engine for CodeTableEngine {
     }
     fn convert(&self, input: &str, max: usize) -> ConvertResult {
         use std::cmp::Reverse;
-        use std::collections::BinaryHeap;
         let wildcard = self.z_wildcard && input.contains('z');
         // ADR-408：仅 3 键、非通配、存在常用精确单字时，3 键词组补全才折减。
         let discount_phrase_completions =
             !wildcard && input.len() == 3 && self.table.has_common_exact_single(input);
-        let mut top: BinaryHeap<Reverse<Rank<'_>>> = BinaryHeap::new();
+        let mut top = DistinctTop::default();
         if wildcard {
             // 首个 'z' 之前的字面前缀即所有匹配码的公共前缀；z 在首位时只能扫全表。
             let head = input.split('z').next().unwrap_or("");
@@ -549,12 +572,12 @@ impl Engine for CodeTableEngine {
                 );
             }
         }
-        let mut ranked: Vec<_> = top.into_iter().map(|r| r.0).collect();
-        ranked.sort_unstable_by(|a, b| b.cmp(a));
-        let candidates = ranked
+        let candidates = top
+            .ranked
             .into_iter()
+            .rev()
             .map(
-                |(short_hit, score, weight, Reverse(exact), Reverse(text), Reverse(code))| {
+                |(short_hit, score, weight, exact, Reverse(text), Reverse(code))| {
                     let mut c = Candidate::new(text, code, weight, CandidateSource::CodeTable);
                     c.is_prefix = !exact;
                     c.is_short_code = short_hit;
@@ -800,6 +823,39 @@ mod tests {
     }
 
     #[test]
+    fn distinct_top_k_replaces_a_weaker_code_without_losing_another_text() {
+        let mut table = Table::new();
+        for (code, text, weight) in [
+            ("abca", "甲", 2),
+            ("abcb", "乙", 3),
+            ("abcc", "甲", 5),
+            ("abcd", "甲", 5),
+            ("abce", "丙", 4),
+            ("abcf", "丁", 1),
+        ] {
+            table.insert(code, text, weight);
+        }
+        table.finalize();
+        let mut engine = CodeTableEngine::new(table, 4);
+        engine.configure(&ime_core::EngineOptions {
+            auto_commit: false,
+            z_wildcard: true,
+            fuzzy: false,
+            double_pinyin: false,
+        });
+        for input in ["abc", "azc"] {
+            assert!(engine.convert(input, 0).candidates.is_empty());
+            let result = engine.convert(input, 2);
+            let got: Vec<_> = result
+                .candidates
+                .iter()
+                .map(|c| (c.text.as_str(), c.code.as_str(), c.weight))
+                .collect();
+            assert_eq!(got, [("甲", "abcc", 5), ("丙", "abce", 4)]);
+        }
+    }
+
+    #[test]
     fn bounded_top_k_preserves_best_candidates_for_prefix_and_wildcard() {
         let mut table = Table::new();
         for i in 0..1000 {
@@ -863,22 +919,10 @@ mod tests {
 
     #[test]
     fn convert_matches_full_scan_reference() {
-        // 暴力参考实现（全表扫描语义 + 独立的简码判定），用于逐条对照区间扫描与 top-k 堆。
-        fn reference(
-            table: &Table,
-            input: &str,
-            max: usize,
-            wildcard: bool,
-        ) -> Vec<(String, i32, bool, bool)> {
+        // 暴力参考实现（全表扫描语义 + 独立的简码判定），用于逐条对照区间扫描与有界去重。
+        fn reference(table: &Table, input: &str, max: usize, wildcard: bool) -> Vec<Candidate> {
             use std::cmp::Reverse;
-            type Item<'a> = (
-                bool,
-                i64,
-                i32,
-                Reverse<bool>,
-                Reverse<&'a str>,
-                Reverse<&'a str>,
-            );
+            type Item<'a> = (bool, i64, i32, bool, Reverse<&'a str>, Reverse<&'a str>);
             let rows = table.rows();
             let discount_phrase_completions = !(wildcard && input.contains('z'))
                 && input.len() == 3
@@ -927,19 +971,26 @@ mod tests {
                         short_hit,
                         score,
                         e.weight,
-                        Reverse(exact),
+                        exact,
                         Reverse(e.text.as_str()),
                         Reverse(code.as_str()),
                     ));
                 }
             }
             items.sort_unstable_by(|a, b| b.cmp(a));
+            let mut seen = std::collections::HashSet::new();
             items
                 .into_iter()
+                .filter(|item| seen.insert(item.4))
                 .take(max)
                 .map(
-                    |(short_hit, _score, weight, Reverse(exact), Reverse(text), _code)| {
-                        (text.to_string(), weight, !exact, short_hit)
+                    |(short_hit, score, weight, exact, Reverse(text), Reverse(code))| {
+                        let mut candidate =
+                            Candidate::new(text, code, weight, CandidateSource::CodeTable);
+                        candidate.rank_weight = score;
+                        candidate.is_prefix = !exact;
+                        candidate.is_short_code = short_hit;
+                        candidate
                     },
                 )
                 .collect()
@@ -952,12 +1003,18 @@ mod tests {
             for c1 in alphabet {
                 for c2 in alphabet {
                     for _ in 0..3 {
-                        table.insert(&format!("{c0}{c1}{c2}"), &format!("词{n:03}"), (n * 7) % 50);
+                        table.insert(
+                            &format!("{c0}{c1}{c2}"),
+                            &format!("词{:03}", n % 13),
+                            (n * 7) % 50,
+                        );
                         n += 1;
                     }
                 }
             }
         }
+        table.insert("aaa", "甲", 500);
+        table.insert("aaab", "甲乙", 600);
         table.finalize();
         let mut engine = CodeTableEngine::new(table, 3);
         for wildcard in [false, true] {
@@ -971,12 +1028,7 @@ mod tests {
                 "a", "ab", "az", "za", "zz", "azb", "zbz", "aaa", "bbb", "zzz",
             ] {
                 for max in [0usize, 1, 3, 9] {
-                    let got: Vec<(String, i32, bool, bool)> = engine
-                        .convert(input, max)
-                        .candidates
-                        .iter()
-                        .map(|c| (c.text.clone(), c.weight, c.is_prefix, c.is_short_code))
-                        .collect();
+                    let got = engine.convert(input, max).candidates;
                     let want = reference(&engine.table, input, max, wildcard);
                     assert_eq!(got, want, "input={input} max={max} wildcard={wildcard}");
                 }

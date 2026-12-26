@@ -169,3 +169,41 @@ fn pinyin_full_syllable_beats_initial_abbreviation_through_session() {
         assert!(found, "{input}: 简拼候选 {initial} 不可达");
     }
 }
+
+#[test]
+fn wubi_keeps_exact_ties_and_fills_the_distinct_candidate_budget() {
+    use ime_core::Engine;
+    let engine = CodeTableEngine::new(
+        Table::from_tsv(include_str!("../../../data/generated/wubi86-core.tsv")).unwrap(),
+        4,
+    );
+    for (input, expected) in [("aej", "苚"), ("alq", "萝")] {
+        for max in [1, 256] {
+            let result = engine.convert(input, max);
+            let first = &result.candidates[0];
+            assert_eq!(first.text, expected, "{input} max={max}");
+            assert_eq!(first.code, input);
+            assert!(!first.is_prefix);
+        }
+    }
+    let result = engine.convert("a", 256);
+    assert_eq!(result.candidates.len(), 256);
+    let texts: std::collections::HashSet<_> = result.candidates.iter().map(|c| &c.text).collect();
+    assert_eq!(texts.len(), 256);
+    assert_eq!(result.candidates[0].text, "工");
+    let wider = engine.convert("a", 257);
+    assert_eq!(wider.candidates.len(), 257);
+    assert_eq!(result.candidates, wider.candidates[..256]);
+
+    let extended = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../data/generated/wubi86-extended.tsv"
+    ))
+    .unwrap();
+    let engine = CodeTableEngine::new(Table::from_tsv(&extended).unwrap(), 4);
+    for max in [1, 256] {
+        let result = engine.convert("alq", max);
+        let first = &result.candidates[0];
+        assert_eq!((first.text.as_str(), first.code.as_str()), ("萝", "alq"));
+    }
+}
