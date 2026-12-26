@@ -17,6 +17,37 @@ class ProbeEvidence(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.out = Path(tmp.name)
 
+    @unittest.skipUnless(sys.platform == "darwin", "requires Swift and AppKit")
+    def test_hid_stops_between_keys_and_releases_modifiers(self):
+        # Shadow the event constructor and workspace. No system keyboard events are created.
+        source = self.out / "main.swift"
+        program = self.out / "keytopid-test"
+        source.write_text(r"""
+import AppKit
+enum NSWorkspace {
+    static let shared = NSWorkspace.self
+    static var targets = [123, 456] as [pid_t]
+    static var frontmostApplication: App? { App(processIdentifier: targets.removeFirst()) }
+    struct App { let processIdentifier: pid_t }
+}
+final class CGEvent {
+    let down: Bool
+    var type = CGEventType.keyDown
+    var flags: CGEventFlags = []
+    init?(keyboardEventSource: CGEventSource?, virtualKey: CGKeyCode, keyDown: Bool) { down = keyDown }
+    func post(tap: CGEventTapLocation) { print(down ? "down" : "up") }
+    func postToPid(_ pid: pid_t) { fatalError() }
+}
+""" + (PROBE / "keytopid.swift").read_text())
+        subprocess.run(["swiftc", source, "-o", program], check=True, timeout=45)
+        for pid, keys, code, sent in [("456", "ab", 3, []), ("123", "ab", 5, ["down", "up"]),
+                                      ("123", "opt+2", 5, ["down", "up"]), ("123", "opt+bad", 2, [])]:
+            with self.subTest(keys=keys, pid=pid):
+                result = subprocess.run([program, pid, keys, "0", "0", "--hid"],
+                                        text=True, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(result.stdout.splitlines()[:-1], sent)
+
     def test_artifacts_follow_target_link_and_exclude_build_tools(self):
         # Use real Cargo metadata. Only nm is simulated.
         target = self.out / "cache"

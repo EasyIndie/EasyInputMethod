@@ -13,6 +13,7 @@ PROBE = TESTS.parents[2] / "tools/macos-probe"
 
 
 def stub(path, body=":"):
+    path.unlink(missing_ok=True)
     path.write_text("#!/bin/bash\nset -eu\n" + body + "\n")
     path.chmod(0o700)
 
@@ -199,6 +200,38 @@ printf '{"text":"%s","current_source":"%s"}\n' "$text" "$3"
             if fault == "wrong":
                 for name in ("Shift 切回中文", "⌥M 模式循环"):
                     self.assertRegex(result.stdout, rf"(?m)^{name} +FAIL")
+
+    def test_partial_delivery_never_replays_or_accepts_early_output(self):
+        home = self.home
+        tools = home / "bin"
+        shutil.copy(PROBE / "type-session.sh", self.probe)
+        stub(tools / "open")
+        stub(tools / "pgrep", "echo 123")
+        stub(tools / "mktemp", 'echo "$HOME/report"')
+        stub(tools / "sleep", "/bin/sleep 0.02")
+        stub(self.probe / "cleanup-windows.sh")
+        stub(self.probe / "bin/keytopid", r"""
+[ "$2" != ctrl ] || exit 0
+echo "$2" >> "$HOME/sent"
+if [ "$FAULT" = before ] && [ ! -f "$HOME/retry" ]; then
+    : > "$HOME/retry"
+    exit 3
+fi
+[ "$FAULT" != partial ] || exit 5
+echo '{"text":"你","keys_seen":4}' > "$HOME/report"
+if [ "$FAULT" = early ]; then exit 5; fi
+""")
+        for fault, code, count in [("partial", 78, 1), ("early", 78, 1), ("before", 0, 2)]:
+            with self.subTest(fault=fault):
+                (home / "sent").unlink(missing_ok=True)
+                result = subprocess.run(
+                    ["/bin/sh", self.probe / "type-session.sh", "wqiy"],
+                    env=dict(PATH=str(tools), HOME=str(home), FAULT=fault),
+                    capture_output=True, text=True, timeout=6)
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                self.assertEqual((home / "sent").read_text().splitlines(), ["wqiy"] * count)
+                if code == 0:
+                    self.assertEqual(json.loads(result.stdout)["text"], "你")
 
     def test_full_stops_before_memory_when_quality_blocked(self):
         stub(self.probe / "acceptance-auto.sh")

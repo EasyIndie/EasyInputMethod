@@ -26,7 +26,7 @@ make -C tools/macos-probe        # 产物在 tools/macos-probe/bin/
 | `windows` | 列出 Lampyris 的窗口标题 |
 | `axfocus` | 读取前台应用焦点元素的角色/文本（跨客户端回读，报告189） |
 | `imetype --source <id> --keys <串> --settle <秒> [--out <json>]` | **自建窗口 + 进程内切源 + 合成按键 + 回读文本**，用于自动化「键入路径」验收（报告188） |
-| `keytopid <pid> <按键串> [保持ms] [间隔ms] [--hid]` | 投递合成按键；`;` 分隔，支持普通字符、`opt+f`/`cmd+s`、单独修饰键 `shift`，以及发真正 `flagsChanged` 的 `shiftc`/`optc`/`ctrlc`/`cmdc`（报告188/190）；另有命名键 `left/right/up/down/esc/tab/return/delete/space`（组合键同样支持，如 `ctrl+right`；报告203/204，**别写成裸 `right`——那会被当成字母打进去**）。`--hid` 面向当前前台应用，且会先校验目标 PID 就是前台 |
+| `keytopid <pid> <按键串> [保持ms] [间隔ms] [--hid]` | 投递合成按键；`;` 分隔，支持普通字符、`opt+f`/`cmd+s`、单独修饰键 `shift`，以及发真正 `flagsChanged` 的 `shiftc`/`optc`/`ctrlc`/`cmdc`（报告188/190）；另有命名键 `left/right/up/down/esc/tab/return/delete/space`（例如 `right` 表示右箭头，`ctrl+right` 表示组合键）。`--hid` 每次按下前校验前台进程。首次投递前失焦返回 3，中途失焦返回 5 并停止，不重播已发按键。无法识别的键返回 2 |
 | `imetype --keys <串> --self-post` | **只做文本插入压测，不要用来量输入法延迟**：进程内合成事件进不了 `NSTextInputContext`，`has_non_ascii=false`、`keys_seen=0`（报告229） |
 | `imetype`（HID 模式）+ `keytopid` | 计时点落在 `NSTextInputClient` 回调（`setMarkedText`/`insertText`），输出 `latency_ms`/`latencies_ms` = 按键到达 → 输入法交回 UI；`type-session.sh` 已封装（报告229） |
 | `perf-session.sh` | 键入延迟 + 稳定态内存 + 网络采样，输出 JSON 并按阈值判定。默认 6 段覆盖词句、长码、组合态翻页、连续通配、zh 长拼和 Esc 重打。分段列冷首键、稳态 p95、p99 和最大值，失焦、缺轮或资源取证不完整会阻断；可用 `SEGMENTS='名|按键;名|按键'` 覆写。门禁：`THRESHOLD_MS`=稳态 p95、`RSS_LIMIT_MB`=增长上限、`FOOTPRINT_HARD_MB`=vmmap footprint 绝对硬顶（报告198/251） |

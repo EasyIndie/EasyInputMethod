@@ -28,12 +28,18 @@ let paceArgs = args.dropFirst().filter { $0 != "--hid" }
 let argIndex = Array(paceArgs)
 let paceHold = argIndex.count > 2 ? (UInt32(argIndex[2]) ?? 120) * 1000 : 120_000
 let paceGap = argIndex.count > 3 ? (UInt32(argIndex[3]) ?? 180) * 1000 : 180_000
-if useHID {
+var started = false
+func requireTarget(releasing modifier: CGEvent? = nil) {
+    guard useHID else { return }
+    // Allow workspace notifications to refresh between taps on long sequences.
+    _ = RunLoop.current.run(mode: .default, before: Date())
     let front = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
     if front != pid {
+        modifier?.post(tap: .cghidEventTap)
         print("NOT_FRONTMOST front=\(front) expected=\(pid)")
-        exit(3)
+        exit(started ? 5 : 3)
     }
+    started = true
 }
 let source = CGEventSource(stateID: .hidSystemState)
 // 命名键（报告203）：方向键/esc/return 等在候选面板里是光标移动与提交，不能靠字符循环。
@@ -52,11 +58,12 @@ func send(_ event: CGEvent?) {
     if useHID { event?.post(tap: .cghidEventTap) } else { event?.postToPid(pid) }
 }
 
-func tap(_ code: CGKeyCode, _ flags: CGEventFlags, hold: CGEventFlags = []) {
+func tap(_ code: CGKeyCode, _ flags: CGEventFlags, releasing modifier: CGEvent? = nil) {
+    requireTarget(releasing: modifier)
     let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)
     let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)
-    down?.flags = flags.union(hold)
-    up?.flags = flags.union(hold)
+    down?.flags = flags
+    up?.flags = flags
     send(down)
     usleep(paceHold)
     send(up)
@@ -67,6 +74,7 @@ func tap(_ code: CGKeyCode, _ flags: CGEventFlags, hold: CGEventFlags = []) {
 // 修饰键可用 <名字>c 形式（如 shiftc/optc）发出真正的 flagsChanged 事件，供只监听修饰键变化的热键使用。
 
 func flagsChanged(_ code: CGKeyCode, down: CGEventFlags) {
+    requireTarget()
     let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)
     event?.type = .flagsChanged
     event?.flags = down
@@ -102,10 +110,11 @@ for token in args[2].split(separator: ";") {
         continue
     }
     guard parts.count == 2, let modifier = modifiers[parts[0]],
-          let code = named[parts[1]] ?? keys[Character(parts[1])] else {
+          let code = named[parts[1]] ?? (parts[1].count == 1 ? keys[Character(parts[1])] : nil) else {
         print("skip token: \(token)")
-        continue
+        exit(2)
     }
+    requireTarget()
     let hold = modifier.1
     let modDown = CGEvent(keyboardEventSource: source, virtualKey: modifier.0, keyDown: true)
     let modUp = CGEvent(keyboardEventSource: source, virtualKey: modifier.0, keyDown: false)
@@ -113,8 +122,9 @@ for token in args[2].split(separator: ";") {
     modUp?.flags = []
     send(modDown)
     usleep(paceHold)
-    tap(code, hold, hold: hold)
+    tap(code, hold, releasing: modUp)
     send(modUp)
     usleep(paceGap)
 }
+if useHID && !started { exit(2) }
 print("posted to \(pid)")
