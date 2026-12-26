@@ -18,7 +18,7 @@ mkdir -p "$OUT"
 
 say() { printf '%-22s %s\n' "$1" "$2"; }
 # 报告231：子脚本自己会清，这里再兜一遍，避免中途被杀时留窗口。
-cleanup_all() { "$PROBE/cleanup-windows.sh" --out "$OUT" --textedit >&2 || true; }
+cleanup_all() { "$PROBE/cleanup-windows.sh" --out "$OUT" --processes-only >&2 || true; }
 trap cleanup_all EXIT INT TERM
 
 # 1. 前置：装没装、宿主、锁屏、多实例、输入源、探针
@@ -44,19 +44,25 @@ acceptance_out=$(OUT="$OUT/auto" ROUNDS="${ROUNDS:-10}" "$PROBE/acceptance-auto.
 printf '%s\n' "$acceptance_out" > "$OUT/01-auto.log"
 if [ "$auto_rc" -eq 0 ]; then
     record auto-acceptance PASS "$(printf '%s' "$acceptance_out" | tail -1)"
+elif [ "$auto_rc" -eq 78 ]; then
+    record auto-acceptance BLOCKED "$(printf '%s' "$acceptance_out" | tail -1)"
+    printf '{"result":"BLOCKED","out":"%s"}\n' "$OUT"
+    exit 78
 else
     record auto-acceptance FAIL "rc=${auto_rc} $(printf '%s' "$acceptance_out" | tail -1)"
     failed=1
 fi
 
-# 3. 质量样本（13 项，报告230 去掉与热键项重复的 3 项）
+# 3. 质量样本（ADR-414）
 quality_out=$(OUT="$OUT/quality" "$PROBE/quality-samples.sh" 2>&1); quality_rc=$?
 printf '%s\n' "$quality_out" > "$OUT/02-quality.log"
 if [ "$quality_rc" -eq 0 ]; then
     record quality-samples PASS "$(printf '%s' "$quality_out" | tail -1)"
 elif [ "$quality_rc" -eq 78 ]; then
     record quality-samples BLOCKED "$(printf '%s' "$quality_out" | tail -1)"
-    failed=1
+    if [ "$failed" = 1 ]; then printf '{"result":"FAIL","out":"%s"}\n' "$OUT"; exit 1; fi
+    printf '{"result":"BLOCKED","out":"%s"}\n' "$OUT"
+    exit 78
 else
     record quality-samples FAIL "$(printf '%s' "$quality_out" | tail -1)"
     failed=1

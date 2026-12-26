@@ -122,7 +122,7 @@ make macos-clean-install APP=…/Lampyris.app ARGS=--input-source-removed
 3. 证据放 `platforms/macos/build/<acceptance>/`（该目录不入库），报告写证据文件名。
 4. `make verify` 全绿 → 固定`dev`提交/推送；同批`dev → main` PR持续跟进至合并或关闭，不按验收轮次另开分支/PR；HANDOFF §1/§3/§4/§9同步（ADR-246/248）。
 5. **验收必须自清场**（报告231；2026-11-14 收敛）：脚本里 `trap cleanup_run EXIT INT TERM` +
-   `"$PROBE/cleanup-windows.sh" --out "$OUT" --textedit`；只按未保存内容签名认领自己的 TextEdit 文档。
+   `"$PROBE/cleanup-windows.sh" --out "$OUT" --processes-only`。质量样本用 owned-resources.sh 按文件路径和窗口 ID 关闭本轮文档（ADR-414）。
    Safari/Chrome/Xcode 自动化与清理已移除，验收只依赖系统自带 TextEdit + 自建 imetype 窗口。
-   跑完自检：`pgrep -x TextEdit`、`pgrep -f lampyris-imetype.app` 应为空。
+   跑完确认本轮文档和 imetype 进程已退出，保留用户原有窗口。
    新增同类脚本漏接线会被 `platforms/macos/tests/test-probe-cleanup.py` 拦下。

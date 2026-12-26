@@ -9,17 +9,35 @@ BIN="$PROBE/bin"
 SUPPORT="${SUPPORT:-$HOME/Library/Application Support/Lampyris}"
 CONFIG="$SUPPORT/config.toml"
 OUT="${OUT:-/tmp/lampyris-acceptance-$(date -u +%Y%m%dT%H%M%SZ)}"
-mkdir -p "$OUT"
+mkdir -p "$OUT" || exit 78
 FAILED=0
 BLOCKED=0
 # 报告231：跑完（含中断、失败）都把本轮开出来的窗口/进程收掉，保证"再跑一遍还是干净的"。
-cleanup_run() { "$PROBE/cleanup-windows.sh" --out "$OUT" --textedit >&2 || true; }
+cleanup_run() { "$PROBE/cleanup-windows.sh" --out "$OUT" --processes-only >&2; }
 # 报告232：先记下用户当前的四项状态，跑完（含失败）还原；再归位到验收需要的状态。
 STATE_BEFORE="$OUT/state-before.txt"
-restore_state() { [ -f "$STATE_BEFORE" ] && "$PROBE/ime-state.sh" --restore "$STATE_BEFORE" >&2 || true; }
-finish() { restore_state; cleanup_run; }
-trap finish EXIT INT TERM
-"$PROBE/ime-state.sh" --snapshot "$STATE_BEFORE" 2>/dev/null || true
+finish() {
+    rc=$?
+    trap - EXIT INT TERM
+    if [ "${SNAPSHOT_OK:-0}" = 1 ]; then "$PROBE/ime-state.sh" --restore "$STATE_BEFORE" >&2 || rc=78; fi
+    cleanup_run || rc=78
+    [ "$rc" != 78 ] || echo "BLOCKED 热键验收未完成，见 $OUT 和上述诊断" >&2
+    [ "$rc" = 0 ] || exit "$rc"
+    report_result
+    exit $?
+}
+report_result() {
+python3 -c 'import json,sys
+failed, blocked = int(sys.argv[1]), int(sys.argv[2])
+result = "FAIL" if failed else ("SKIP" if blocked else "PASS")
+print(json.dumps({"result": result, "evidence_dir": sys.argv[3]}, ensure_ascii=False))
+raise SystemExit(1 if failed else (78 if blocked else 0))' "$FAILED" "$BLOCKED" "$OUT"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+"$PROBE/ime-state.sh" --snapshot "$STATE_BEFORE" || exit 78
+SNAPSHOT_OK=1
 "$PROBE/ime-state.sh" --ensure >&2 || { echo "BLOCKED 输入法状态无法归位（见 ime-state.sh 输出）"; exit 78; }
 # 报告230：FAST=1 用于开发迭代（轮数与静置都降一档，约省一半时间）；发布门禁用默认值。
 if [ "${FAST:-0}" = "1" ]; then
@@ -30,25 +48,18 @@ fi
 field() { grep -m1 "^$1" "$CONFIG" | sed 's/.*= *//; s/ *#.*//; s/"//g'; }
 report() { printf '%-24s %s\n' "$1" "$2"; }
 
-# 谓词：exact:/endswith:/contains:/ascii:/unicode:
-check() { python3 -c 'import sys;kind,_,value=sys.argv[1].partition(":");got=sys.argv[2];f={"exact":lambda:got==value,"endswith":lambda:got.endswith(value),"contains":lambda:value in got,"ascii":lambda:got==value and got.isascii(),"unicode":lambda:bool(got) and any(ord(c)>0x7E for c in got)};sys.exit(0 if f[kind]() else 1)' "$1" "$2"; }
-
+. "$PROBE/expect-text.sh" || exit 78
 KEY_SETTLE="${KEY_SETTLE:-8}"
-
-run_text() { "$PROBE/type-session.sh" "$1" --settle "$KEY_SETTLE" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("text",""))' 2>/dev/null; }
-
-# 中英状态不在 config 里，只能探测：打 `wq ` 出中文说明是中文态，出裸 ascii 说明是英文态，再按一次 Shift 还原。
 ensure_cn() {
-    for _ in 1 2 3; do
-        if check 'unicode:' "$(run_text 'wq ')"; then return 0; fi
-        "$PROBE/type-session.sh" 'shiftc' --settle 6 >/dev/null 2>&1
-    done
-    return 1
+    expect_text 'wq ' '你' "$KEY_SETTLE" "$LAMPYRIS" 'wq ' && return 0
+    [ "$?" -eq 3 ] || return 1
+    "$PROBE/type-session.sh" 'shiftc' --settle 6 >/dev/null || exit 78
+    expect_text 'wq ' '你' "$KEY_SETTLE"
 }
 
-assert_text() { # name keys predicate
-    got=$("$PROBE/type-session.sh" "$2" --settle "$KEY_SETTLE" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("text",""))' 2>/dev/null)
-    if check "$3" "$got"; then report "$1" "PASS ($got)"; else report "$1" "FAIL (got '$got' want '$3')"; FAILED=1; fi
+assert_text() {
+    if expect_text "$2" "$3" "$KEY_SETTLE"; then report "$1" "PASS ($3)"
+    else report "$1" "FAIL"; FAILED=1; fi
 }
 
 # 1. 前置：模式必须是 mixed；不是就用产品热键循环回来
@@ -65,42 +76,37 @@ report "前置 mode=mixed" "OK"
 # 报告230：「混输+标点」与 quality-samples.sh 的兜底/句号/引号用例重复，已移出本脚本；
 # 中文态由下面的 ensure_cn 把关，热键项只看状态语义。
 ensure_cn && report "前置 中文态" "OK" || { report "前置 中文态" "FAIL"; FAILED=1; }
-assert_text "Shift 切英文"    'shiftc;abc'            'ascii:abc'
+assert_text "Shift 切英文"    'shiftc;abc'            'abc'
 ensure_cn && report "还原中文态" "OK" || { report "还原中文态" "FAIL"; FAILED=1; }
-assert_text "Shift 切回中文"  'shiftc;shiftc;wq '     'unicode:'
-assert_text "⌥P 标点切换"     'opt+p;.;opt+p;.'       'exact:.。'
-assert_text "⌥F 全角切换"     'opt+f;12;opt+f;12'     'exact:１２12'
-assert_text "⌥T 繁简切换"     'opt+t;xuexi '          'exact:學習'
-assert_text "⌥T 切回简体"     'opt+t;xuexi '          'exact:学习'
-assert_text "⌥M 模式循环"     'opt+m;opt+m;opt+m;wq ' 'unicode:'
+assert_text "Shift 切回中文"  'shiftc;shiftc;wq '     '你'
+assert_text "⌥P 标点切换"     'opt+p;.;opt+p;.'       '.。'
+assert_text "⌥F 全角切换"     'opt+f;12;opt+f;12'     '１２12'
+assert_text "⌥T 繁简切换"     'opt+t;xuexi '          '學習'
+assert_text "⌥T 切回简体"     'opt+t;xuexi '          '学习'
+assert_text "⌥M 模式循环"     'opt+m;opt+m;opt+m;wq ' '你'
 
 # 3. 性能与网络（不再依赖客户端矩阵；矩阵已移除）
-PERF=$(ROUNDS="${ROUNDS:-10}" SETTLE="${SETTLE:-20}" OUT="$OUT/perf" "$PROBE/perf-session.sh" 2>/dev/null | tail -1)
-case "$PERF" in
-    *'"result": "PASS"'*) report "性能/网络" "PASS $(printf '%s' "$PERF" | head -c 160)" ;;
-    *'"result": "BLOCKED"'*) report "性能/网络" "BLOCKED $(printf '%s' "$PERF" | head -c 160)"; BLOCKED=1 ;;
-    *) report "性能/网络" "FAIL $(printf '%s' "$PERF" | head -c 160)"; FAILED=1 ;;
-esac
+check_report() {
+    local verdict
+    verdict=$(printf '%s\n' "$2" | tail -1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"])') || verdict=INVALID
+    case "$verdict:$3" in
+        PASS:0) report "$1" PASS ;;
+        BLOCKED:*|*:78) report "$1" BLOCKED; BLOCKED=1 ;;
+        *) report "$1" "FAIL (rc=$3, result=$verdict)"; FAILED=1 ;;
+    esac
+}
+PERF=$(ROUNDS="${ROUNDS:-10}" SETTLE="${SETTLE:-20}" OUT="$OUT/perf" "$PROBE/perf-session.sh")
+check_report "性能/网络" "$PERF" "$?"
 
 # 4. 久用（可选）：SOAK_MINUTES>0 时追加
 SOAK_MINUTES="${SOAK_MINUTES:-0}"
 if [ "$SOAK_MINUTES" -gt 0 ]; then
-    SOAK=$(MINUTES="$SOAK_MINUTES" OUT="$OUT/soak" "$PROBE/soak-session.sh" 2>/dev/null | tail -1)
-    case "$SOAK" in
-        *'"result": "PASS"'*) report "久用/持久化" "PASS $(printf '%s' "$SOAK" | head -c 160)" ;;
-        *) report "久用/持久化" "FAIL $(printf '%s' "$SOAK" | head -c 160)"; FAILED=1 ;;
-    esac
+    SOAK=$(MINUTES="$SOAK_MINUTES" OUT="$OUT/soak" "$PROBE/soak-session.sh")
+    check_report "久用/持久化" "$SOAK" "$?"
 fi
 
 # 5. 还原
-"$BIN/tissrc" select com.apple.keylayout.ABC >/dev/null 2>&1
+"$BIN/tissrc" select com.apple.keylayout.ABC >/dev/null 2>&1 || exit 78
 final_mode=$(field mode)
 [ "$final_mode" = "mixed" ] || { report "还原 mode" "FAIL ($final_mode)"; FAILED=1; }
-
-python3 -c 'import json,sys
-failed, blocked = int(sys.argv[1]), int(sys.argv[2])
-result = "FAIL" if failed else ("SKIP" if blocked else "PASS")
-print(json.dumps({"result": result, "evidence_dir": sys.argv[3]}, ensure_ascii=False))' "$FAILED" "$BLOCKED" "$OUT"
-[ "$FAILED" -ne 0 ] && exit 1
-[ "$BLOCKED" -ne 0 ] && exit 78
 exit 0

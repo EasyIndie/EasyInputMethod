@@ -100,10 +100,14 @@ fn partial_selection_can_finish_cancel_or_lose_focus_without_leaking_text() {
 #[test]
 fn page_selection_and_highlight_use_the_displayed_word() {
     let mut s = mixed("core");
+    compose(&mut s, "cg");
+    assert_eq!(s.page_index(), 0);
+    assert_eq!(s.candidates()[0].text, "骊");
+    commit(&mut s, '1', "骊");
     compose(&mut s, "cg=");
     assert_eq!(s.page_index(), 1);
-    let displayed = s.candidates()[0].text.clone();
-    commit(&mut s, '1', &displayed);
+    assert_eq!(s.candidates()[0].text, "马到成功");
+    commit(&mut s, '1', "马到成功");
     for (key, expected) in [('[', "背"), (']', "景")] {
         compose(&mut s, "beijing");
         assert_eq!(s.page_index(), 0);
@@ -111,5 +115,27 @@ fn page_selection_and_highlight_use_the_displayed_word() {
         assert_eq!(s.candidates()[1].text, "背景");
         s.set_highlight(1);
         commit(&mut s, key, expected);
+    }
+}
+
+#[test]
+fn quality_samples_commit_the_entire_expected_text() {
+    let mut s = mixed("core");
+    for (keys, expected) in [
+        ("r ", "的"),
+        ("nihao nihao nihao nihao wqiy", "你好你好你好你好你"),
+        ("nihao;\r", "你hao"),
+        ("zhuang ", "装"),
+    ] {
+        let mut text = String::new();
+        for key in keys.chars() {
+            match s.handle_key(key) {
+                KeyOutcome::Consumed => {}
+                KeyOutcome::Committed(word) => text.push_str(&word),
+                other => panic!("{keys} at {key:?}: {other:?}"),
+            }
+        }
+        assert_eq!(text, expected, "{keys}");
+        assert!(!s.composing(), "{keys}");
     }
 }
