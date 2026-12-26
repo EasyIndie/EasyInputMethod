@@ -471,8 +471,7 @@ fn push_ranked<'a>(
     for (text, weight) in entries {
         let short_hit =
             exact && (input.len() == 1 || (derive && table.code_is_short_for(code, text)));
-        let phrase_completion = !exact && text.chars().nth(1).is_some();
-        let score = if discount_phrase_completions && !phrase_completion {
+        let score = if discount_phrase_completions && (exact || text.chars().nth(1).is_none()) {
             i64::from(weight) * PHRASE_COMPLETION_DISCOUNT
         } else {
             i64::from(weight)
@@ -544,14 +543,16 @@ impl CodeTableEngine {
         let discount_phrase_completions =
             !wildcard && input.len() == 3 && self.table.has_common_exact_single(input);
         let mut top = DistinctTop::default();
+        let all_wildcards = wildcard && input.bytes().all(|b| b == b'z');
         let mut visit = |i: usize| {
             let code = self.table.code_of_index(i);
             if !wildcard
                 || (code.len() >= input.len()
-                    && input
-                        .bytes()
-                        .zip(code.bytes())
-                        .all(|(a, b)| a == b'z' || a == b))
+                    && (all_wildcards
+                        || input
+                            .bytes()
+                            .zip(code.bytes())
+                            .all(|(a, b)| a == b'z' || a == b)))
             {
                 push_ranked(
                     &mut top,
