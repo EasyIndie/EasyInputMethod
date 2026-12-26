@@ -11,7 +11,7 @@ pub mod learning;
 
 use std::error::Error;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use ime_core::{Candidate, CandidateSource, ConvertResult, Engine, EngineType};
 
@@ -110,6 +110,8 @@ pub struct Table {
     groups: Vec<Group>,
     /// 扁平候选（按组连续）。
     entries: Vec<Packed>,
+    /// Only the four all-wildcard queries at the session limit, shared by this snapshot.
+    all_wildcards: [OnceLock<ConvertResult>; 4],
 }
 
 impl Table {
@@ -231,6 +233,7 @@ impl Table {
             texts: texts.into_boxed_str(),
             groups,
             entries,
+            all_wildcards: Default::default(),
         })
     }
 
@@ -403,6 +406,7 @@ impl Table {
             texts: texts.into_boxed_str(),
             groups,
             entries,
+            all_wildcards: Default::default(),
         }
     }
 }
@@ -467,8 +471,7 @@ fn push_ranked<'a>(
     for (text, weight) in entries {
         let short_hit =
             exact && (input.len() == 1 || (derive && table.code_is_short_for(code, text)));
-        let phrase_completion = !exact && text.chars().nth(1).is_some();
-        let score = if discount_phrase_completions && !phrase_completion {
+        let score = if discount_phrase_completions && (exact || text.chars().nth(1).is_none()) {
             i64::from(weight) * PHRASE_COMPLETION_DISCOUNT
         } else {
             i64::from(weight)
@@ -515,52 +518,42 @@ impl Engine for CodeTableEngine {
         self.z_wildcard = options.z_wildcard;
     }
     fn convert(&self, input: &str, max: usize) -> ConvertResult {
-        use std::cmp::Reverse;
         let wildcard = self.z_wildcard && input.contains('z');
+        if wildcard && max == 256 && input.len() <= 4 && input.bytes().all(|b| b == b'z') {
+            return self.table.all_wildcards[input.len() - 1]
+                .get_or_init(|| self.lookup(input, max, true))
+                .clone();
+        }
+        self.lookup(input, max, wildcard)
+    }
+
+    fn engine_type(&self) -> EngineType {
+        EngineType::CodeTable
+    }
+
+    fn max_code_length(&self) -> usize {
+        self.max_code_len
+    }
+}
+
+impl CodeTableEngine {
+    fn lookup(&self, input: &str, max: usize, wildcard: bool) -> ConvertResult {
+        use std::cmp::Reverse;
         // ADR-408：仅 3 键、非通配、存在常用精确单字时，3 键词组补全才折减。
         let discount_phrase_completions =
             !wildcard && input.len() == 3 && self.table.has_common_exact_single(input);
         let mut top = DistinctTop::default();
-        if wildcard {
-            // 首个 'z' 之前的字面前缀即所有匹配码的公共前缀；z 在首位时只能扫全表。
-            let head = input.split('z').next().unwrap_or("");
-            let start = self
-                .table
-                .groups
-                .partition_point(|g| self.table.code_of(g) < head);
-            for i in start..self.table.groups.len() {
-                let code = self.table.code_of_index(i);
-                if !head.is_empty() && !code.starts_with(head) {
-                    break;
-                }
-                let matches = code.len() >= input.len()
-                    && input
-                        .bytes()
-                        .zip(code.bytes())
-                        .all(|(a, b)| a == b'z' || a == b);
-                if matches {
-                    push_ranked(
-                        &mut top,
-                        &self.table,
-                        input,
-                        code,
-                        self.table.group_entries(i),
-                        max,
-                        discount_phrase_completions,
-                    );
-                }
-            }
-        } else {
-            // 同前缀的码在排序后连续：二分定位起点，命中即区间扫描（不再全表）。
-            let start = self
-                .table
-                .groups
-                .partition_point(|g| self.table.code_of(g) < input);
-            for i in start..self.table.groups.len() {
-                let code = self.table.code_of_index(i);
-                if !code.starts_with(input) {
-                    break;
-                }
+        let all_wildcards = wildcard && input.bytes().all(|b| b == b'z');
+        let mut visit = |i: usize| {
+            let code = self.table.code_of_index(i);
+            if !wildcard
+                || (code.len() >= input.len()
+                    && (all_wildcards
+                        || input
+                            .bytes()
+                            .zip(code.bytes())
+                            .all(|(a, b)| a == b'z' || a == b)))
+            {
                 push_ranked(
                     &mut top,
                     &self.table,
@@ -570,6 +563,43 @@ impl Engine for CodeTableEngine {
                     max,
                     discount_phrase_completions,
                 );
+            }
+        };
+        let groups = &self.table.groups;
+        let bytes = |g: &Group| self.table.code_of(g).as_bytes();
+        if let (true, [b'z', second, ..]) = (wildcard, input.as_bytes()) {
+            if *second == b'z' {
+                (0..groups.len()).for_each(visit);
+            } else {
+                // For zh…, seek to the h interval in each actual first-byte bucket.
+                let mut start = groups.partition_point(|g| bytes(g).is_empty());
+                while start < groups.len() {
+                    let first = bytes(&groups[start])[0];
+                    let end = start + groups[start..].partition_point(|g| bytes(g)[0] == first);
+                    let prefix = [first, *second];
+                    let lo = start
+                        + groups[start..end].partition_point(|g| bytes(g) < prefix.as_slice());
+                    for (i, group) in groups.iter().enumerate().take(end).skip(lo) {
+                        if !bytes(group).starts_with(&prefix) {
+                            break;
+                        }
+                        visit(i);
+                    }
+                    start = end;
+                }
+            }
+        } else {
+            let head = if wildcard {
+                input.split('z').next().unwrap_or("")
+            } else {
+                input
+            };
+            let start = groups.partition_point(|g| self.table.code_of(g) < head);
+            for (i, group) in groups.iter().enumerate().skip(start) {
+                if !self.table.code_of(group).starts_with(head) {
+                    break;
+                }
+                visit(i);
             }
         }
         let candidates = top
@@ -601,14 +631,6 @@ impl Engine for CodeTableEngine {
             candidates,
             should_commit,
         }
-    }
-
-    fn engine_type(&self) -> EngineType {
-        EngineType::CodeTable
-    }
-
-    fn max_code_length(&self) -> usize {
-        self.max_code_len
     }
 }
 
@@ -1013,6 +1035,9 @@ mod tests {
                 }
             }
         }
+        table.insert("a", "甲", 4);
+        table.insert("ab", "甲", 6);
+        table.insert("1b", "异", 6);
         table.insert("aaa", "甲", 500);
         table.insert("aaab", "甲乙", 600);
         table.finalize();
@@ -1025,9 +1050,10 @@ mod tests {
                 double_pinyin: false,
             });
             for input in [
-                "a", "ab", "az", "za", "zz", "azb", "zbz", "aaa", "bbb", "zzz",
+                "a", "ab", "az", "za", "zz", "azb", "zbz", "aaa", "bbb", "zzz", "z", "zzzz",
+                "zbbb", "zzb", "zh",
             ] {
-                for max in [0usize, 1, 3, 9] {
+                for max in [0usize, 1, 3, 9, 256, 256, 1] {
                     let got = engine.convert(input, max).candidates;
                     let want = reference(&engine.table, input, max, wildcard);
                     assert_eq!(got, want, "input={input} max={max} wildcard={wildcard}");

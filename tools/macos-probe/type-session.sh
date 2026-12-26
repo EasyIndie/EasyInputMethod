@@ -44,6 +44,7 @@ done
 i=0
 while [ $i -lt 15 ]; do
     "$BIN/keytopid" "$PID" 'ctrl' 150 400 --hid >/dev/null 2>&1 && break
+    [ "$?" -eq 3 ] || { echo "BLOCKED 激活键投递失败"; exit 78; }
     i=$((i + 1)); sleep 0.7
 done
 [ $i -lt 15 ] || { echo "BLOCKED 测试窗口未取得前台（激活键未投递）"; exit 1; }
@@ -65,8 +66,11 @@ while [ $i -lt 15 ]; do
     KPID=""
     # 只在“根本没发出去”（前台不是测试窗口，keytopid 退 3）时重试；
     # 已发出就不再重发，否则会把同一串按键重复上屏（报告199）。
-    [ -s "$OUT" ] && { ok=1; break; }
     [ "$rc" -eq 0 ] && { ok=1; break; }
+    if [ "$rc" -ne 3 ] || [ -s "$OUT" ]; then
+        echo "BLOCKED 按键未完整投递，停止重试"
+        exit 78
+    fi
     i=$((i + 1)); sleep 0.7
 done
 [ "$ok" = 1 ] || { echo "BLOCKED 测试窗口未取得前台（按键未投递）"; exit 1; }
@@ -90,4 +94,6 @@ print(json.dumps({"text": data.get("text"), "keys_seen": data.get("keys_seen"),
                   "events": data.get("events"),
                   "latency_ms": data.get("latency_ms")}, ensure_ascii=False))
 PY
+rc=$?
 rm -f "$OUT"
+exit "$rc"

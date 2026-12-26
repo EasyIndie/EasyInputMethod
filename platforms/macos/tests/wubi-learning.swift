@@ -662,6 +662,41 @@ require(!window.learningVisibleForTesting, "hidden panel clears learning")
 LocalAcceptanceEvidence.record("learning.hidden", expected: "关闭偏好/隐藏面板清理学习内容", actual: window.learningVisibleForTesting)
 print("PASS wubi-learning-presentation: private schema, mode-independent extension, long-word disclosure, bounded details, light/dark and stale clearing")
 
+// ADR-416: exercise the real FFI parsers and keep tier pairs together.
+do {
+    let root = privateRoot.appendingPathComponent("tier-test")
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    func writeTable(_ name: String, _ text: String) throws {
+        try text.write(to: root.appendingPathComponent(name + ".tsv"), atomically: true, encoding: .utf8)
+    }
+    func first(_ session: ImeSession?, _ keys: String) -> String? {
+        session?.setMode("mixed")
+        for key in keys.unicodeScalars { _ = session?.feed(key.value) }
+        defer { session?.focusOut() }
+        return session?.candidates(limit: 1).first?.text
+    }
+    try writeTable("wubi86-core", "ab\t甲\t10\n")
+    try writeTable("wubi86-extended", "ab\t乙\t10\n")
+    try writeTable("pinyin-chars", "ni\t你\t1\nhao\t好\t1\n")
+    try writeTable("pinyin-core", "ni hao\t你好\t100\n")
+    let missing = ImeSession.load(resources: root, extended: true)
+    require(missing.warning?.contains("缺失") == true && first(missing.session, "ab") == "甲", "missing tier")
+    try writeTable("pinyin-extended", "invalid\n")
+    let broken = ImeSession.load(resources: root, extended: true)
+    require(broken.warning?.contains("损坏") == true && first(broken.session, "ab") == "甲"
+            && first(broken.session, "nihao") == "你好", "broken pinyin must use both core tables")
+    try writeTable("pinyin-extended", "ni hao\t你好\t200\n")
+    let valid = ImeSession.load(resources: root, extended: true)
+    require(valid.warning == nil && first(valid.session, "ab") == "乙", "extended restored")
+    try writeTable("wubi86-extended", "invalid\n")
+    let retry = ImeSession.load(resources: root, extended: true)
+    require(retry.warning?.contains("损坏") == true && first(retry.session, "ab") == "甲", "broken wubi")
+    try writeTable("wubi86-core", "")
+    let kept = ImeSession.load(resources: root, extended: true, keeping: valid.session)
+    require(kept.session === valid.session && kept.warning?.contains("保留") == true, "keep previous")
+    require(first(kept.session, "ab") == "乙", "previous table still works")
+}
+
 // Exercise the actual default through the session, without rebinding it.
 let table = privateRoot.appendingPathComponent("learning-test.tsv")
 try "wq\t你\t10\nwqiy\t你\t10\n".write(to: table, atomically: true, encoding: .utf8)

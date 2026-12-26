@@ -142,6 +142,22 @@ final class CandidateLabel: NSTextField {
     private(set) var isHovered = false
     private(set) var isKeyboardSelected = false
     private var hoverTrackingArea: NSTrackingArea?
+    var marksPinyinStart = false {
+        didSet { if marksPinyinStart != oldValue { needsDisplay = true } }
+    }
+
+    // The fixed 20 pt ordinal column leaves room without moving the number or word.
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard marksPinyinStart else { return }
+        let badge = "拼" as NSString
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 10, weight: .medium),
+            .foregroundColor: NSColor.labelColor,
+        ]
+        let origin = NSPoint(x: 16.5, y: 1 + floor((bounds.height - badge.size(withAttributes: attributes).height) / 2))
+        badge.draw(at: origin, withAttributes: attributes)
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -923,6 +939,7 @@ final class CandidateWindow: NSObject {
     var displayedInput: String { inputLabel.stringValue }
     var displayedHintForTesting: String { hintLabel.stringValue }
     var displayedWarning: String? { warningLabel.isHidden ? nil : warningLabel.stringValue }
+    var pinyinStartForTesting: Int? { labels.prefix(renderedCount).firstIndex { $0.marksPinyinStart } }
     var displayedCandidateTexts: [String] { labels.prefix(renderedCount).map(\.stringValue) }
     var candidateAccessibilityLabelsForTesting: [String] { labels.prefix(renderedCount).map { $0.accessibilityLabel() ?? "" } }
     var configuredAppearanceForTesting: NSAppearance.Name? { panel.appearance?.name }
@@ -1117,6 +1134,8 @@ final class CandidateWindow: NSObject {
             label.isHidden = true
         }
         }
+        let pinyinStart = candidates.contains { $0.source == .codeTable }
+            ? candidates.firstIndex { $0.source == .pinyin } : nil
         for (index, candidate) in candidates.enumerated() {
             if index == labels.count {
                 let label = CandidateLabel(labelWithString: "")
@@ -1129,6 +1148,7 @@ final class CandidateWindow: NSObject {
                 document.addSubview(label)
             }
             let label = labels[index]
+            label.marksPinyinStart = index == pinyinStart
             label.isHidden = false
             let selected = index == self.selectedIndex
             var visibleText = ""

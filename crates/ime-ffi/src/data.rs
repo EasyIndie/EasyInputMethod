@@ -54,6 +54,9 @@ pub(crate) fn wubi(path: &str) -> Result<Arc<Table>, i32> {
     }
     let text = std::fs::read_to_string(&key.path).map_err(|_| IME_ERR_IO)?;
     let data = Arc::new(Table::from_tsv(&text).map_err(|_| IME_ERR_PARSE)?);
+    if data.is_empty() {
+        return Err(IME_ERR_PARSE);
+    }
     if cache.wubi.len() >= 4 {
         cache.wubi.remove(0);
     }
@@ -117,6 +120,17 @@ pub(crate) fn variant(path: &str) -> Result<Arc<VariantMap>, i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn packaged_wubi_rejects_empty_or_comment_only_tables() {
+        let path =
+            std::env::temp_dir().join(format!("lampyris-wubi-empty-{}.tsv", std::process::id()));
+        for contents in ["", "# empty\n\n"] {
+            std::fs::write(&path, contents).unwrap();
+            assert!(matches!(wubi(path.to_str().unwrap()), Err(IME_ERR_PARSE)));
+        }
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn packaged_pinyin_rejects_empty_characters_and_explicit_empty_words() {
         let root =

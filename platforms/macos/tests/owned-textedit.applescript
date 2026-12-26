@@ -5,9 +5,13 @@ on run argv
     set fixtureName to item 3 of argv
     set fixtureFile to my fileAlias(fixturePath)
     with timeout of 5 seconds
+        -- A cold launch can reuse its own new untitled window for the fixture.
+        set originalIDs to {}
+        if operation is "create" and application "TextEdit" is running then
+            tell application "TextEdit" to set originalIDs to id of every window
+        end if
         tell application "TextEdit"
             if operation is "create" then
-                set originalIDs to id of every window
                 if exists document fixtureName then error "BLOCKED 测试文档名称冲突"
                 activate
                 open fixtureFile

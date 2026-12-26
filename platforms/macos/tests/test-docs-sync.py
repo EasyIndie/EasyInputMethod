@@ -5,6 +5,9 @@
 """
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -28,7 +31,6 @@ class DocsSyncTests(unittest.TestCase):
 
     def test_release_notes_exist_for_released_versions(self):
         """已打 tag 的版本必须有发布稿；开发中的版本（还没 tag）允许暂缺。"""
-        import subprocess
         tags = subprocess.run(['git', 'tag', '--list', f'v{self.version}'], cwd=ROOT,
                               capture_output=True, text=True).stdout.strip()
         notes = ROOT / 'docs/releases' / f'{self.version}.md'
@@ -50,10 +52,35 @@ class DocsSyncTests(unittest.TestCase):
         self.assertIn('## 历史任务', self.roadmap, 'ROADMAP 必须把历史任务与当前列车分开')
 
     def test_handoff_matches_version_and_build(self):
-        self.assertIn(self.version, self.handoff,
-                      f'HANDOFF 未提到当前版本 {self.version}（历史上出现过停在上一个版号）')
-        self.assertIn(self.build, self.handoff,
-                      f'HANDOFF 未提到当前构建号 {self.build}')
+        current = self.handoff.split("## 1.", 1)[0]
+        self.assertRegex(current, rf"(?m)^- \*\*{re.escape(self.version)} / build {self.build}\b")
+
+    def test_generated_handoff_uses_checkout_and_protected_workflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            (root / "HANDOFF.md").write_text(self.handoff)
+            script = scripts / "handoff-status.sh"
+            shutil.copy(ROOT / "scripts" / script.name, script)
+            for args in (["init", "-q", "-b", "fixture"], ["-c", "user.name=Test",
+                         "-c", "user.email=test@example.org", "commit", "--allow-empty",
+                         "--no-gpg-sign", "-qm", "fixture"]):
+                subprocess.run(["git", *args], cwd=root, check=True, env=env_for(root))
+            sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"],
+                                          cwd=root, text=True, env=env_for(root)).strip()
+            output = subprocess.check_output(["/bin/bash", script, "--for=device", "--prompt"],
+                                             cwd=root, text=True, env=env_for(root))
+            prompt = output.split("```text", 1)[1]
+            self.assertIn(f"分支：fixture @ {sha}", prompt)
+            self.assertIn("git switch dev && git pull --ff-only origin dev", prompt)
+            self.assertIn("dev → main", prompt)
+            self.assertIn("ZIP SHA 和执行 SHA", prompt)
+            self.assertNotRegex(prompt, r"(checkout|switch|推送|直推|push(?: origin)?)\s*main\b|待装包：")
+
+
+def env_for(root):
+    return {"HOME": str(root), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 if __name__ == '__main__':

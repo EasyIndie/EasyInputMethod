@@ -79,7 +79,7 @@ jobs:
         run: make deny
 
       - name: verify no network (privacy assertion)
-        run: ./scripts/verify-no-network.sh
+        run: ./scripts/verify-no-network.sh --require-artifacts
 
   fuzz:
     runs-on: ubuntu-latest

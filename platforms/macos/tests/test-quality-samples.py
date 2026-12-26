@@ -13,6 +13,7 @@ PROBE = TESTS.parents[2] / "tools/macos-probe"
 
 
 def stub(path, body=":"):
+    path.unlink(missing_ok=True)
     path.write_text("#!/bin/bash\nset -eu\n" + body + "\n")
     path.chmod(0o700)
 
@@ -36,17 +37,35 @@ class QualitySamples(unittest.TestCase):
             (tools / name).symlink_to(shutil.which(name))
         (tools / "python3").symlink_to(sys.executable)
         stub(tools / "sleep")
-        stub(tools / "open", ': > "$HOME/host"')
+        stub(tools / "open", '[ -s "$OUT/support/config.toml" ]; : > "$HOME/host"')
         stub(tools / "pgrep", '[ "$2" = TextEdit ] || [ -f "$HOME/host" ] || exit 1; echo 123')
         stub(tools / "pkill", 'rm -f "$HOME/host"')
         stub(tools / "ps", 'echo "LAMPYRIS_SUPPORT_DIR=$OUT/support"')
         stub(tools / "launchctl", '[ "$1:$FAULT" != unsetenv:restore ]')
-        stub(probe / "acceptance-preflight.sh")
-        stub(probe / "ime-state.sh")
+        stub(probe / "acceptance-preflight.sh", ': > "$OUT/ready"')
+        stub(probe / "ime-state.sh", '[ "$SUPPORT" != "$OUT/support" ] || [ -f "$OUT/ready" ]')
         stub(probe / "guard-focus.sh", '[ "$FAULT" != focus ]')
         stub(probe / "cleanup-windows.sh", '[ "$3" = --processes-only ]')
-        stub(probe / "bin/tissrc", 'echo "current cn.jokerhub.inputmethod.Lampyris.default"')
-        stub(cli, 'read -r _ key value; echo "已设置 $key = $value"')
+        stub(probe / "bin/session", r"""
+locked=false
+if [ "$FAULT" = locked ]; then locked=true; fi
+if [ "$FAULT" = relocked ] && [ -f "$HOME/created" ]; then locked=true; fi
+printf '{"locked":%s,"on_console":true}\n' "$locked"
+""")
+        stub(probe / "bin/tissrc", r"""
+if [ "$1" = select ]; then echo "$2" > "$HOME/restored"; exit 0; fi
+if [ ! -f "$HOME/host" ] || [ -f "$HOME/restored" ]; then
+    echo "current com.apple.keylayout.ABC"
+else
+    echo "current cn.jokerhub.inputmethod.Lampyris.default"
+fi
+""")
+        stub(cli, r"""
+[ "$1" = --config ] && [ "$2" = "$OUT/support/config.toml" ] || exit 1
+read -r _ key value
+if [ "$FAULT" != seed ]; then echo "$key = $value" >> "$2"; fi
+echo "已设置 $key = $value"
+""")
         stub(tools / "osascript", r"""
 if [ "$1" = -e ]; then
     [[ "$2" = *"id of front window"*"AXFocusedUIElement"*"unix id"* ]] || exit 1
@@ -123,6 +142,7 @@ if [ "$FAULT" = wrong ] && [ ! -f "$HOME/en" ]; then
         'zhongguo ') text=$'中国\n' ;;
         'jgh ') text=$'是\n多' ;;
         cg=1) text=骊 ;;
+        'beijing;opt+2;[') text=北 ;;
         'nihao nihao nihao nihao wqiy') text=你好你好你好你好 ;;
     esac
 fi
@@ -133,9 +153,11 @@ echo "posted to $1"
     def probe_run(self, fault="", code=0):
         home = self.home
         out = home / ("out-" + fault)
+        for name in ("host", "restored"):
+            (home / name).unlink(missing_ok=True)
         result = subprocess.run(
             ["/bin/bash", self.probe / "quality-samples.sh"], cwd=home,
-            env=dict(PATH=str(home / "bin"), HOME=str(home), OUT=str(out), FAULT=fault),
+            env=dict(PATH=str(home / "bin"), HOME=str(home), OUT=str(out), FAULT=fault, LANG="en_US.UTF-8"),
             capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
@@ -179,6 +201,38 @@ printf '{"text":"%s","current_source":"%s"}\n' "$text" "$3"
                 for name in ("Shift 切回中文", "⌥M 模式循环"):
                     self.assertRegex(result.stdout, rf"(?m)^{name} +FAIL")
 
+    def test_partial_delivery_never_replays_or_accepts_early_output(self):
+        home = self.home
+        tools = home / "bin"
+        shutil.copy(PROBE / "type-session.sh", self.probe)
+        stub(tools / "open")
+        stub(tools / "pgrep", "echo 123")
+        stub(tools / "mktemp", 'echo "$HOME/report"')
+        stub(tools / "sleep", "/bin/sleep 0.02")
+        stub(self.probe / "cleanup-windows.sh")
+        stub(self.probe / "bin/keytopid", r"""
+[ "$2" != ctrl ] || exit 0
+echo "$2" >> "$HOME/sent"
+if [ "$FAULT" = before ] && [ ! -f "$HOME/retry" ]; then
+    : > "$HOME/retry"
+    exit 3
+fi
+[ "$FAULT" != partial ] || exit 5
+echo '{"text":"你","keys_seen":4}' > "$HOME/report"
+if [ "$FAULT" = early ]; then exit 5; fi
+""")
+        for fault, code, count in [("partial", 78, 1), ("early", 78, 1), ("before", 0, 2)]:
+            with self.subTest(fault=fault):
+                (home / "sent").unlink(missing_ok=True)
+                result = subprocess.run(
+                    ["/bin/sh", self.probe / "type-session.sh", "wqiy"],
+                    env=dict(PATH=str(tools), HOME=str(home), FAULT=fault),
+                    capture_output=True, text=True, timeout=6)
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                self.assertEqual((home / "sent").read_text().splitlines(), ["wqiy"] * count)
+                if code == 0:
+                    self.assertEqual(json.loads(result.stdout)["text"], "你")
+
     def test_full_stops_before_memory_when_quality_blocked(self):
         stub(self.probe / "acceptance-auto.sh")
         stub(self.probe / "quality-samples.sh", "exit 78")
@@ -194,18 +248,21 @@ printf '{"text":"%s","current_source":"%s"}\n' "$text" "$3"
 
     def test_all_samples(self):
         report = json.loads(self.probe_run().splitlines()[-1])
+        self.assertEqual((self.home / "restored").read_text().strip(), "com.apple.keylayout.ABC")
         self.assertEqual((report["total"], report["failed"], report["blocked"], report["result"]),
                          (33, 0, 0, "PASS"))
 
     def test_wrong_full_text_and_disabled_paging_fail(self):
         output = self.probe_run("wrong", 1)
+        self.assertRegex(output, r"(?m)^高亮词取首字 +FAIL +期望「背」，实得「北」$")
+        self.assertEqual(json.loads(output.splitlines()[-1])["total"], 33)
         for name in ("五笔四码自动上屏", "五笔一级简码", "混输拼音兜底（两字）", "中文标点句号",
                      "全拼双字词", "三级简码", "组合态翻页选词", "长文本不丢字", "撤销回到空态", "失焦再回来不丢字"):
             self.assertRegex(output, rf"(?m)^{name} +FAIL")
         self.assertEqual(json.loads(output.splitlines()[-1])["result"], "FAIL")
 
     def test_no_keys_without_focus_or_identity(self):
-        for fault in ("focus", "identity"):
+        for fault in ("focus", "identity", "relocked"):
             with self.subTest(fault=fault):
                 self.probe_run(fault, 78)
                 self.assertFalse((self.home / "keys").exists())
@@ -214,6 +271,16 @@ printf '{"text":"%s","current_source":"%s"}\n' "$text" "$3"
         for fault in ("skip", "delivery", "source", "close", "restore", "undo"):
             with self.subTest(fault=fault):
                 self.probe_run(fault, 78)
+
+    def test_locked_console_does_not_restart_host(self):
+        self.probe_run("locked", 78)
+        self.assertFalse((self.home / "host").exists())
+        self.assertFalse((self.home / "out-locked/support").exists())
+
+    def test_missing_seed_blocks_before_restart(self):
+        self.probe_run("seed", 78)
+        for marker in ("host", "keys", "out-seed/ready"):
+            self.assertFalse((self.home / marker).exists())
 
     def test_stale_support_rejected_before_typing(self):
         (self.home / "out-stale/support").mkdir(parents=True)

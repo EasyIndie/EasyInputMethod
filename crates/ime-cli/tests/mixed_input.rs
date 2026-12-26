@@ -139,3 +139,38 @@ fn quality_samples_commit_the_entire_expected_text() {
         assert!(!s.composing(), "{keys}");
     }
 }
+
+#[test]
+fn pinyin_schemes_and_fuzzy_options_do_not_leak_between_modes() {
+    for tier in ["core", "extended"] {
+        let mut s = mixed(tier);
+        s.set_mode(InputMode::PinyinOnly);
+        let mut options = EngineOptions {
+            auto_commit: true,
+            z_wildcard: true,
+            double_pinyin: true,
+            fuzzy: false,
+        };
+        s.configure_engines(&options);
+        compose(&mut s, "nihc");
+        commit(&mut s, ' ', "你好");
+        options.double_pinyin = false;
+        for fuzzy in [false, true, false] {
+            options.fuzzy = fuzzy;
+            s.configure_engines(&options);
+            compose(&mut s, "zhang");
+            let exact = &s.candidates()[0];
+            assert!(!exact.is_fuzzy);
+            let mut saw_fuzzy = false;
+            for _ in 0..s.page_count() {
+                saw_fuzzy |= s.candidates().iter().any(|item| item.is_fuzzy);
+                s.page(1);
+            }
+            assert_eq!(saw_fuzzy, fuzzy, "{tier}");
+            s.cancel();
+        }
+        s.set_mode(InputMode::Mixed);
+        compose(&mut s, "nihao");
+        commit(&mut s, ' ', "你好");
+    }
+}

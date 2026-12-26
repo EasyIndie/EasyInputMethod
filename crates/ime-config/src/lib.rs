@@ -717,9 +717,20 @@ mod tests {
             "comment not refreshed: {updated}"
         );
         assert!(
-            !updated.contains("临时切换"),
+            !updated.contains("临时切换") && !updated.contains("布尔值"),
             "stale comment kept: {updated}"
         );
+    }
+
+    #[test]
+    fn dictionary_hint_explains_the_extra_keystroke_before_memory_cost() {
+        let hint = schema()
+            .iter()
+            .find(|s| s.key == "dict.extended")
+            .unwrap()
+            .doc_zh;
+        assert!(hint.contains("wqiy"));
+        assert!(hint.find("空格").unwrap() < hint.find("MiB").unwrap());
     }
 
     #[test]

@@ -46,6 +46,18 @@ let caret = NSRect(x: 16, y: 20, width: 2, height: 20)
 let area = NSRect(x: 0, y: 0, width: 320, height: 300)
 let values = [ImeCandidate(text: "你", code: "wq", source: .codeTable, isPrefix: false),
               ImeCandidate(text: "尼", code: "ni", source: .pinyin, isPrefix: false)]
+let markerWindow = CandidateWindow()
+for count in [3, 7, 9] {
+    let mixed = [values[0]] + Array(repeating: values[1], count: count - 1)
+    markerWindow.update(candidates: mixed, selectedIndex: 1, input: "ni")
+    guard markerWindow.pinyinStartForTesting == 1, markerWindow.displayedCandidateTexts[1] == "2 尼"
+        else { fail("mixed marker must leave ordinal and body unchanged") }
+    for single in values {
+        markerWindow.update(candidates: Array(repeating: single, count: count), input: "ni")
+        guard markerWindow.pinyinStartForTesting == nil else { fail("source marker leaked across pages") }
+    }
+}
+markerWindow.hide()
 window.update(candidates: values, input: "wq", hint: "键位提示：W 人 · Q 金")
 window.layout(at: caret, within: area)
 guard !window.permitsKeyboardFocusForTesting, area.contains(window.frame),
@@ -255,11 +267,12 @@ guard let focusedSession = ImeSession(
     let second = CandidateWindow.previewIndex(for: optionTwo)
 else { fail("highlight fixture") }
 focusedSession.setMode("mixed")
-for (key, expected) in [(91, "背"), (93, "景"), (93, "京"), (32, "背景")] {
+for (key, expected, useArrow) in [(91, "背", true), (91, "背", false), (93, "景", false),
+                                  (93, "京", false), (32, "背景", false)] {
     for letter in "beijing".utf8 { _ = navigation.feed(UInt32(letter), to: focusedSession) }
     guard focusedSession.candidates(limit: 2).map(\.text) == ["北京", "背景"] else { fail("focus order") }
-    if expected == "背" { navigation.move(1, count: 2) }
-    if expected == "景" || expected == "背景" { navigation.select(second, count: 2) }
+    if useArrow { navigation.move(1, count: 2) }
+    else if expected != "京" { navigation.select(second, count: 2) }
     guard case .committed(let text) = navigation.feed(UInt32(key), to: focusedSession),
           text == expected, navigation.index == 0, !focusedSession.isComposing
     else { fail("selection must follow keyboard focus once: " + expected) }

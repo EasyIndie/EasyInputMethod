@@ -26,10 +26,10 @@ make -C tools/macos-probe        # 产物在 tools/macos-probe/bin/
 | `windows` | 列出 Lampyris 的窗口标题 |
 | `axfocus` | 读取前台应用焦点元素的角色/文本（跨客户端回读，报告189） |
 | `imetype --source <id> --keys <串> --settle <秒> [--out <json>]` | **自建窗口 + 进程内切源 + 合成按键 + 回读文本**，用于自动化「键入路径」验收（报告188） |
-| `keytopid <pid> <按键串> [保持ms] [间隔ms] [--hid]` | 投递合成按键；`;` 分隔，支持普通字符、`opt+f`/`cmd+s`、单独修饰键 `shift`，以及发真正 `flagsChanged` 的 `shiftc`/`optc`/`ctrlc`/`cmdc`（报告188/190）；另有命名键 `left/right/up/down/esc/tab/return/delete/space`（组合键同样支持，如 `ctrl+right`；报告203/204，**别写成裸 `right`——那会被当成字母打进去**）。`--hid` 面向当前前台应用，且会先校验目标 PID 就是前台 |
+| `keytopid <pid> <按键串> [保持ms] [间隔ms] [--hid]` | 投递合成按键；`;` 分隔，支持普通字符、`opt+f`/`cmd+s`、单独修饰键 `shift`，以及发真正 `flagsChanged` 的 `shiftc`/`optc`/`ctrlc`/`cmdc`（报告188/190）；另有命名键 `left/right/up/down/esc/tab/return/delete/space`（例如 `right` 表示右箭头，`ctrl+right` 表示组合键）。`--hid` 每次按下前校验前台进程。首次投递前失焦返回 3，中途失焦返回 5 并停止，不重播已发按键。无法识别的键返回 2 |
 | `imetype --keys <串> --self-post` | **只做文本插入压测，不要用来量输入法延迟**：进程内合成事件进不了 `NSTextInputContext`，`has_non_ascii=false`、`keys_seen=0`（报告229） |
 | `imetype`（HID 模式）+ `keytopid` | 计时点落在 `NSTextInputClient` 回调（`setMarkedText`/`insertText`），输出 `latency_ms`/`latencies_ms` = 按键到达 → 输入法交回 UI；`type-session.sh` 已封装（报告229） |
-| `perf-session.sh` | 键入延迟 + 稳定态内存 + 网络采样，输出 JSON 并按阈值判定。**三段覆盖**：`basic`（词句）、`long-code`（长编码/四码字）、`paging`（翻页）；可用 `SEGMENTS='名|按键;名|按键'` 覆写。门禁：`THRESHOLD_MS`=稳态 p95、`RSS_LIMIT_MB`=增长上限、`FOOTPRINT_HARD_MB`=vmmap footprint 绝对硬顶（报告198/251） |
+| `perf-session.sh` | 键入延迟 + 稳定态内存 + 网络采样，输出 JSON 并按阈值判定。默认 6 段覆盖词句、长码、组合态翻页、连续通配、zh 长拼和 Esc 重打。分段列冷首键、稳态 p95、p99 和最大值，失焦、缺轮或资源取证不完整会阻断；可用 `SEGMENTS='名|按键;名|按键'` 覆写。门禁：`THRESHOLD_MS`=稳态 p95、`RSS_LIMIT_MB`=增长上限、`FOOTPRINT_HARD_MB`=vmmap footprint 绝对硬顶（报告198/251） |
 | `soak-session.sh` | 久用验收：连续键入 `MINUTES` 分钟（发布候选用 `MINUTES=30`），采样网络/RSS/footprint，重启宿主核对词库；绝对硬顶用 **footprint**（`FOOTPRINT_HARD_MB`，报告251） |
 | `memory-gate.sh` | **ADR-263 的 30MB 门禁**：重启宿主 → marker → 冷态/首键后/六词后/静置 8s 四点采 `vmmap`，判定 physical footprint 与私有已提交同时 ≤30MiB（`ROUNDS` 默认 3，报告199） |
 | `acceptance-auto.sh` | 一键跑热键、上屏、性能/网络；`make macos-auto-acceptance` 即调用它（`FAST=1` 迭代档）。2026-11-14 起不再跑第三方客户端矩阵 |
@@ -59,7 +59,8 @@ IME 协议路径由自建 `lampyris-imetype.app` 覆盖。
 ### 输入质量验收（ADR-414）
 
 - 离线先跑 `cargo test -p ime-cli --test mixed_input` 和 `python3 platforms/macos/tests/test-quality-samples.py`。前者使用随仓词表，后者在临时目录替代系统命令，给真实脚本注入截断、错页、失焦等反例。两者都不能代替实机结论。
-- 实机运行 `./tools/macos-probe/quality-samples.sh` 前先构建探针和 release 版 ime-cli，并取得重启宿主、切源和键入授权。每轮使用新的 OUT，默认隔离根、核心表、混输、每页 7 项。`ISOLATE=0` 会写真实数据，不能作为默认基线。
+- 实机运行 `./tools/macos-probe/quality-samples.sh` 前先构建探针和 release 版 ime-cli，并取得重启宿主、切源和键入授权。每轮使用新的 OUT，默认用 ime-cli 初始化隔离根，采用核心表、混输、每页 7 项。启动前及每组样本发键前检查本机图形会话，结束时恢复并检查原输入源。`ISOLATE=0` 会写真实数据，不能作为默认基线。
+- 先预检再归位。TextEdit 冷启动可以复用本次启动创建的空白窗口，已运行时排除已有窗口，仍需校验文件路径及焦点。正文不符逐条报告并继续，取证中断时退出 78，不能沿用前一轮计数。
 - 33 项逐条检查完整正文。一级简码 `r` 加空格得「的」，`cg1` 得「骊」，`cg=1` 得「马到成功」。连续四次 `nihao` 加空格，最后输入 `wqiy`，必须恰好得到「你好你好你好你好你」。日期、时间、星期只接受键入前后对应的本地值。
 - 正文不符记 FAIL，退出 1。身份、焦点、发键、回读或清场无法确认时以 78 阻断。撤销必须先读到「你」，再成功读到空正文。仅在样本与清场都成功时报告 PASS。完整流程遇阻停止，避免继续重启宿主。
 
@@ -92,7 +93,7 @@ IME 协议路径由自建 `lampyris-imetype.app` 覆盖。
 
 **内存只看稳态**：宿主 RSS 会在 3–58 MiB 间上下波动（页面回收/首次触碰），阈值只对尾部均值生效；重启后立刻读数会偏高 10 倍。
 
-**RSS 绝对值不可跨 macOS 版本比较**（报告198/229/251）：`ps rss` 计入共享库/映射文件页，macOS 27 上同一宿主 footprint 33 MiB 而 rss 95 MiB，`RSS_HARD_MB=96` 已贴近误判边缘。2026-11-06 起绝对硬顶统一改用 `vmmap` 的 **physical footprint**（`FOOTPRINT_HARD_MB`，默认 40），rss 只作参考；泄漏信号仍看相对热身段的增长。
+**RSS 绝对值不可跨 macOS 版本比较**（报告198/229/251）：`ps rss` 计入共享库/映射文件页，macOS 27 上同一宿主 footprint 33 MiB 而 rss 95 MiB，`RSS_HARD_MB=96` 已贴近误判边缘。2026-11-06 起绝对硬顶统一改用 `vmmap` 的 **physical footprint**（`FOOTPRINT_HARD_MB`，默认 44 MiB，仅冷启动窗口判定），rss 只作参考；泄漏信号仍看相对热身段的增长。
 规格里的 **`常驻内存 ≤30MB`（ADR-263）是另一套口径**：新启动宿主上 `vmmap` 的 physical footprint 与私有已提交同时 ≤30MiB，由 `tools/macos-probe/memory-gate.sh`（报告199）或 `platforms/macos/tests/run-imk-acceptance.sh` ⑪ 判定，不能拿探针 RSS 顶替。
 
 **AX 坐标以主屏左上角为原点、y 向下**（其他屏可为负）；`NSScreen.frame` 是 y 向上的 AppKit 坐标，换算用**主屏高度**而不是包围盒高度（报告202 踩过）。
