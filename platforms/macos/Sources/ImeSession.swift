@@ -159,6 +159,43 @@ final class ImeSession {
         self.handle = created
     }
 
+    /// Try a complete tier at a time. Never discard a working session for sample data.
+    static func load(resources: URL?, extended: Bool, keeping previous: ImeSession? = nil)
+        -> (session: ImeSession?, warning: String?) {
+        func fallback(_ reason: String) -> (ImeSession?, String) {
+            if let previous { return (previous, reason + "，已保留当前词库") }
+            return (sample(), reason + "，已回退内置样本")
+        }
+        guard let resources else { return fallback("找不到应用资源目录") }
+        func file(_ name: String) -> String? {
+            let path = resources.appendingPathComponent(name + ".tsv").path
+            return FileManager.default.fileExists(atPath: path) ? path : nil
+        }
+        let chars = file("pinyin-chars")
+        var warning: String?
+        if extended {
+            if let wubi = file("wubi86-extended"), let words = file("pinyin-extended"), let chars {
+                if let loaded = ImeSession(wubiPath: wubi, pinyinCharsPath: chars, pinyinWordsPath: words) {
+                    return (loaded, nil)
+                }
+                warning = "扩展词库损坏、为空或无法读取，已回退核心词库"
+            } else {
+                warning = "扩展词库文件缺失，已回退核心词库"
+            }
+        }
+        guard let wubi = file("wubi86-core") else { return fallback("缺少核心五笔码表") }
+        let words = chars == nil ? nil : file("pinyin-core")
+        if chars == nil {
+            warning = "缺少拼音字表，混输的拼音兜底不可用"
+        } else if words == nil {
+            warning = "缺少拼音词表，拼音词组及简拼不可用"
+        }
+        if previous != nil && (chars == nil || words == nil) { return fallback("核心拼音数据不完整") }
+        guard let core = ImeSession(wubiPath: wubi, pinyinCharsPath: chars, pinyinWordsPath: words)
+        else { return fallback("核心码表或拼音数据损坏、为空或无法读取") }
+        return (core, warning)
+    }
+
     /// 内置样本引擎（数据文件缺失时的兜底，保证宿主仍可启动）。
     static func sample() -> ImeSession? {
         guard let handle = ime_session_new() else { return nil }

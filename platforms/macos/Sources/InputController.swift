@@ -143,56 +143,16 @@ final class LampyrisInputController: IMKInputController {
         clearMarked(textClient)
     }
 
-    /// 装配会话：优先真实数据文件，失败回退内置样本；再套用配置（ADR-063）。
-    /// 扩展词库（U2-3）只在开关打开且两份扩展文件都存在时整体替换核心档，避免半套数据。
+    /// Switch dictionaries only when idle. Keep the current session if both tiers fail.
     private func makeSession() -> ImeSession? {
-        var session: ImeSession?
-        var failure: String?
-        var tierError: String?
-        let extended = ImeConfig.bool("dict.extended")
-        requestedExtendedDictionary = extended
-        if let resources = Bundle.main.resourceURL {
-            let fm = FileManager.default
-            var wubi = resources.appendingPathComponent("wubi86-core.tsv")
-            var words = resources.appendingPathComponent("pinyin-core.tsv")
-            if extended {
-                let extWubi = resources.appendingPathComponent("wubi86-extended.tsv")
-                let extWords = resources.appendingPathComponent("pinyin-extended.tsv")
-                if fm.fileExists(atPath: extWubi.path), fm.fileExists(atPath: extWords.path) {
-                    wubi = extWubi
-                    words = extWords
-                } else {
-                    tierError = "扩展词库文件缺失，已回退核心词库：\(extWubi.path) / \(extWords.path)"
-                }
-            }
-            let chars = resources.appendingPathComponent("pinyin-chars.tsv")
-            if fm.fileExists(atPath: wubi.path) {
-                let charsPath = fm.fileExists(atPath: chars.path) ? chars.path : nil
-                let wordsPath =
-                    (charsPath != nil && fm.fileExists(atPath: words.path)) ? words.path : nil
-                session = ImeSession(
-                    wubiPath: wubi.path, pinyinCharsPath: charsPath, pinyinWordsPath: wordsPath)
-                if session == nil {
-                    failure = "码表或拼音数据损坏、为空或无法读取，请重新安装完整包：\(resources.path)"
-                } else if charsPath == nil {
-                    failure = "缺少拼音字表，混输的拼音兜底不可用：\(chars.path)"
-                } else if wordsPath == nil {
-                    failure = "缺少拼音词表，拼音词组及简拼不可用：\(words.path)"
-                }
-            } else {
-                failure = "缺少码表：\(wubi.path)"
-            }
-            let variant = resources.appendingPathComponent("variant-s2t.tsv").path
-            if let s = session {
-                _ = s.setVariantData(variant)
-            }
-        } else {
-            failure = "找不到应用资源目录，无法加载数据文件"
-        }
-        dataLoadError = failure ?? tierError
-        if session == nil {
-            NSLog("萤火虫：\(failure ?? "数据加载失败")，回退内置样本引擎")
-            session = ImeSession.sample()
+        requestedExtendedDictionary = ImeConfig.bool("dict.extended")
+        let resources = Bundle.main.resourceURL
+        let loaded = ImeSession.load(resources: resources, extended: requestedExtendedDictionary,
+                                     keeping: self.session)
+        dataLoadError = loaded.warning
+        let session = loaded.session
+        if let resources, session !== self.session {
+            _ = session?.setVariantData(resources.appendingPathComponent("variant-s2t.tsv").path)
         }
         if let mode = ImeConfig.string("mode") {
             session?.setMode(mode)
