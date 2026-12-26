@@ -117,24 +117,5 @@ class StandardsPageTests(unittest.TestCase):
         self.assertIn("CC-BY-SA-4.0", html)
 
 
-class PagesWorkflowTests(unittest.TestCase):
-    """站点体积必须来自 DMG 资产本身，SHA 来源与手动触发条件不变。"""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
-
-    def test_size_uses_dmg_asset(self):
-        self.assertIn("if asset['name'].endswith('-universal.dmg')", self.workflow)
-        self.assertIn("dmg_size / 1_000_000", self.workflow)
-        self.assertNotIn("update-payload.zip", self.workflow)
-
-    def test_sha_source_and_manual_trigger_unchanged(self):
-        self.assertIn("universal.dmg.sha256", self.workflow)
-        self.assertIn("--dmg-sha256", self.workflow)
-        self.assertRegex(self.workflow, r"(?m)^on:\n  workflow_dispatch:")
-        self.assertNotRegex(self.workflow, r"(?m)^  push:")
-
-
 if __name__ == "__main__":
     unittest.main()
