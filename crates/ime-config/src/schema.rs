@@ -152,7 +152,7 @@ pub static SCHEMA: &[OptionSpec] = &[
         enum_labels_zh: &[],
         default: "true",
         title_zh: "方括号以词定字",
-        doc_zh: "组合态下 [ 取首选词的第一个字、] 取最后一个字；首选是单字时仍输出标点",
+        doc_zh: "组合态下 [ 取键盘高亮词的首字、] 取末字；未移动时取首选，高亮为单字时仍输出标点",
         scope: Scope::CandidateWindow,
     },
     OptionSpec {

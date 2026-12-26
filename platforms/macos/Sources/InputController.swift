@@ -406,7 +406,6 @@ final class LampyrisInputController: IMKInputController {
             if !raw.isEmpty {
                 clearMarked(client)
                 client.insertText(raw, replacementRange: NSRange(location: NSNotFound, length: 0))
-                if Self.hudDiagEnabled { Self.hudDiag("toggle-english committed raw=\(raw)") }
             }
             session.reset()
         }
@@ -438,19 +437,13 @@ final class LampyrisInputController: IMKInputController {
         // 只有会话仍在组合、候选窗会保留时才内联；宽度/模式/中英会 cancel 组合，
         // 这类切换必须走 HUD，否则候选窗随即关闭、用户什么都看不到。
         if let window = candidateWindow, window.isVisible, session?.isComposing == true {
-            if Self.hudDiagEnabled {
-                Self.hudDiag("feedback msg=\(message) branch=chip visible=true composing=true")
-            }
+            ImeDiag.log(.inlineStatus)
             window.updateStatus(candidateStatus())
             window.refreshLayout()
             return
         }
         let caret = hudCaretRect()
-        if Self.hudDiagEnabled {
-            Self.hudDiag("feedback msg=\(message) branch=hud visible="
-                + "\(candidateWindow?.isVisible ?? false) composing=\(session?.isComposing ?? false) "
-                + "caret=\(caret.map(NSStringFromRect) ?? "nil")")
-        }
+        ImeDiag.log(.hud(caret))
         StateHUDController.shared.show(message, caret: caret)
     }
 
@@ -473,13 +466,6 @@ final class LampyrisInputController: IMKInputController {
         let length = max(0, client.length())
         let selection = client.selectedRange()
         let bundle = client.bundleIdentifier() ?? ""
-        if Self.hudDiagEnabled {
-            Self.hudDiag("hud client=\(bundle) frontmost="
-                + "\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil") "
-                + "len=\(length) sel=\(selection.location)")
-        }
-        let windowLevel = client.windowLevel()
-        let diag = Self.hudDiagEnabled
         let startIndex = Self.caretLookupIndex(
             selectionLocation: selection.location, length: length)
         guard let rect = StateHUDCaretResolver.resolve(
@@ -489,7 +475,7 @@ final class LampyrisInputController: IMKInputController {
             lineRect: { index in
                 var rect = NSRect.zero
                 _ = client.attributes(forCharacterIndex: index, lineHeightRectangle: &rect)
-                if diag { Self.hudDiag("line\(index)=\(NSStringFromRect(rect))") }
+                ImeDiag.log(.line(rect))
                 return rect
             },
             firstRect: { index in
@@ -497,28 +483,21 @@ final class LampyrisInputController: IMKInputController {
                 let rect = client.firstRect(
                     forCharacterRange: NSRange(location: index, length: 0),
                     actualRange: &actual)
-                if diag { Self.hudDiag("first\(index)=\(NSStringFromRect(rect))") }
+                ImeDiag.log(.first(rect))
                 return rect
             })
         else {
-            if diag {
-                Self.hudDiag("drop: 两趟都拿不到有效光标 bundle=\(bundle) len=\(length) "
-                    + "sel=\(selection.location)")
-            }
+            ImeDiag.log(.missingCaret)
             return nil
         }
-        if diag {
-            Self.hudDiag("pick bundle=\(bundle) len=\(length) sel=\(selection.location) "
-                + "level=\(windowLevel) rect=\(NSStringFromRect(rect))")
-        }
         guard StateHUDLayout.isOnScreen(caret: rect, screens: NSScreen.screens.map(\.frame)) else {
-            if diag { Self.hudDiag("drop: 光标不在任何屏幕内 rect=\(NSStringFromRect(rect))") }
+            ImeDiag.log(.offscreen(rect))
             return nil
         }
         // 桌面/图标视图会给出一个“伪光标”，它只落在桌面层窗口里（层号极大且为负），
         // 真输入框（含 Finder 搜索框、空文档）都在应用的普通窗口里（层号 >= 0）。报告 096。
         guard Self.caretInsideAppWindow(rect, bundle: bundle) else {
-            if diag { Self.hudDiag("drop: caret not inside app window") }
+            ImeDiag.log(.outsideWindow)
             return nil
         }
         return rect
@@ -552,12 +531,6 @@ final class LampyrisInputController: IMKInputController {
         let primary = NSScreen.screens.first { $0.frame.origin == .zero } ?? NSScreen.main
         return primary?.frame.maxY
     }
-
-    /// 诊断开关（默认关闭）：`launchctl setenv LAMPYRIS_HUD_DIAG 1` 后重启宿主，
-    /// 光标矩形解析过程写入 `$TMPDIR/lampyris-hud-diag.log`，用于真机定位 HUD 偏移。
-    static var hudDiagEnabled: Bool { ImeDiag.enabled }
-
-    static func hudDiag(_ message: String) { ImeDiag.log(message) }
 
     private func candidateStatus() -> CandidateStatus {
         CandidateStatus(
@@ -661,7 +634,6 @@ final class LampyrisInputController: IMKInputController {
             return true
         }
         if session.matches("hotkey.open_practice", event) {
-            if Self.hudDiagEnabled { Self.hudDiag("practice open") }
             PracticeWindow.shared.show()
             return true
         }
@@ -705,10 +677,6 @@ final class LampyrisInputController: IMKInputController {
     override func inputText(_ string: String!, client sender: Any!) -> Bool {
         // 某些客户端在未组合态把按键走 inputText 而不是 handle；首次指南两条路径都触发。
         DispatchQueue.main.async { Onboarding.presentIfNeeded() }
-        if Self.hudDiagEnabled {
-            let event = NSApp.currentEvent
-            Self.hudDiag("inputText text=\(string ?? "-") event=\(event.map { "\($0.type.rawValue):\($0.characters ?? "-")" } ?? "nil")")
-        }
         if let event = NSApp.currentEvent, event.type == .keyDown, handleHotkey(event, sender: sender) {
             return true
         }
@@ -938,7 +906,6 @@ final class LampyrisInputController: IMKInputController {
                     if let raw = pendingRaw, !raw.isEmpty, let client {
                         client.insertText(raw,
                             replacementRange: NSRange(location: NSNotFound, length: 0))
-                        if Self.hudDiagEnabled { Self.hudDiag("shift committed raw=\(raw)") }
                     }
                     candidateWindow?.hide()
                     rememberLanguage()
@@ -954,11 +921,6 @@ final class LampyrisInputController: IMKInputController {
                 finishComposition(activeClient ?? (sender as? IMKTextInput))
             }
             return false
-        }
-        if Self.hudDiagEnabled, event.type == .keyDown, event.modifierFlags.contains(.option) {
-            Self.hudDiag("keydown chars=\(event.characters ?? "-") ignore=\(event.charactersIgnoringModifiers ?? "-")"
-                + " flags=\(event.modifierFlags.rawValue) learning="
-                + "\(session?.matches("hotkey.toggle_wubi_learning", event) ?? false)")
         }
         if event.type == .keyDown, handleHotkey(event, sender: sender) { return true }
         guard event.type == .keyDown, let session, let client = sender as? IMKTextInput else {
@@ -1037,33 +999,19 @@ final class LampyrisInputController: IMKInputController {
             return true
         }
 
-        if session.isComposing, event.keyCode == 49, candidateSelection.index > 0 {
-            let offered = session.candidates(limit: candidateCount)
-            if let text = session.select(candidateSelection.index) {
-                commit(text, to: client)
-                candidateSelection.reset()
-                refreshAfterSelection(client, session: session)
-                recordWeakChar(for: text, offered: offered)
-                return true
-            }
-        }
-
         let codepoint = feedCodepoint(scalar, shift: flags.contains(.shift), session: session)
         guard let codepoint else { return false }
 
-        candidateSelection.reset()
         // 上屏前先记下「此刻给出的候选」：上屏后据此判断选中的是不是拼音候选（ADR-335）。
         // 字母键只会继续组合、不会选词，不取；其余键才可能上屏，此时多取一次本页候选（至多 9 条）。
         let isLetter = scalar.isASCII && scalar.properties.isAlphabetic
         let offered = session.isComposing && !isLetter ? session.candidates(limit: candidateCount) : []
         let trace = PerfTrace.shared.begin()
-        // 方向键移动过高亮时，`[` / `]` 要按高亮项取字（ADR-327）。
-        session.setHighlight(candidateSelection.index)
         // 日期/时间候选需要当下的本地时间；双拼与五笔模式不生成（ADR-342）。
         if session.mode != "wubi" {
             session.setNow(Int64(Date().timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT())))
         }
-        let outcome = session.feed(codepoint)
+        let outcome = candidateSelection.feed(codepoint, to: session)
         let engineStamp = PerfTrace.shared.stamp()
         switch outcome {
         case .consumed:
@@ -1139,10 +1087,7 @@ final class LampyrisInputController: IMKInputController {
         }
         guard let word = autoPhrase.record(text, at: Date()) else { return }
         guard let code = AutoPhraseRule.phraseCode(word), let session else { return }
-        let result = session.addWord(scheme: "wubi", code: code, text: word)
-        if result != IME_OK, Self.hudDiagEnabled {
-            Self.hudDiag("auto-phrase skip=\(result) word=\(word) code=\(code)")
-        }
+        _ = session.addWord(scheme: "wubi", code: code, text: word)
     }
 
     /// 薄弱字清单（ADR-335，默认关）：有五笔码却靠拼音打出来的单字，留给练习多出几次。
@@ -1252,7 +1197,7 @@ final class LampyrisInputController: IMKInputController {
     ///
     /// 走与 HUD 同一套两趟解析（报告094/095）：`attributes` 在文末与长文本里常返回零矩形，
     /// 只调一次就会静默退回鼠标位置——候选窗于是停在鼠标旁边而不是插入点（报告216 §11.1）。
-    /// 只有两趟都拿不到**且**不在屏内时才退回鼠标，并把过程写进 `LAMPYRIS_HUD_DIAG` 日志。
+    /// 优先复用有效插入点，最后才退回鼠标位置。
     private func caretRect(_ client: IMKTextInput) -> NSRect {
         let selection = client.selectedRange()
         let length = client.length()
@@ -1276,10 +1221,7 @@ final class LampyrisInputController: IMKInputController {
         let choice = CaretPlacement.fallback(current: valid, previous: lastCaretRect,
                                              mouse: NSEvent.mouseLocation)
         if choice.source == .resolved { lastCaretRect = choice.rect }
-        if Self.hudDiagEnabled, choice.source != .resolved {
-            Self.hudDiag("caret fallback=\(choice.source.rawValue) selection=\(selection.location)/"
-                + "\(length) resolved=\(String(describing: resolved))")
-        }
+        if choice.source != .resolved { ImeDiag.log(.fallback(choice.rect)) }
         return choice.rect
     }
 }

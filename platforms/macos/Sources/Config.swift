@@ -38,30 +38,18 @@ enum ImePaths {
     }
 }
 
-/// 诊断日志（默认关闭）。报告 219/220：宿主由 launchd 拉起，`launchctl setenv` 不总能传进来，
-/// 所以除环境变量外还认文件开关 `~/Library/Application Support/Lampyris/hud-diag`。
-///
-/// 报告 333：候选窗不再只是「画在光标旁边」，还要报告它是被 orderFront 了、落在哪块屏、
-/// 在不在当前 Space——否则「候选框不显示」只能靠人眼看截图猜。输出沿用既有的
-/// `$TMPDIR/lampyris-hud-diag.log`，探针与报告 216/219 的取数方式不变。
+/// Layout-only events. A production build has no diagnostic sink (ADR-411).
 enum ImeDiag {
-    static var enabled: Bool {
-        if ProcessInfo.processInfo.environment["LAMPYRIS_HUD_DIAG"] != nil { return true }
-        let marker = ImePaths.supportDirectory()?.appendingPathComponent("hud-diag")
-        return marker.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-    }
+    case inlineStatus, missingCaret, outsideWindow, emptyPanel, hidden
+    case hud(NSRect?), line(NSRect), first(NSRect), offscreen(NSRect), fallback(NSRect)
+    case shown(caret: NSRect, area: NSRect, frame: NSRect, visible: Bool, activeSpace: Bool)
+    case invalidated(empty: Bool, stays: Bool, activeSpace: Bool)
 
-    static func log(_ message: String) {
-        guard enabled else { return }
-        let path = NSTemporaryDirectory() + "lampyris-hud-diag.log"
-        let line = "[hud] " + message + "\n"
-        if let handle = FileHandle(forWritingAtPath: path) {
-            handle.seekToEndOfFile()
-            handle.write(Data(line.utf8))
-            try? handle.close()
-        } else {
-            try? line.write(toFile: path, atomically: true, encoding: .utf8)
-        }
+    static func log(_ event: @autoclosure () -> ImeDiag) {
+        #if LAMPYRIS_LAYOUT_DIAGNOSTICS
+        guard ProcessInfo.processInfo.environment["LAMPYRIS_HUD_DIAG"] == "1" else { return }
+        try? FileHandle.standardError.write(contentsOf: Data("[hud] \(event())\n".utf8))
+        #endif
     }
 }
 

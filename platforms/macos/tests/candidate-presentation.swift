@@ -5,6 +5,21 @@ func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data(("FAIL: " + message + "\n").utf8))
     exit(1)
 }
+if CommandLine.arguments.contains("--layout-only") {
+    let dir = URL(fileURLWithPath: CommandLine.arguments[2])
+    let table = dir.appendingPathComponent("canary.tsv")
+    try "ab\t诊断测试词\t100\n".write(to: table, atomically: true, encoding: .utf8)
+    guard ime_config_init(dir.appendingPathComponent("config.toml").path) == IME_OK,
+          let probe = ImeSession(wubiPath: table.path, pinyinCharsPath: nil, pinyinWordsPath: nil)
+    else { fail("private diagnostic fixture") }
+    probe.setMode("wubi")
+    _ = probe.feed(97)
+    _ = probe.feed(98)
+    ImeDiag.log(.inlineStatus)
+    guard case .committed("诊断测试词") = probe.feed(32) else { fail("canary commit") }
+    ImeDiag.log(.hidden)
+    exit(0)
+}
 let application = NSApplication.shared
 application.setActivationPolicy(.prohibited)
 let root = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -227,6 +242,28 @@ var selected = -1
 window.onSelect = { selected = $0 }
 guard window.accessiblePressForTesting(at: 1), selected == 1 else { fail("candidate AX selection") }
 LocalAcceptanceEvidence.record("candidate.ax-selection", expected: "直接AX动作映射到候选索引1，不等同VoiceOver", actual: selected)
+
+// ADR-339: run the host's key dispatch with an actual FFI session, without posting events.
+let data = URL(fileURLWithPath: CommandLine.arguments[3])
+guard let focusedSession = ImeSession(
+    wubiPath: data.appendingPathComponent("wubi86-core.tsv").path,
+    pinyinCharsPath: data.appendingPathComponent("pinyin-chars.tsv").path,
+    pinyinWordsPath: data.appendingPathComponent("pinyin-core.tsv").path),
+    let optionTwo = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.option],
+        timestamp: 0, windowNumber: 0, context: nil, characters: "™",
+        charactersIgnoringModifiers: "2", isARepeat: false, keyCode: 19),
+    let second = CandidateWindow.previewIndex(for: optionTwo)
+else { fail("highlight fixture") }
+focusedSession.setMode("mixed")
+for (key, expected) in [(91, "背"), (93, "景"), (93, "京"), (32, "背景")] {
+    for letter in "beijing".utf8 { _ = navigation.feed(UInt32(letter), to: focusedSession) }
+    guard focusedSession.candidates(limit: 2).map(\.text) == ["北京", "背景"] else { fail("focus order") }
+    if expected == "背" { navigation.move(1, count: 2) }
+    if expected == "景" || expected == "背景" { navigation.select(second, count: 2) }
+    guard case .committed(let text) = navigation.feed(UInt32(key), to: focusedSession),
+          text == expected, navigation.index == 0, !focusedSession.isComposing
+    else { fail("selection must follow keyboard focus once: " + expected) }
+}
 
 // Use a real private FFI session for paging; no desktop client or posted events.
 let table = root.appendingPathComponent("table.tsv")

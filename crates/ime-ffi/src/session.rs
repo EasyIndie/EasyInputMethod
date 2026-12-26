@@ -80,7 +80,8 @@ pub struct ImeSession {
     /// 组合缓冲区的 NUL 结尾视图（借用给 C/Swift），随会话变更刷新。
     ffi_buffer: Option<CString>,
     dictionary: Option<ime_dict::Store>,
-    dictionary_error: i32,
+    dictionary_read_failed: bool,
+    dictionary_write_failed: bool,
     dictionary_operation_error: Option<String>,
     ffi_strings: Vec<(Option<CString>, Option<CString>)>,
     /// 简→繁转换表（懒加载，键为 `variant_path`；ADR-082）。
@@ -192,7 +193,8 @@ impl ImeSession {
             ffi_candidates: Vec::new(),
             ffi_buffer: None,
             dictionary: None,
-            dictionary_error: IME_OK,
+            dictionary_read_failed: false,
+            dictionary_write_failed: false,
             dictionary_operation_error: None,
             ffi_strings: Vec::new(),
             variant: None,
@@ -233,10 +235,10 @@ impl ImeSession {
             match ime_dict::Store::load(crate::config::user_dictionary_path()) {
                 Ok(store) => {
                     self.dictionary = Some(store);
-                    self.dictionary_error = IME_OK;
+                    self.dictionary_read_failed = false;
                 }
                 Err(_) => {
-                    self.dictionary_error = IME_ERR_IO;
+                    self.dictionary_read_failed = true;
                 }
             }
         }
@@ -245,11 +247,7 @@ impl ImeSession {
         let Some(store) = self.dictionary.as_mut() else {
             return;
         };
-        self.dictionary_error = if store.refresh().is_ok() {
-            IME_OK
-        } else {
-            IME_ERR_IO
-        };
+        self.dictionary_read_failed = store.refresh().is_err();
         if !self.session.composing() {
             return;
         }
@@ -292,21 +290,17 @@ impl ImeSession {
         } else {
             store.learn(scheme, &code, &c.text)
         };
-        self.dictionary_error = if result.is_ok() { IME_OK } else { IME_ERR_IO };
-    }
-
-    /// 把分段拼出来的整句学成用户拼音词（ADR-330）：下次打同一串拼音直接出整句。
-    fn learn_assembled(&mut self) {
-        let Some((code, text)) = self.session.take_assembled() else {
-            return;
-        };
-        // 太长的句子不是「词」；只学 2–8 个字。
-        if !(2..=8).contains(&text.chars().count()) {
-            return;
+        // Both writes belong to one selection. A successful phrase update cannot
+        // erase a failure to save its last segment (or vice versa).
+        self.dictionary_write_failed = result.is_err();
+        if result.is_ok() {
+            // Store::update refreshes the backing file before writing it.
+            self.dictionary_read_failed = false;
         }
-        if let Some(store) = self.dictionary.as_mut() {
-            let result = store.learn("pinyin", &code, &text);
-            self.dictionary_error = if result.is_ok() { IME_OK } else { IME_ERR_IO };
+        if let Some((code, text)) = self.session.take_assembled() {
+            if (2..=8).contains(&text.chars().count()) {
+                self.dictionary_write_failed |= store.learn("pinyin", &code, &text).is_err();
+            }
         }
     }
 
@@ -475,7 +469,6 @@ pub extern "C" fn ime_session_key(session: *mut ImeSession, codepoint: u32) -> i
         if matches!(outcome, KeyOutcome::Committed(_)) || partial {
             s.learn(selected, preferred, &input);
         }
-        s.learn_assembled();
         s.personalize();
         s.refresh();
         Ok(match outcome {
@@ -660,7 +653,6 @@ pub extern "C" fn ime_session_select(session: *mut ImeSession, index: i32) -> i3
             return Err(IME_ERR_INVALID_INPUT);
         }
         s.learn(selected, preferred, &input);
-        s.learn_assembled();
         // 分段候选：还在组合中，重排余码的候选并告诉宿主「没有上屏」。
         let partial = s.session.composing();
         if partial {
@@ -702,7 +694,12 @@ pub extern "C" fn ime_session_dictionary_error(session: *mut ImeSession) -> i32 
     catch_value(
         || {
             // SAFETY: the caller owns a live session.
-            Ok(unsafe { session.as_ref().ok_or(IME_ERR_NULL)? }.dictionary_error)
+            let s = unsafe { session.as_ref().ok_or(IME_ERR_NULL)? };
+            Ok(if s.dictionary_read_failed || s.dictionary_write_failed {
+                IME_ERR_IO
+            } else {
+                IME_OK
+            })
         },
         IME_ERR_NULL,
     )
@@ -739,11 +736,13 @@ pub extern "C" fn ime_session_dictionary_add(
         let (scheme, code, text) = unsafe { (cstr_arg(scheme)?, cstr_arg(code)?, cstr_arg(text)?) };
         ime_dict::validate(scheme, code, text).map_err(|_| IME_ERR_INVALID_INPUT)?;
         s.ensure_dictionary();
-        s.dictionary
+        let result = s
+            .dictionary
             .as_mut()
             .ok_or(IME_ERR_IO)?
-            .learn(scheme, code, text)
-            .map_err(|_| IME_ERR_IO)?;
+            .learn(scheme, code, text);
+        s.dictionary_write_failed = result.is_err();
+        result.map_err(|_| IME_ERR_IO)?;
         s.personalize();
         s.refresh();
         Ok(IME_OK)
@@ -771,9 +770,12 @@ pub extern "C" fn ime_session_dictionary_remove(
                 if error.kind() == std::io::ErrorKind::NotFound {
                     crate::error::IME_ERR_NOT_FOUND
                 } else {
+                    s.dictionary_write_failed = true;
                     IME_ERR_IO
                 }
             })?;
+        s.dictionary_write_failed = false;
+        s.dictionary_read_failed = false;
         s.session.cancel();
         s.refresh();
         Ok(IME_OK)
@@ -803,6 +805,7 @@ pub extern "C" fn ime_session_dictionary_import(
                 IME_ERR_IO
             }
         })?;
+        s.dictionary_write_failed = false;
         s.personalize();
         s.refresh();
         Ok(IME_OK)
@@ -830,7 +833,9 @@ pub extern "C" fn ime_session_dictionary_export(
         }
         s.ensure_dictionary();
         let store = s.dictionary.as_mut().ok_or(IME_ERR_IO)?;
-        let result = store.refresh().and_then(|_| store.export(path));
+        let refresh = store.refresh();
+        s.dictionary_read_failed = refresh.is_err();
+        let result = refresh.and_then(|_| store.export(path));
         s.dictionary_operation_error = result.as_ref().err().map(ToString::to_string);
         result.map_err(|_| IME_ERR_IO)?;
         Ok(IME_OK)
@@ -1151,6 +1156,151 @@ mod tests {
     }
 
     #[test]
+    fn failed_learning_survives_refresh_until_a_successful_write() {
+        for action in [' ', '2', 'm'] {
+            let dir = std::env::temp_dir().join(format!(
+                "lampyris-locked-{}-{}",
+                std::process::id(),
+                action as u32
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("user.tsv");
+            let lock = path.with_extension("lock");
+            let original = "wubi\txy\t旧\t1\n";
+            std::fs::write(&path, original).unwrap();
+            std::fs::write(&lock, "").unwrap();
+            let table = Table::from_tsv("ab\t甲\t100\nab\t乙\t90\n").unwrap();
+            let mut s = ImeSession::from_engines(
+                InputMode::WubiOnly,
+                Some(Box::new(CodeTableEngine::new(table, 4))),
+                None,
+            );
+            s.dictionary = Some(ime_dict::Store::load(&path).unwrap());
+            let type_code = |raw: &mut ImeSession| {
+                for ch in "ab".chars() {
+                    assert_eq!(ime_session_key(raw, ch as u32), IME_KEY_CONSUMED);
+                }
+            };
+            type_code(&mut s);
+            if action == 'm' {
+                assert_eq!(ime_session_select(&mut *s, 1), IME_OK);
+            } else {
+                assert_eq!(ime_session_key(&mut *s, action as u32), IME_KEY_COMMITTED);
+            }
+            assert_eq!(
+                s.session.committed(),
+                if action == ' ' { "甲" } else { "乙" }
+            );
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+            assert_eq!(
+                ime_session_dictionary_error(&mut *s),
+                IME_ERR_IO,
+                "{action:?}"
+            );
+            ime_session_focus_out(&mut *s);
+            ime_session_reset(&mut *s);
+            assert_eq!(ime_session_dictionary_error(&mut *s), IME_ERR_IO);
+            std::fs::remove_file(lock).unwrap();
+            // Reopen the private store just as configure does after focus loss.
+            s.dictionary = Some(ime_dict::Store::load(&path).unwrap());
+            type_code(&mut s);
+            assert_eq!(ime_session_dictionary_error(&mut *s), IME_ERR_IO);
+            assert_eq!(ime_session_key(&mut *s, ' ' as u32), IME_KEY_COMMITTED);
+            assert_eq!(ime_session_dictionary_error(&mut *s), IME_OK);
+            assert!(std::fs::read_to_string(&path).unwrap().contains("甲"));
+            drop(s);
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn dictionary_read_recovery_is_independent_of_writes() {
+        let dir = std::env::temp_dir().join(format!("lampyris-read-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("user.tsv");
+        let export = CString::new(dir.join("export.tsv").to_str().unwrap()).unwrap();
+        let mut s = ImeSession::new();
+        s.dictionary = Some(ime_dict::Store::load(&path).unwrap());
+        let raw: *mut ImeSession = &mut *s;
+        let valid = "wubi\tab\t甲\t1\n";
+        let read = || ime_session_dictionary_export(raw, export.as_ptr());
+        std::fs::write(&path, "broken").unwrap();
+        assert_eq!(read(), IME_ERR_IO);
+        assert_eq!(ime_session_dictionary_error(raw), IME_ERR_IO);
+        std::fs::write(&path, valid).unwrap();
+        assert_eq!(read(), IME_OK);
+        assert_eq!(ime_session_dictionary_error(raw), IME_OK);
+
+        let lock = path.with_extension("lock");
+        std::fs::write(&lock, "").unwrap();
+        assert_eq!(
+            ime_session_dictionary_add(raw, c"wubi".as_ptr(), c"ab".as_ptr(), c"乙".as_ptr()),
+            IME_ERR_IO
+        );
+        std::fs::remove_file(lock).unwrap();
+        assert_eq!(read(), IME_OK);
+        assert_eq!(ime_session_dictionary_error(raw), IME_ERR_IO);
+        std::fs::write(&path, "broken").unwrap();
+        assert_eq!(read(), IME_ERR_IO);
+        std::fs::write(&path, valid).unwrap();
+        assert_eq!(
+            ime_session_dictionary_remove(raw, c"wubi".as_ptr(), c"ab".as_ptr(), c"甲".as_ptr()),
+            IME_OK
+        );
+        assert_eq!(ime_session_dictionary_error(raw), IME_OK);
+        drop(s);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn full_dictionary_reports_failed_segment_even_when_assembled_word_saves() {
+        let dir = std::env::temp_dir().join(format!("lampyris-full-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("user.tsv");
+        let mut data = String::from("pinyin\tnihao\t你好\t1\npinyin\tni\t你\t1\n");
+        for i in 2..10_000 {
+            data.push_str(&format!("wubi\txy\t词{i}\t1\n"));
+        }
+        std::fs::write(&path, data).unwrap();
+        let mut s = ImeSession::new();
+        let backend = ime_pinyin::TablePinyinBackend::from_tsv(
+            "ni\t你\t900\nhao\t好\t700\n",
+            "ni hao\t你好\t50\n",
+            "capacity",
+        )
+        .unwrap();
+        s.session
+            .set_pinyin_engine(Box::new(ime_pinyin::PinyinEngine::new(
+                Box::new(backend),
+                32,
+            )));
+        s.session.set_mode(InputMode::PinyinOnly);
+        s.dictionary = Some(ime_dict::Store::load(&path).unwrap());
+        for ch in "nihao".chars() {
+            assert_eq!(ime_session_key(&mut *s, ch as u32), IME_KEY_CONSUMED);
+        }
+        let front = s
+            .session
+            .candidates()
+            .iter()
+            .position(|c| c.text == "你")
+            .unwrap();
+        assert_eq!(
+            ime_session_select(&mut *s, front as i32),
+            IME_SELECT_PARTIAL
+        );
+        assert_eq!(ime_session_dictionary_error(&mut *s), IME_OK);
+        assert_eq!(ime_session_key(&mut *s, ' ' as u32), IME_KEY_COMMITTED);
+        assert_eq!(s.session.committed(), "你好");
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("nihao\t你好\t2"));
+        assert!(!saved.contains("hao\t好\t"));
+        assert_eq!(ime_session_dictionary_error(&mut *s), IME_ERR_IO);
+        drop(s);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn later_page_first_choices_are_explicit_but_default_space_is_not() {
         for action in ['1', ' ', 'm'] {
             let dir = std::env::temp_dir().join(format!(
@@ -1195,7 +1345,7 @@ mod tests {
                     [&("wubi".into(), "ab".into(), "候选3".into())],
                 251
             );
-            assert_eq!(s.dictionary_error, IME_OK);
+            assert_eq!(ime_session_dictionary_error(&mut *s), IME_OK);
             std::fs::remove_dir_all(dir).unwrap();
         }
     }
@@ -1303,7 +1453,7 @@ mod tests {
                 [&("pinyin".into(), "ab".into(), "目标".into())],
             1
         );
-        assert_eq!(s.dictionary_error, IME_OK);
+        assert_eq!(ime_session_dictionary_error(&mut *s), IME_OK);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1524,7 +1674,7 @@ mod tests {
                         );
                     }
                     assert_eq!(s.session.committed(), "常选后项");
-                    assert_eq!(s.dictionary_error, IME_OK);
+                    assert_eq!(ime_session_dictionary_error(&mut *s), IME_OK);
                 }
                 drop(s);
                 let mut reloaded = create();

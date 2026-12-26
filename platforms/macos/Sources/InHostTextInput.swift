@@ -71,7 +71,6 @@ final class InHostTextInput {
             let count = session.candidates(limit: candidateCount).count
             if preview < count {
                 selection.select(preview, count: count)
-                session.setHighlight(selection.index)
                 refresh(editor, session: session)
             }
             return true
@@ -90,14 +89,12 @@ final class InHostTextInput {
         if session.isComposing, let delta = candidates?.navigationDelta(for: event) {
             let count = session.candidates(limit: candidateCount).count
             _ = selection.move(delta, count: count)
-            session.setHighlight(selection.index)
             refresh(editor, session: session)
             return true
         }
         if session.isComposing, let delta = candidates?.pageDelta(for: event) {
             session.page(delta)
             selection.reset()
-            session.setHighlight(0)
             refresh(editor, session: session)
             return true
         }
@@ -105,14 +102,7 @@ final class InHostTextInput {
         // 非组合态只从字母起手：数字、标点、空格按普通文本输入放行。
         if !session.isComposing, !(scalar.isASCII && scalar.properties.isAlphabetic) { return false }
 
-        if session.isComposing, scalar == " ", selection.index > 0,
-           let text = session.select(selection.index) {
-            commit(text, to: editor, session: session)
-            return true
-        }
-        selection.reset()
-        session.setHighlight(0)
-        let outcome = session.feed(feedCodepoint(scalar, session: session))
+        let outcome = selection.feed(feedCodepoint(scalar, session: session), to: session)
         switch outcome {
         case .consumed:
             refresh(editor, session: session)
@@ -151,7 +141,6 @@ final class InHostTextInput {
             let count = session.candidates(limit: candidateCount).count
             if preview < count {
                 selection.select(preview, count: count)
-                session.setHighlight(selection.index)
                 refreshAnchored(session: session)
             }
             return .consumed
@@ -172,23 +161,19 @@ final class InHostTextInput {
         if session.isComposing, let delta = candidates?.navigationDelta(for: event) {
             let count = session.candidates(limit: candidateCount).count
             _ = selection.move(delta, count: count)
-            session.setHighlight(selection.index)
             refreshAnchored(session: session)
             return .consumed
         }
         if session.isComposing, let delta = candidates?.pageDelta(for: event) {
             session.page(delta)
             selection.reset()
-            session.setHighlight(0)
             refreshAnchored(session: session)
             return .consumed
         }
         guard let scalar = typedScalar(event) else { return .ignored }
         if !session.isComposing, !(scalar.isASCII && scalar.properties.isAlphabetic) { return .ignored }
         if !session.isComposing, flags.contains(.shift) { return .ignored }
-        selection.reset()
-        session.setHighlight(0)
-        switch session.feed(feedCodepoint(scalar, session: session)) {
+        switch selection.feed(feedCodepoint(scalar, session: session), to: session) {
         case .consumed:
             refreshAnchored(session: session)
             return .consumed
@@ -318,7 +303,6 @@ final class InHostTextInput {
         clearMarked(editor)
         candidates?.hide()
         selection.reset()
-        session.setHighlight(0)
         guard !text.isEmpty else { return }
         editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
     }

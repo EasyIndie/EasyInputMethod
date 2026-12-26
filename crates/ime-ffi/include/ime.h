@@ -81,6 +81,7 @@ int32_t      ime_session_toggle_english(ImeSession* session);
 int32_t      ime_session_toggle_width(ImeSession* session);
 int32_t      ime_session_is_english(ImeSession* session);
 int32_t      ime_session_is_full_width(ImeSession* session); /* 1=全角，0=半角，-1=错误 */
+/* Read refreshes cannot clear a failed save. A subsequent successful write can. */
 int32_t      ime_session_dictionary_error(ImeSession* session);
 ImeString    ime_session_dictionary_error_message(ImeSession* session); /* 拥有式字符串，调用ime_string_free */
 int32_t      ime_session_dictionary_add(ImeSession* session, const char* scheme, const char* code, const char* text);
