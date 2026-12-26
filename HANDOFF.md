@@ -1,17 +1,17 @@
 ## 0. 元信息
 
-- 2026-12-26 / Codex（GPT-6）。固定 `dev` 代码到 `89ff6a9`，含审查 `5a34b14` 与三项 P0。采集时 `main@41e21c7`（#396）CI 成功、无开放 PR。本批经单个 dev → main PR 跟进。
+- 2026-12-26 / Codex（GPT-6）。[PR #397](https://github.com/EasyIndie/EasyInputMethod/pull/397) 四项检查全绿，已合入 `main@1b38f23`，固定 `dev` 已快进。18:19 无开放 PR，main 推送 CI 排队中。本条交接仅在 dev，随下一批承接。
 - **1.6.5 / build 62 已发布**，tag `v1.6.5` → `77b0b46`。身份见 [发布记录](docs/releases/1.6.5.md)。真实下载安装待用户，历史 PASS 仅绑定原执行 SHA。
-- 本轮 verify 通过、离线 76 文件 / 390 例通过，独立 arm64 严格构建、预览构建、静态扫描 16 个产物通过。未换包、未切源、未做装机复验。
+- 本轮 verify 通过、离线 76 文件 / 390 例通过，PR head `0b7e0d4` 通用严格构建、预览冒烟、静态扫描 18 个产物通过。未换包、未切源、未做装机复验。
 
 ## 1. 设备与数据
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-26） | 1.6.5 / 62，ZIP `39818ace…f183e541`，执行 `0d74786b00a3…30c884`，PID 28303，23 个探针 | config `dab07be61aaa`，mixed / chinese / half / simplified，显式 hotkey 8；词库 4,073 行 `503c883df8ab`。17:48 采集为 Lampyris.default，本轮配置、词库与输入源未变 | `uninstalled/bundle.OaQfhT`（1.6.4 / 61，沿用上次记录） |
+| **air**（arm64 / macOS 27.2.1，2026-12-26） | 1.6.5 / 62，ZIP `39818ace…f183e541`，执行 `0d74786b00a3…30c884`，PID 28303，23 个探针 | config `dab07be61aaa`，mixed / chinese / half / simplified，显式 hotkey 8；词库 18:19 词库 4,074 行 `a6f9a3214ddc`，ABC。17:48 为 4,073 行 `503c883df8ab`，Lampyris.default。未操作真实词库或输入源 | `uninstalled/bundle.OaQfhT`（1.6.4 / 61，沿用上次记录） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
-pro 仅保留上次记录，未连接复核。air 的本轮严格构建仅供静态验证，不是待装包。
+pro 仅保留上次记录，未连接复核。air 的本轮 ad-hoc 构建只供隔离验证，未交付安装。
 
 ## 2. 本轮完成
 
@@ -51,7 +51,7 @@ pro 仅保留上次记录，未连接复核。air 的本轮严格构建仅供静
 
 ## 9. 会话日志（最近）
 
-- 2026-12-26 / Codex：报告 340 Q1、D1、N2 三项 P0 修复到 `89ff6a9`，离线 390 例通过。未发版，签名包核验见 §3。
+- 2026-12-26 / Codex：报告 340 Q1、D1、N2 三项 P0 已合入 #397（`1b38f23`）。离线 390 例通过。未发版，签名包核验见 §3。
 - 2026-12-26 / Codex：报告 340 与 23 组核心用例。两档混输新增 3 项通过，离线 388 例通过。未换包，遗留见 §3。
 - 2026-12-26 / Codex：修复 `aej` / `alq` 同分次序和 `a` 候选不足（ADR-410，`592c7ac`），两表前缀对照通过。
 - 2026-12-15 / pi：1.6.5 / 62 发布，排序 14/14、quality 30/30；[发布记录](docs/releases/1.6.5.md)。
