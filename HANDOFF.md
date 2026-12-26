@@ -1,38 +1,35 @@
 ## 0. 元信息
 
-- 2026-12-26 / Codex（GPT-6）。固定 `dev` 代码到 `89ff6a9`，含审查 `5a34b14` 与三项 P0。采集时 `main@41e21c7`（#396）CI 成功、无开放 PR。本批经单个 dev → main PR 跟进。
+- 2026-12-26 / Codex（GPT-6）。固定 `dev` 评测修复 `bdda6cb`，本批随 `7a4e370` 经一个 dev → main PR 承接。采集时无开放 PR。上批 #397 已合入 `main@1b38f23`，PR 检查通过，合入后另跑的 CI 中 macOS 任务取消。
 - **1.6.5 / build 62 已发布**，tag `v1.6.5` → `77b0b46`。身份见 [发布记录](docs/releases/1.6.5.md)。真实下载安装待用户，历史 PASS 仅绑定原执行 SHA。
-- 本轮 verify 通过、离线 76 文件 / 390 例通过，独立 arm64 严格构建、预览构建、静态扫描 16 个产物通过。未换包、未切源、未做装机复验。
+- 本轮 `make verify` 通过（225 例，1 项计时探针默认忽略），含评测单测 10 项和 CLI 集成 2 项。仅改开发工具、测试与文档，没有变更生产输入路径。
 
 ## 1. 设备与数据
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-26） | 1.6.5 / 62，ZIP `39818ace…f183e541`，执行 `0d74786b00a3…30c884`，PID 28303，23 个探针 | config `dab07be61aaa`，mixed / chinese / half / simplified，显式 hotkey 8；词库 4,073 行 `503c883df8ab`。17:48 采集为 Lampyris.default，本轮配置、词库与输入源未变 | `uninstalled/bundle.OaQfhT`（1.6.4 / 61，沿用上次记录） |
+| **air**（arm64 / macOS 27.2.1，2026-12-26） | 1.6.5 / 62，ZIP `39818ace…f183e541`，执行 `0d74786b00a3…30c884`，PID 28303，23 个探针 | config `dab07be61aaa`，mixed / chinese / half / simplified，显式 hotkey 8；词库 4,074 行 `a6f9a3214ddc`。19:25 ABC，19:33 Lampyris.default。未操作真实词库或输入源 | `uninstalled/bundle.OaQfhT`（1.6.4 / 61，沿用上次记录） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
-pro 仅保留上次记录，未连接复核。air 的本轮严格构建仅供静态验证，不是待装包。
+pro 仅保留上次记录，未连接复核。air 未换包或重启宿主。
 
 ## 2. 本轮完成
 
 | 项目 | 结果 |
 |---|---|
-| [报告 340](docs/reviews/340-product-audit.md) / [回归用例](docs/tasks/T-ITER-22-coverage.md#11-按功能选择回归用例报告-340) | `5a34b14` 基线，以下为开发版结果 |
-| Q1 布局诊断 | `3afbdeb`，ADR-411。普通版与专用版输出断言、完整控制器产物检查通过 |
-| D1 词库状态 | `518bc19`，ADR-412。锁与满库反例修复前失败，修复后通过。含导出、失焦与读写恢复 |
-| N2 高亮选词 | `89ff6a9`，混输核心表经 Swift / FFI 取字与空格通过。实机质量脚本增加 3 条精确断言 |
+| [报告 340 §2](docs/reviews/340-product-audit.md#2-找到真实输入成本) | `bdda6cb`，ADR-413。旧版五组反例失败，新版按实际提交核验。保留旧 JSON |
+| [逐条评测基线](tools/eval/README.md) | 核心表 280/280 命中，256 全段首选，1,176 键。调换两条位次且总分不变时能报出差异。扩展表 280/280，`iujg` 第 8 项跨页验证通过 |
 
 ## 3. 未决
 
 - [ ] 签名包同 SHA 单独核验 Q1 动态外联与诊断、N2 真实 IMK 键入和 D1 菜单提示。实机质量 33 项尚未执行，不沿用 1.6.5 的 30 项结果。
-- [ ] 报告 340 §2 的候选评测偏差另批修复，保留现有 JSON 作对照。
 - [ ] ADR-410 的签名候选仍需实机复验，尤其扩展表单键、通配、稳态 p95 和内存。1.6.5 普通账户真实下载尚未回填。
 - [ ] 一级外 27 字、GB2312 二级按 [T-ROOT86](docs/tasks/T-ROOT86.md) 的证据条件阻塞。MAS 仍封档，已撤销镜像，域名按 1.6.4 记录已恢复。
 
 ## 4. 下一步
 
 1. `git fetch origin && git status -sb && git log -1`，核对固定 dev。脚本 `--prompt` 内写死 main 的过时部分不要照抄，以 [交接提示词模板](docs/交接提示词模板.md) 为准。
-2. 先按报告 340 §2 固定分段、跨页、提前上屏的失败用例，修正评测前写 ADR。回归快跑 `cargo test -p ime-ffi --lib` 和 `python3.13 platforms/macos/tests/test-candidate-presentation.py`。
+2. 评测快跑 `cargo test -p ime-cli --bin ime-eval --test candidate_eval`。先核对逐条变化，再审查排序依据，勿直接覆盖基线。后续按报告 340 §1 另批处理实机探针断言。
 3. `make verify`、`make macos-offline-tests` 通过后再按影响面复验。最终包只从已合入 main 的明确提交构建，同批只推进一个 PR。
 
 ## 4.1 换设备
@@ -51,10 +48,10 @@ pro 仅保留上次记录，未连接复核。air 的本轮严格构建仅供静
 
 ## 9. 会话日志（最近）
 
-- 2026-12-26 / Codex：报告 340 Q1、D1、N2 三项 P0 修复到 `89ff6a9`，离线 390 例通过。未发版，签名包核验见 §3。
+- 2026-12-26 / Codex：报告 340 §2 评测准确性修复 `bdda6cb`，五条分段漏报已纠正。核心与扩展表回放通过，无需为工具变更换包。
+- 2026-12-26 / Codex：报告 340 Q1、D1、N2 三项 P0 已合入 #397（`1b38f23`）。离线 390 例通过。未发版，签名包核验见 §3。
 - 2026-12-26 / Codex：报告 340 与 23 组核心用例。两档混输新增 3 项通过，离线 388 例通过。未换包，遗留见 §3。
 - 2026-12-26 / Codex：修复 `aej` / `alq` 同分次序和 `a` 候选不足（ADR-410，`592c7ac`），两表前缀对照通过。
 - 2026-12-15 / pi：1.6.5 / 62 发布，排序 14/14、quality 30/30；[发布记录](docs/releases/1.6.5.md)。
 - 2026-12-13 / pi：PUA 实验未达到转正条件，见 [T-ROOT86](docs/tasks/T-ROOT86.md)。
 - 2026-12-13 / pi：1.6.4 / 61 发布，分发仅 GitHub，站点恢复；[发布记录](docs/releases/1.6.4.md)。
-- 2026-12-12 / pi：1.6.3 真实下载安装通过；[发布记录](docs/releases/1.6.3.md)。
