@@ -72,6 +72,17 @@ stop_isolation() {
 }
 STATE_BEFORE="$OUT/state-before.txt"
 state_tool() { SUPPORT="$SUPPORT_DIR" "$PROBE/ime-state.sh" "$@"; }
+current_source() {
+    local sources
+    sources=$("$BIN/tissrc" list) || return 1
+    printf '%s\n' "$sources" | awk '$1 == "current" {print $2}'
+}
+restore_source() {
+    [ "$(current_source)" = "$ORIGINAL_SOURCE" ] && return 0
+    "$BIN/tissrc" select "$ORIGINAL_SOURCE" >/dev/null || return 1
+    sleep 0.6
+    [ "$(current_source)" = "$ORIGINAL_SOURCE" ]
+}
 finish() {
     local rc=$?
     trap - EXIT INT TERM
@@ -79,6 +90,7 @@ finish() {
     if [ "${SNAPSHOT_OK:-0}" = 1 ]; then state_tool --restore "$STATE_BEFORE" >&2 || rc=78; fi
     "$PROBE/cleanup-windows.sh" --out "$OUT" --processes-only >&2 || rc=78
     stop_isolation || { echo "BLOCKED 私有根退出失败，请检查宿主与启动环境" >&2; rc=78; }
+    restore_source || { echo "BLOCKED 未恢复原输入源 $ORIGINAL_SOURCE" >&2; rc=78; }
     [ "$rc" != 78 ] || echo "BLOCKED 质量验收未完成，见 $OUT 和上述诊断" >&2
     [ "$rc" = 0 ] || exit "$rc"
     report_result
@@ -91,6 +103,14 @@ result = "FAIL" if failed else ("BLOCKED" if blocked else "PASS")
 print(json.dumps({"total": total, "failed": failed, "blocked": blocked, "evidence": sys.argv[4], "result": result}, ensure_ascii=False))
 raise SystemExit(1 if failed else (78 if blocked else 0))' "$TOTAL" "$FAILED" "$BLOCKED_CASES" "$OUT"
 }
+"$BIN/session" | python3 -c 'import json,sys
+session = json.load(sys.stdin)
+sys.exit(0 if session.get("locked") is False and session.get("on_console") is True else 78)' || {
+    echo "BLOCKED 请先解锁本机图形会话" >&2
+    exit 78
+}
+ORIGINAL_SOURCE=$(current_source) || exit 78
+[[ "$ORIGINAL_SOURCE" =~ ^[^[:space:]]+$ ]] || { echo "BLOCKED 无法确认原输入源" >&2; exit 78; }
 trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -122,7 +142,7 @@ send_keys() {
     local pid status
     check_host || stop_probe "私有数据根失效"
     "$PROBE/guard-focus.sh" TextEdit 文本编辑 >/dev/null || stop_probe "TextEdit 已失焦"
-    "$BIN/tissrc" list | grep -Fxq "current $LAMPYRIS" || stop_probe "输入源已变化"
+    [ "$(current_source)" = "$LAMPYRIS" ] || stop_probe "输入源已变化"
     pid=$(owned_do focus) || stop_probe "测试文档未聚焦"
     [[ "$pid" =~ ^[1-9][0-9]*$ ]] || stop_probe "TextEdit 进程无效"
     status=$("$BIN/keytopid" "$pid" "$1" "${2:-250}" "${3:-800}" --hid) || stop_probe "未能投递按键"

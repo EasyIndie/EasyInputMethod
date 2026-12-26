@@ -134,11 +134,12 @@ verify: ## 提交前全量验证（文档阶段只跑隐私断言）
 			echo "❌ cargo-deny 未安装，无法完成依赖/许可审计。请运行 make bootstrap；如仅作本地探查可 ALLOW_MISSING_DENY=1 make verify" >&2; \
 			exit 1; \
 		fi; \
+		./scripts/verify-no-network.sh --require-artifacts; \
 		echo "✅ make verify 全部通过（编码阶段）"; \
 	else \
 		echo "ℹ️  文档阶段：编译类检查跳过，仅运行隐私断言。"; \
+		$(MAKE) verify-no-network; \
 	fi
-	@$(MAKE) verify-no-network
 
 fuzz: check-workspace ## 解析器 fuzz（需 nightly + cargo-fuzz；FUZZ_SECONDS 可调）
 	$(CARGO) +nightly fuzz run dict_parser -- -max_total_time=$(FUZZ_SECONDS)

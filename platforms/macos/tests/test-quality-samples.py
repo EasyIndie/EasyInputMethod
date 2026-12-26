@@ -45,7 +45,19 @@ class QualitySamples(unittest.TestCase):
         stub(probe / "ime-state.sh")
         stub(probe / "guard-focus.sh", '[ "$FAULT" != focus ]')
         stub(probe / "cleanup-windows.sh", '[ "$3" = --processes-only ]')
-        stub(probe / "bin/tissrc", 'echo "current cn.jokerhub.inputmethod.Lampyris.default"')
+        stub(probe / "bin/session", r"""
+locked=false
+if [ "$FAULT" = locked ]; then locked=true; fi
+printf '{"locked":%s,"on_console":true}\n' "$locked"
+""")
+        stub(probe / "bin/tissrc", r"""
+if [ "$1" = select ]; then echo "$2" > "$HOME/restored"; exit 0; fi
+if [ ! -f "$HOME/host" ] || [ -f "$HOME/restored" ]; then
+    echo "current com.apple.keylayout.ABC"
+else
+    echo "current cn.jokerhub.inputmethod.Lampyris.default"
+fi
+""")
         stub(cli, 'read -r _ key value; echo "已设置 $key = $value"')
         stub(tools / "osascript", r"""
 if [ "$1" = -e ]; then
@@ -133,6 +145,8 @@ echo "posted to $1"
     def probe_run(self, fault="", code=0):
         home = self.home
         out = home / ("out-" + fault)
+        for name in ("host", "restored"):
+            (home / name).unlink(missing_ok=True)
         result = subprocess.run(
             ["/bin/bash", self.probe / "quality-samples.sh"], cwd=home,
             env=dict(PATH=str(home / "bin"), HOME=str(home), OUT=str(out), FAULT=fault),
@@ -194,6 +208,7 @@ printf '{"text":"%s","current_source":"%s"}\n' "$text" "$3"
 
     def test_all_samples(self):
         report = json.loads(self.probe_run().splitlines()[-1])
+        self.assertEqual((self.home / "restored").read_text().strip(), "com.apple.keylayout.ABC")
         self.assertEqual((report["total"], report["failed"], report["blocked"], report["result"]),
                          (33, 0, 0, "PASS"))
 
@@ -214,6 +229,11 @@ printf '{"text":"%s","current_source":"%s"}\n' "$text" "$3"
         for fault in ("skip", "delivery", "source", "close", "restore", "undo"):
             with self.subTest(fault=fault):
                 self.probe_run(fault, 78)
+
+    def test_locked_console_does_not_restart_host(self):
+        self.probe_run("locked", 78)
+        self.assertFalse((self.home / "host").exists())
+        self.assertFalse((self.home / "out-locked/support").exists())
 
     def test_stale_support_rejected_before_typing(self):
         (self.home / "out-stale/support").mkdir(parents=True)
