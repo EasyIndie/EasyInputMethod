@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-26 / Codex（GPT-6）。固定 `dev` 评测修复 `bdda6cb`，本批随 `7a4e370` 经一个 dev → main PR 承接。采集时无开放 PR。上批 #397 已合入 `main@1b38f23`，PR 检查通过，合入后另跑的 CI 中 macOS 任务取消。
+- 2026-12-26 / Codex（GPT-6）。[PR #398](https://github.com/EasyIndie/EasyInputMethod/pull/398) 四项检查通过，评测修复 `bdda6cb` 已合入 `main@15c760a`，固定 `dev` 已快进，无开放 PR。20:04 合入后另触发的检查未结束。本条交接仅在 dev，随下一批承接。
 - **1.6.5 / build 62 已发布**，tag `v1.6.5` → `77b0b46`。身份见 [发布记录](docs/releases/1.6.5.md)。真实下载安装待用户，历史 PASS 仅绑定原执行 SHA。
 - 本轮 `make verify` 通过（225 例，1 项计时探针默认忽略），含评测单测 10 项和 CLI 集成 2 项。仅改开发工具、测试与文档，没有变更生产输入路径。
 
@@ -8,7 +8,7 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-26） | 1.6.5 / 62，ZIP `39818ace…f183e541`，执行 `0d74786b00a3…30c884`，PID 28303，23 个探针 | config `dab07be61aaa`，mixed / chinese / half / simplified，显式 hotkey 8；词库 4,074 行 `a6f9a3214ddc`。19:25 ABC，19:33 Lampyris.default。未操作真实词库或输入源 | `uninstalled/bundle.OaQfhT`（1.6.4 / 61，沿用上次记录） |
+| **air**（arm64 / macOS 27.2.1，2026-12-26） | 1.6.5 / 62，ZIP `39818ace…f183e541`，执行 `0d74786b00a3…30c884`，PID 28303，23 个探针 | config `dab07be61aaa`，mixed / chinese / half / simplified，显式 hotkey 8；20:04 词库 4,074 行 `c62b60c21796`，Lampyris.default。19:25 为 `a6f9a3214ddc`，ABC。未操作真实词库或输入源 | `uninstalled/bundle.OaQfhT`（1.6.4 / 61，沿用上次记录） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 未换包或重启宿主。
@@ -48,7 +48,7 @@ pro 仅保留上次记录，未连接复核。air 未换包或重启宿主。
 
 ## 9. 会话日志（最近）
 
-- 2026-12-26 / Codex：报告 340 §2 评测准确性修复 `bdda6cb`，五条分段漏报已纠正。核心与扩展表回放通过，无需为工具变更换包。
+- 2026-12-26 / Codex：报告 340 §2 评测准确性修复已合入 #398（`15c760a`），五条分段漏报已纠正。核心与扩展表回放通过，无需为工具变更换包。
 - 2026-12-26 / Codex：报告 340 Q1、D1、N2 三项 P0 已合入 #397（`1b38f23`）。离线 390 例通过。未发版，签名包核验见 §3。
 - 2026-12-26 / Codex：报告 340 与 23 组核心用例。两档混输新增 3 项通过，离线 388 例通过。未换包，遗留见 §3。
 - 2026-12-26 / Codex：修复 `aej` / `alq` 同分次序和 `a` 候选不足（ADR-410，`592c7ac`），两表前缀对照通过。
