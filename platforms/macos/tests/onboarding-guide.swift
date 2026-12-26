@@ -26,6 +26,9 @@ guard steps[1].bullets.first?.keys.first?.hasPrefix("⌥") == true else { fail("
 guard steps[4].bullets.first?.keys.first?.hasPrefix("⌥") == true else { fail("symbols hotkey keycap") }
 guard steps[0].bullets.allSatisfy({ $0.keys.isEmpty }) else { fail("welcome step has no keys") }
 
+guard steps[0].body.contains("ni6"), steps[0].body.contains("wqiy"),
+      steps[0].body.contains("学习区") else { fail("mixed input practice example") }
+
 let guide = OnboardingWindow.shared
 guide.prepareForTesting()
 guard guide.stepCountForTesting == 6 else { fail("window steps") }

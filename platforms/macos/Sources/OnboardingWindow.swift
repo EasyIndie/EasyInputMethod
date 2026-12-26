@@ -31,10 +31,11 @@ enum OnboardingGuide {
             OnboardingStep(
                 symbol: "sparkles",
                 title: "欢迎使用萤火虫",
-                summary: "五笔优先，想不起编码时用拼音兜底。",
+                summary: "五笔优先，忘码时用拼音找字。试试输入「你」。",
                 bullets: [
-                    OnboardingBullet(keys: [], text: "全部在本机完成：离线、无账号、不上传"),
-                    OnboardingBullet(keys: [], text: "候选、学习区、练习共用同一份本地数据"),
+                    OnboardingBullet(keys: [], text: "混输时打开学习区，输入 ni，找到「你」"),
+                    OnboardingBullet(keys: [], text: "看五笔码 wqiy，按「你」前的数字选字（默认示例 ni6）"),
+                    OnboardingBullet(keys: [], text: "关掉提示，再打 wqiy。学习和输入都在本机完成"),
                 ]),
             OnboardingStep(
                 symbol: "keyboard",

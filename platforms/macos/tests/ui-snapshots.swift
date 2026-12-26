@@ -100,9 +100,15 @@ print("PASS ui-snapshots(panels): 关于/设置/诊断/状态反馈离屏渲染�
 
 #else
 
-let short = ["你", "尼", "呢", "泥", "拟"].map {
-    ImeCandidate(text: $0, code: "wq", source: .codeTable, isPrefix: false)
-}
+let resources = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    .appendingPathComponent("data/generated")
+guard let session = ImeSession.load(resources: resources, extended: false).session else { exit(1) }
+session.setMode("mixed")
+session.setPageSize(ImeConfig.int("candidate.count") ?? 7)
+for key in "ni".unicodeScalars { _ = session.feed(key.value) }
+let mixed = session.candidates(limit: 7)
+guard mixed.count == 7, mixed[5].text == "你", mixed[5].source == .pinyin else { exit(1) }
+let short = Array(mixed.prefix(3))
 let longWords = (0..<7).map {
     ImeCandidate(text: "中华人民共和国第" + String($0 + 1) + "项", code: "", source: .phrase, isPrefix: false)
 }
@@ -125,13 +131,14 @@ for (theme, appearance) in themes {
     window.setAppearanceForTesting(NSAppearance(named: appearance)!)
     window.updateStatus(CandidateStatus(mode: "mixed", fullWidth: false,
         traditional: false, chinesePunctuation: true))
-    window.update(candidates: short, input: "wq")
+    window.update(candidates: short, input: "ni")
     window.layout(at: caret, within: area)
     save(window.renderSnapshotForTesting(), "candidate-single-\(theme)")
     reportCandidate(window, theme, "single")
     window.updateStatus(CandidateStatus(mode: "mixed", fullWidth: true,
         traditional: false, chinesePunctuation: false))
-    window.update(candidates: short, pageIndex: 0, pageCount: 55, input: "wq")
+    window.update(candidates: mixed, pageIndex: 0, pageCount: session.pageCount, selectedIndex: 5, input: "ni")
+    guard window.pinyinStartForTesting == 5 else { exit(1) }
     window.layout(at: caret, within: area)
     window.simulateHover(at: 1, true)
     save(window.renderSnapshotForTesting(), "candidate-pager-\(theme)")
@@ -143,9 +150,9 @@ for (theme, appearance) in themes {
     window.layout(at: caret, within: area)
     save(window.renderSnapshotForTesting(), "candidate-long-\(theme)")
     reportCandidate(window, theme, "long")
-    window.updateStatus(CandidateStatus(mode: "pinyin", fullWidth: false,
+    window.updateStatus(CandidateStatus(mode: "mixed", fullWidth: false,
         traditional: false, chinesePunctuation: false))
-    window.update(candidates: short, pageIndex: 0, pageCount: 55, input: "wq", hint: "键位提示：W 人 · Q 金")
+    window.update(candidates: mixed, pageIndex: 0, pageCount: session.pageCount, input: "ni", hint: "键位提示：N 已 · I 水")
     window.layout(at: caret, within: area)
     save(window.renderSnapshotForTesting(), "candidate-hint-\(theme)")
     reportCandidate(window, theme, "hint")

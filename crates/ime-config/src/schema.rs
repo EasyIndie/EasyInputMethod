@@ -76,7 +76,7 @@ pub static SCHEMA: &[OptionSpec] = &[
         enum_labels_zh: &[],
         default: "false",
         title_zh: "连续单字自动造词",
-        doc_zh: "纯五笔模式下连续上屏 2–4 个单字（间隔小于 2 秒、中间没有标点），同样的组合出现 3 次后收进用户词库；默认关闭",
+        doc_zh: "仅五笔模式生效。连续上屏 2–4 个单字（间隔小于 2 秒、中间没有标点），同样的组合出现 3 次后收进用户词库；默认关闭",
         scope: Scope::Engine,
     },
     OptionSpec {
@@ -116,7 +116,7 @@ pub static SCHEMA: &[OptionSpec] = &[
         enum_labels_zh: &[],
         default: "false",
         title_zh: "扩展词库",
-        doc_zh: "加载随包提供的扩展码表（约 33.7 万五笔词组、5 万拼音词）；默认关闭。开启后常驻内存约增加 25 MiB，在下一次空闲按键时切换，不打断当前组合",
+        doc_zh: "可选词更多，部分四码需要再按空格，例如 wqiy 选「你」。默认关闭，约多用 25 MiB 内存，当前组合结束后切换",
         scope: Scope::Engine,
     },
     OptionSpec {
@@ -311,7 +311,7 @@ pub static SCHEMA: &[OptionSpec] = &[
         enum_labels_zh: &["半角", "全角"],
         default: "\"half\"",
         title_zh: "字符宽度",
-        doc_zh: "选择半角或全角 ASCII；全/半角快捷键切换会保存此偏好（旧版布尔值读取时自动迁移）",
+        doc_zh: "选择半角或全角 ASCII，例如 ABC 123 或 ＡＢＣ １２３。快捷键切换后会记住选择",
         scope: Scope::Engine,
     },
     OptionSpec {

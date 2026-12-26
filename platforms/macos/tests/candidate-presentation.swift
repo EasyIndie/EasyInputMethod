@@ -46,6 +46,18 @@ let caret = NSRect(x: 16, y: 20, width: 2, height: 20)
 let area = NSRect(x: 0, y: 0, width: 320, height: 300)
 let values = [ImeCandidate(text: "你", code: "wq", source: .codeTable, isPrefix: false),
               ImeCandidate(text: "尼", code: "ni", source: .pinyin, isPrefix: false)]
+let markerWindow = CandidateWindow()
+for count in [3, 7, 9] {
+    let mixed = [values[0]] + Array(repeating: values[1], count: count - 1)
+    markerWindow.update(candidates: mixed, selectedIndex: 1, input: "ni")
+    guard markerWindow.pinyinStartForTesting == 1, markerWindow.displayedCandidateTexts[1] == "2 尼"
+        else { fail("mixed marker must leave ordinal and body unchanged") }
+    for single in values {
+        markerWindow.update(candidates: Array(repeating: single, count: count), input: "ni")
+        guard markerWindow.pinyinStartForTesting == nil else { fail("source marker leaked across pages") }
+    }
+}
+markerWindow.hide()
 window.update(candidates: values, input: "wq", hint: "键位提示：W 人 · Q 金")
 window.layout(at: caret, within: area)
 guard !window.permitsKeyboardFocusForTesting, area.contains(window.frame),
