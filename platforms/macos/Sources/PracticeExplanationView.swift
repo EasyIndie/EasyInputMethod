@@ -98,7 +98,7 @@ final class PracticeExplanationView: NSView {
             style.alignment = .center
             let text = NSAttributedString(string: placeholder, attributes: [
                 .font: NSFont.systemFont(ofSize: 11),
-                .foregroundColor: NSColor.tertiaryLabelColor,
+                .foregroundColor: NSColor.secondaryLabelColor,
                 .paragraphStyle: style])
             let size = text.size()
             text.draw(at: NSPoint(x: max(0, (bounds.width - size.width) / 2),

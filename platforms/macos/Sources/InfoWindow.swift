@@ -239,6 +239,10 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         image.image = icon ?? Bundle.main.url(forResource: "Lampyris", withExtension: "icns")
             .flatMap { NSImage(contentsOf: $0) } ?? NSImage(named: NSImage.applicationIconName)
         image.imageScaling = .scaleProportionallyUpOrDown
+        image.wantsLayer = true
+        image.layer?.cornerCurve = .continuous
+        image.layer?.cornerRadius = 16
+        image.layer?.masksToBounds = true
         image.setAccessibilityLabel("萤火虫应用图标")
         content.addSubview(image)
         func label(_ text: String, y: CGFloat, size: CGFloat, strong: Bool = false) {

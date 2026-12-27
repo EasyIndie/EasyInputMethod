@@ -24,7 +24,7 @@ guard steps[1].body.contains("⌥"), steps[2].body.contains("⌥"), steps[4].bod
 // 结构化：快捷键单独成键帽，不串进句子（ADR-364）。
 guard steps[1].bullets.first?.keys.first?.hasPrefix("⌥") == true else { fail("mode hotkey keycap") }
 guard steps[4].bullets.first?.keys.first?.hasPrefix("⌥") == true else { fail("symbols hotkey keycap") }
-guard steps[0].bullets.allSatisfy({ $0.keys.isEmpty }) else { fail("welcome step has no keys") }
+guard steps[0].bullets.map(\.keys) == [["ni"], ["数字"], ["wqiy"]] else { fail("welcome keycaps") }
 
 guard steps[0].body.contains("ni6"), steps[0].body.contains("wqiy"),
       steps[0].body.contains("学习区") else { fail("mixed input practice example") }

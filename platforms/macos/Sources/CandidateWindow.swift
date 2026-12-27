@@ -129,6 +129,8 @@ final class PaddedCandidateCell: NSTextFieldCell {
         guard rect.origin.x.isFinite, rect.origin.y.isFinite,
               rect.width.isFinite, rect.height.isFinite,
               rect.width >= 0, rect.height >= 0 else { return .zero }
+        var rect = rect
+        rect.size.width = max(0, rect.width - ((controlView as? CandidateLabel)?.badgeWidth ?? 0))
         return rect.insetBy(dx: min(Self.horizontal, rect.width / 2),
                             dy: min(Self.vertical, rect.height / 2))
     }
@@ -146,17 +148,24 @@ final class CandidateLabel: NSTextField {
         didSet { if marksPinyinStart != oldValue { needsDisplay = true } }
     }
 
-    // The fixed 20 pt ordinal column leaves room without moving the number or word.
+    var badgeWidth: CGFloat { marksPinyinStart ? 22 : 0 }
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard marksPinyinStart else { return }
+        let x = min(bounds.width - badgeWidth,
+                    PaddedCandidateCell.horizontal + ceil(attributedStringValue.size().width) + 5)
+        let box = NSRect(x: x, y: floor((bounds.height - 16) / 2), width: 17, height: 16)
+        NSColor.controlAccentColor.withAlphaComponent(0.16).setFill()
+        NSBezierPath(roundedRect: box, xRadius: 4, yRadius: 4).fill()
         let badge = "拼" as NSString
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 10, weight: .medium),
             .foregroundColor: NSColor.labelColor,
         ]
-        let origin = NSPoint(x: 16.5, y: 1 + floor((bounds.height - badge.size(withAttributes: attributes).height) / 2))
-        badge.draw(at: origin, withAttributes: attributes)
+        let size = badge.size(withAttributes: attributes)
+        badge.draw(at: NSPoint(x: box.midX - size.width / 2, y: box.midY - size.height / 2),
+                   withAttributes: attributes)
     }
 
     override init(frame frameRect: NSRect) {
@@ -171,7 +180,7 @@ final class CandidateLabel: NSTextField {
 
     private func setUpLayer() {
         wantsLayer = true
-        layer?.cornerRadius = 4
+        layer?.cornerRadius = 7
         layer?.actions = ["backgroundColor": NSNull(), "borderColor": NSNull(), "borderWidth": NSNull()]
         setAccessibilityRole(.button)
     }
@@ -557,7 +566,7 @@ final class WubiLearningView: NSView {
             cells = (single?.roots ?? []).map { ($0.text, $0.key.uppercased()) }
         }
 
-        let cellWidth: CGFloat = 46
+        let cellWidth = min(46, floor(width / CGFloat(max(1, cells.count + 1))))
         var cellX: CGFloat = 2
         for cell in cells.prefix(6) {
             let column = NSView(frame: NSRect(x: cellX, y: y, width: cellWidth, height: 40))
@@ -570,8 +579,8 @@ final class WubiLearningView: NSView {
             upper.alignment = .center
             upper.frame = NSRect(x: 0, y: 18, width: cellWidth, height: 21)
             let lower = NSTextField(labelWithString: cell.key)
-            lower.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular)
-            lower.textColor = ImeAppearance.secondaryText.withAlphaComponent(0.75)
+            lower.font = .monospacedSystemFont(ofSize: 11.5, weight: .medium)
+            lower.textColor = NSColor.labelColor
             lower.alignment = .center
             lower.frame = NSRect(x: 0, y: 1, width: cellWidth, height: 16)
             upper.setAccessibilityElement(false); lower.setAccessibilityElement(false)
@@ -582,22 +591,32 @@ final class WubiLearningView: NSView {
         }
 
         // 识别码两行（字母大写）；旧数据退化为规则文本
-        let detailX = min(max(cellX + 8, width * 0.52), max(0, width - 120))
         if let recognition = hint?.recognition {
-            let prefix = (hint?.isPartial ?? false) ? "参考识别码：" : "识别码："
-            let line1 = NSTextField(labelWithString: prefix + recognition.stroke + "·" + recognition.structure + "结构")
-            line1.font = .systemFont(ofSize: 10.5)
-            line1.textColor = ImeAppearance.secondaryText
-            line1.frame = NSRect(x: detailX, y: y + 1, width: max(60, width - detailX), height: 16)
-            line1.setAccessibilityLabel(prefix + recognition.stroke + "·" + recognition.structure + "结构")
-            addSubview(line1)
-            let line2 = NSTextField(labelWithString: recognition.letter)
-            line2.font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .medium)
-            line2.textColor = ImeAppearance.secondaryText
-            line2.frame = NSRect(x: detailX, y: y + 17, width: 40, height: 16)
-            line2.setAccessibilityLabel("识别码字母 " + recognition.letter)
-            addSubview(line2)
+            let title = "识别码"
+            let description = ((hint?.isPartial ?? false) ? "参考 · " : "") + recognition.stroke + " · " + recognition.structure + "结构"
+            let upper = NSTextField(labelWithString: title)
+            upper.font = .systemFont(ofSize: 11, weight: .medium)
+            upper.alignment = .center
+            upper.frame = NSRect(x: cellX, y: y + 3, width: cellWidth, height: 16)
+            upper.toolTip = title + "：" + description
+            upper.setAccessibilityLabel(title + "：" + description)
+            addSubview(upper)
+            let lower = NSTextField(labelWithString: recognition.letter)
+            lower.font = .monospacedSystemFont(ofSize: 11.5, weight: .medium)
+            lower.alignment = .center
+            lower.frame = NSRect(x: cellX, y: y + 23, width: cellWidth, height: 16)
+            lower.setAccessibilityLabel("识别码字母 " + recognition.letter)
+            addSubview(lower)
+            let start = cellX + cellWidth + 6
+            let note = NSTextField(labelWithString: description)
+            note.font = .systemFont(ofSize: 11)
+            note.textColor = ImeAppearance.secondaryText
+            note.frame = NSRect(x: start, y: y + 3, width: max(0, width - start), height: 16)
+            note.isHidden = note.fittingSize.width > note.frame.width
+            note.setAccessibilityElement(false)
+            addSubview(note)
         } else if let single, let rule = single.rule, !isWord {
+            let detailX = cellX + 8
             let text = NSTextField(labelWithString: rule)
             text.font = .systemFont(ofSize: 10.5)
             text.textColor = ImeAppearance.secondaryText
@@ -1275,7 +1294,7 @@ final class CandidateWindow: NSObject {
         let maxWidth = max(1, min(640, available.width))
         let innerLimit = max(1, maxWidth - margin * 2)
         let visible = Array(labels.prefix(renderedCount))
-        let widths = visible.map { ceil($0.attributedStringValue.size().width) + 2 * PaddedCandidateCell.horizontal + 2 }
+        let widths = visible.map { ceil($0.attributedStringValue.size().width) + 2 * PaddedCandidateCell.horizontal + 2 + $0.badgeWidth }
         let horizontalWidth = widths.reduce(0, +) + CGFloat(max(0, renderedCount - 1)) * 14
         // ADR-397：装不下就必须竖排；装得下也保持本组合已定的竖排（翻页不突变）。
         // 锁定只对**正在组合**的输入生效——空输入（无组合/列表回显）不锁，否则一次窄排版会把
@@ -1314,7 +1333,7 @@ final class CandidateWindow: NSObject {
                 if !vertical {
                     return ceil(label.attributedStringValue.size().height) + 2 * PaddedCandidateCell.vertical + 2
                 }
-                return ceil(label.attributedStringValue.boundingRect(with: NSSize(width: max(1, bodyWidth - 2 * PaddedCandidateCell.horizontal), height: .greatestFiniteMagnitude),
+                return ceil(label.attributedStringValue.boundingRect(with: NSSize(width: max(1, bodyWidth - label.badgeWidth - 2 * PaddedCandidateCell.horizontal), height: .greatestFiniteMagnitude),
                     options: [.usesLineFragmentOrigin, .usesFontLeading]).height) + 2 * PaddedCandidateCell.vertical + 2
             }
         }
