@@ -1,14 +1,14 @@
 ## 0. 元信息
 
-- 2026-12-27 / Codex（GPT-6）。[UI 审查 343](docs/reviews/343-macos-ui.md) 用户视觉验收通过，#402 四项 CI 通过，已合入 `main@4354b2f`。dev 在 9f46ded 后补实机报告 344。
+- 2026-12-27 / pi（DeepSeek V4.1 Flash）。练习焦点修复 #403 已合入 `main@9c03ba3`，签名包已装并真机通过（[报告 345](docs/reviews/345-practice-focus.md)）；dev 在 9c03ba3 后补报告 345 与交接。
 - **1.6.5 / build 62 已发布**，tag `v1.6.5` → `77b0b46`。身份见 [发布记录](docs/releases/1.6.5.md)。真实下载安装待用户，历史 PASS 仅绑定原执行 SHA。
-- `make verify` 通过，离线回归 400 项通过，超时的质量脚本单跑 12 项通过。UI 离屏对照、30 张快照对比度、更新测试与安装/卸载器构建通过。已装 4354b2f，本包 33/33，30 分钟久用只属旧候选。
+- `make verify`、`make macos-offline-tests`（78 文件 / 413 例）通过；PR #403 四项 CI、签名验收包 run 52103874641 通过。已装 9c03ba3：练习焦点/重试/空格/关闭归还 PASS，质量 33/33；全量性能与久用未在本轮重跑。
 
 ## 1. 设备与数据
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-27） | 1.6.5 / 62 候选 `4354b2f`，ZIP `e77c6e071414ad1a028b53d281ae39cda65a885dc1b58ae47ef3cf54179f79dd`，执行 `4312f2137257b65fe8fab7fc5ebd1ebb36446ea2ed9a811d46bcba39e380c212`，PID 50391，23 个探针 | config `3057500a528b`，mixed / chinese / half / simplified，显式 hotkey 8；19:13 词库 4,090 行 `0e31578e4d0a`，萤火虫 | `updates/acceptance-34E055DA-EB43-4BA1-BC5D-04C52816F0D7/backup/Lampyris.app`（旧 1.6.5 / 62，执行 `c0509a15fec4…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-27） | 1.6.5 / 62 候选 `9c03ba3`，ZIP `c40df573f43d87ee1f63fbe30d2d29da8d897a8957ff4cd8850a07887a45d38a`，执行 `e30575bbf9081ae259ee32d4cdc74b743aa168bcf8adcfa2dda8e4d2d1e6c501`，24 个探针 | config `3057500a528b`，mixed / chinese / half / simplified，显式 hotkey 8；词库 4,095 行 `f4140f772f12`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-B93B827B-BAB8-4F0A-8B76-BD1842A1D09A/backup/Lampyris.app`（旧 4354b2f，执行 `4312f213…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
@@ -17,6 +17,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 | 项目 | 结果 |
 |---|---|
+| [练习焦点修复](docs/reviews/345-practice-focus.md) | ADR-428，#403 合入 main `9c03ba3`；真机打开/错答/重答/空格/关闭归还焦点 PASS，质量 33/33；System Events 假阴性改用 `frontcheck` |
 | [UI 评审](docs/reviews/343-macos-ui.md) | ADR-427，报告含六组对照。air 本地额外亮暗对照 `platforms/macos/build/UI-343.html`，清理构建目录会删除 |
 | [久用实测](docs/reviews/342-soak-stability.md) | ADR-423–426。1,804 秒、175 轮、2,133 键。私有词库重启内容一致，1,661 次采样未见外联。原始记录在 air 临时目录 `/tmp/lampyris-soak342.T9xw0o/test5` |
 | [P1 / P2 修复](docs/reviews/341-probe-and-input-quality.md) | ADR-415–422，真实 FFI 降级、混输来源、通配、静态检查、验收与交接。独立 arm64 严格构建 `6c96c849fc43…f5e560` 通过，未安装 |
@@ -24,8 +25,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 3. 未决
 
-- [ ] [实机 344](docs/reviews/344-installed-ui.md) 练习焦点受阻，待复核按键归属、重试和读屏。
-
+- [ ] 练习作答框把 `⌘W` 当字母 `W`（报告 345 观察，未在 #403 处理）。
+- [ ] 本候选未重跑全量性能/久用；报告 344 的性能与久用 PASS 只绑定其原执行 SHA。
 - [ ] Q1 诊断和 D1 菜单提示仍需专项验证。久用采样范围见报告 342。
 - [ ] ADR-410 的签名候选仍需实机复验，尤其扩展表单键、通配、分段 p95 和私有堆。1.6.5 普通账户真实下载尚未回填。
 - [ ] 一级外 27 字、GB2312 二级按 [T-ROOT86](docs/tasks/T-ROOT86.md) 的证据条件阻塞。MAS 仍封档，已撤销镜像，域名按 1.6.4 记录已恢复。
@@ -33,8 +34,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 ## 4. 下一步
 
 1. `git fetch origin && git status -sb && git log -1`，核对固定 dev。按 [交接提示词模板](docs/交接提示词模板.md) 核对包身份。
-2. 4354b2f 主分支 CI 的 macOS 作业未获运行机，核对重跑状态。按报告 344 排查练习焦点。
-3. `make verify`、`make macos-offline-tests` 通过后再按影响面复验。最终包只从已合入 main 的明确提交构建，同批只推进一个 PR。
+2. 练习焦点修复已在 `main@9c03ba3` 签名包上通过（报告 345）；承接 `dev` 的报告 345 与交接提交，开下一批 PR 时一并合入。
+3. 后续改动先跑 `make verify`、`make macos-offline-tests`；最终包只从已合入 main 的明确提交构建，同批只推进一个 PR。
 
 ## 4.1 换设备
 
@@ -52,6 +53,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-27 / pi：排查报告 344：练习实际已聚焦，System Events 误报造成 BLOCKED；修复关闭练习后宿主不归还焦点（HostFocus），`guard-focus` 改用 NSWorkspace `frontcheck`。main `9c03ba3` 签名包已装，真机焦点/重试/空格/关闭 PASS、质量 33/33，离线 78/413 与 #403 CI 全绿；见报告 345。
+
 - 2026-12-27 / Codex：4354b2f 实机 33/33、热键和性能通过，外屏符号面板居中。练习焦点受阻。恢复完成，见报告 344。
 
 - 2026-12-27 / Codex：经授权安装 4354b2f（run 52093062839）及配套更新程序，签名公证、进程文件和配置、词库、练习数据核对通过。锁屏未投键，证据 platforms/macos/build/accept402。
@@ -65,9 +68,3 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-27 / Codex：#400 已合入，air 已装 `6e21643` 签名公证候选并保留备份。完整复验 33/33，报告 341 §5。
 
 - 2026-12-27 / Codex：报告 341 §4 已装包 33 项跑完，方括号两项复现 #397 修复前问题。已恢复现场，未换包。
-
-- 2026-12-26 / Codex：报告 341 P1 / P2 代码与回归完成。质量 33 项已授权，锁屏 BLOCKED，未触及用户数据。
-
-- 2026-12-26 / Codex：报告 340 §1 已合入 #399（`e64dab6`），脚本反例与真实词表回放通过。33 项为模拟结果，真实签名包复验仍见 §3。
-
-- 2026-12-26 / Codex：报告 340 §2 评测准确性修复已合入 #398（`15c760a`），五条分段漏报已纠正。核心与扩展表回放通过，无需为工具变更换包。
