@@ -69,6 +69,8 @@
   .shortcuts { margin: 24px 0 0 }
   .shortcuts > div { display: grid; grid-template-columns: 124px 1fr; gap: 18px; padding: 16px 0; border-top: 1px solid var(--line); align-items: center }
   .shortcuts dd { margin: 0; font-size: 15px; color: var(--muted) }
+  figcaption .shortcuts { width: fit-content; margin: 16px auto 0; text-align: left }
+  figcaption .shortcuts > div { padding: 0; border: 0 }
   .shortcuts strong { display: block; color: var(--text); font-size: 17px }
   .keys { display: inline-flex; gap: 6px; vertical-align: middle; align-items: center }
   kbd {
@@ -162,29 +164,34 @@
         <div class="typed" aria-hidden="true">很高兴认识 <u>ni</u></div>
         <a href="assets/candidate.png" aria-label="放大查看混合输入候选窗"><img src="assets/candidate.png" alt="输入 ni，首选是五笔的悄，第六项是带拼音标记的你，下方显示悄的拆字与完整码"></a>
       </div>
-      <figcaption>输入 <b>ni</b>，五笔的「悄」和拼音的「你」都能选。</figcaption>
+      <figcaption>
+        输入 <b>ni</b>，五笔的「悄」和拼音的「你」都能选。
+        <dl class="shortcuts" aria-label="输入时的默认快捷键">
+          <div>
+            <dt><span class="keys" role="img" aria-label="Option + L">
+              <kbd class="modifier"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 2h5l7 12h6M12 2h7"/></svg>option</kbd>
+              <kbd>L</kbd>
+            </span></dt>
+            <dd><strong>显示或隐藏学习区</strong>在候选窗查看拆字和完整编码。</dd>
+          </div>
+        </dl>
+      </figcaption>
     </figure>
   </section>
 
   <section id="features" class="pair learn">
     <a class="practice" href="assets/practice.png"><img src="assets/practice.png" alt="放大查看五笔练习，题目要求按下字根「禾」对应的字母键"></a>
     <div>
-      <span class="label">五笔学习与练习</span>
-      <h2>边打字，边学五笔。</h2>
+      <span class="label">五笔练习</span>
+      <h2>从字根练到词组。</h2>
+      <p>练习字根时，看到「禾」，就按它对应的字母键。直接作答，不会弹出候选窗。</p>
       <dl class="shortcuts" aria-label="默认快捷键">
-        <div>
-          <dt><span class="keys" role="img" aria-label="Option + L">
-            <kbd class="modifier"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 2h5l7 12h6M12 2h7"/></svg>option</kbd>
-            <kbd>L</kbd>
-          </span></dt>
-          <dd><strong>显示或隐藏学习区</strong>查看字根拆分和完整编码。</dd>
-        </div>
         <div>
           <dt><span class="keys" role="img" aria-label="Option + K">
             <kbd class="modifier"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 2h5l7 12h6M12 2h7"/></svg>option</kbd>
             <kbd>K</kbd>
           </span></dt>
-          <dd><strong>打开练习</strong>从字根练到简码和词组。</dd>
+          <dd><strong>打开练习窗口</strong>选择字根、简码或词组练习。</dd>
         </div>
       </dl>
     </div>

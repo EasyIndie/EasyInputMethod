@@ -85,6 +85,16 @@ class SiteSourceTests(unittest.TestCase):
         self.assertEqual(plans.count('Todo'), 4)
         self.assertIn("macOS", plans.split("</li>", 1)[0])
 
+    def test_learning_and_practice_shortcuts_match_their_screenshots(self):
+        html = SITE.read_text()
+        caption = html.split("<figcaption>", 1)[1].split("</figcaption>", 1)[0]
+        practice = html.split('<section id="features"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("Option + L", caption)
+        self.assertNotIn("Option + K", caption)
+        self.assertIn("Option + K", practice)
+        self.assertNotIn("Option + L", practice)
+        self.assertNotIn("学习区", practice)
+
     def test_local_icons_and_copy_only(self):
         for path in (SITE, STANDARDS):
             page = path.read_text()
