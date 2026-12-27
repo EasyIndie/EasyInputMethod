@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LWS-86 拆字标准 — 萤火虫 Lampyris</title>
+<title>LWS-86 拆字标准，萤火虫 Lampyris</title>
 <meta name="description" content="LWS-86（萤火虫五笔86 拆字标准）1.0：独立制定的五笔86 拆字与识别码规范、一致性判定器与可复现数据包。">
 <style>
   :root {
@@ -59,18 +59,7 @@
     html { scroll-behavior: auto; }
     .btn { transition: none; }
   }
-  .wrap { width: min(1040px, calc(100% - 40px)); margin: 0 auto; }
-
-  .nav {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 24px; padding: 22px 0;
-  }
-  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; }
-  .brand img { width: 32px; height: 32px; border-radius: 8px; box-shadow: var(--shadow); }
-  .brand small { color: var(--muted); font-weight: 500; }
-  .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; }
-  .nav-links a { color: var(--muted); }
-  .nav-links a:hover { color: var(--accent); }
+  .wrap { width: min(1120px, 90%); margin: 0 auto; }
 
   .hero {
     display: grid; grid-template-columns: 1fr 300px; gap: 64px;
@@ -112,7 +101,6 @@
   .btn small { font-weight: 500; opacity: .8; }
   .trust { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px; color: var(--muted); font-size: 13px; }
   .trust span { display: inline-flex; align-items: center; gap: 6px; }
-  .trust span::before { content: "✓"; color: var(--accent); font-weight: 700; }
 
   .app-icon {
     width: 100%; max-width: 260px; aspect-ratio: 1;
@@ -163,7 +151,7 @@
   .side h3 { margin: 0 0 12px; font-size: 15px; }
   .side ul { margin: 0 0 18px; padding: 0; list-style: none; display: grid; gap: 9px; }
   .side li { display: flex; gap: 9px; color: var(--muted); font-size: 14px; }
-  .side li::before { content: "·"; color: var(--accent); font-weight: 700; }
+  .side li::before { content: ""; background: var(--accent); width: 5px; height: 5px; border-radius: 50%; }
   .side .btn { width: 100%; }
   .side .meta { margin: 10px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
 
@@ -204,19 +192,13 @@
   .closing h2 { font-size: 24px; }
   .closing p { margin: 8px 0 0; color: var(--muted); font-size: 14px; max-width: 46em; }
 
-  footer {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 14px; padding: 36px 0 46px; color: var(--muted); font-size: 13px;
-  }
-  footer nav { display: flex; flex-wrap: wrap; gap: 16px; }
-
   @media (max-width: 860px) {
     .hero { grid-template-columns: 1fr; gap: 36px; padding: 48px 0 64px; }
     .app-icon { max-width: 150px; margin: 0; border-radius: 34px; }
     .features { grid-template-columns: 1fr 1fr; }
     .install { grid-template-columns: 1fr; padding: 22px; }
     .uninstall-grid { grid-template-columns: 1fr; }
-    .nav-links { display: none; }
+
   }
   @media (max-width: 560px) {
     .features { grid-template-columns: 1fr; }
@@ -225,26 +207,28 @@
     .actions .btn { width: 100%; }
   }
 </style>
+<link rel="stylesheet" href="assets/common.css">
+<script defer src="assets/copy.js"></script>
 </head>
 <body>
 <div class="wrap">
-  <header class="nav">
-    <a class="brand" href="index.html">
-      <img src="assets/lampyris-icon.png" alt="">
-      <span>萤火虫 <small>Lampyris</small></span>
-    </a>
-    <nav class="nav-links" aria-label="页面导航">
-      <a href="index.html#features">特性</a>
-      <a href="index.html#install">安装</a>
-      <a href="standards.html" aria-current="page">标准</a>
-      <a href="https://github.com/EasyIndie/EasyInputMethod">源码</a>
-    </nav>
-  </header>
+  <header class="site-bar">
+  <a class="brand" href="index.html"><img src="assets/lampyris-icon.png" alt="">萤火虫 <small>Lampyris</small></a>
+  <nav aria-label="页面导航">
+    <div class="links">
+      <a href="index.html#features"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M6 9h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M6 12h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M9 15h6"/></svg>练习</a>
+      <a href="index.html#privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6"/></svg>隐私</a>
+      <a href="index.html#platforms"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v13H2z M12 17v4m-5 0h10"/></svg>平台</a>
+      <a href="index.html#install"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2.2Q12 12.5 12 14m0 3h.1"/></svg>帮助</a>
+    </div>
+    <a href="https://github.com/EasyIndie/EasyInputMethod" class="repo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>GitHub</a>
+  </nav>
+</header>
 
   <main>
     <section class="hero">
       <div>
-        <p class="eyebrow">拆字标准 · 1.0 正式版</p>
+        <p class="eyebrow">拆字标准，1.0 正式版</p>
         <h1>LWS-86<br><em>萤火虫五笔86 拆字标准</em></h1>
         <p class="lead">
           五笔86 的取码规则谁都说得上几句，但「一个字到底怎么拆、识别码为什么是这个字母」缺少一份
@@ -253,14 +237,14 @@
         </p>
         <div class="actions">
           <a class="btn primary" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/LWS-86-1.0.zip">
-            下载数据包 <small>LWS-86-1.0.zip · CC-BY-SA-4.0</small>
+            下载数据包 <small>LWS-86-1.0.zip，CC-BY-SA-4.0</small>
           </a>
           <a class="btn" href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/standards/wubi86/spec-1.0.md">读规范原文</a>
         </div>
         <div class="trust">
-          <span>独立制定，非官方</span>
-          <span>数据 CC-BY-SA-4.0</span>
-          <span>判定器 GPL-3.0-or-later</span>
+          <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>独立制定，非官方</span>
+          <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>数据 CC-BY-SA-4.0</span>
+          <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>判定器 GPL-3.0-or-later</span>
         </div>
       </div>
     </section>
@@ -289,8 +273,8 @@
         <li><strong>R1 字根合法</strong>：拆出的每个字根必须在标准字根表内。</li>
         <li><strong>R2 键位一致</strong>：第 i 个根的键位等于码的第 i 位。</li>
         <li><strong>R3 长度一致</strong>：根数等于码长，或等于码长减一（有识别码时）。</li>
-        <li><strong>R4 识别码</strong>：识别码字母由「末笔 × 结构」唯一推出。</li>
-        <li><strong>R5 取码</strong>：四根及以上取「一·二·三·末」；不足四根补识别码。</li>
+        <li><strong>R4 识别码</strong>：识别码字母由「末笔和结构」唯一推出。</li>
+        <li><strong>R5 取码</strong>：四根及以上取「一、二、三、末」；不足四根补识别码。</li>
         <li><strong>R6 简码</strong>：一/二/三级简码分别是全码的 1/2/3 位前缀，同级唯一。</li>
         <li><strong>R7 不猜</strong>：无法同时满足规则的字必须标 <code>partial</code> 并写原因。</li>
         <li><strong>R8 键名字</strong>：该键连打四次（如 <code>王 gggg</code>）。</li>
@@ -306,18 +290,21 @@
         <h2>可复现，可与规范逐条对账</h2>
       </div>
       <ul>
-        <li><code>roots.tsv</code> — 标准字根表（字形 / 键位 / 类别）</li>
-        <li><code>chars.tsv</code> — 逐字根序、键位、识别码、简码槽位、是否在范围内、类别</li>
-        <li><code>shortcodes.tsv</code> — 一/二/三级简码表</li>
-        <li><code>meta.json</code> — 版本、范围、计数、源文件 SHA-256、生成命令</li>
-        <li><code>SHA256SUMS</code> — 上面各文件的校验和</li>
+        <li><code>roots.tsv</code>，标准字根表（字形 / 键位 / 类别）</li>
+        <li><code>chars.tsv</code>，逐字根序、键位、识别码、简码槽位、是否在范围内、类别</li>
+        <li><code>shortcodes.tsv</code>，一/二/三级简码表</li>
+        <li><code>meta.json</code>，版本、范围、计数、源文件 SHA-256、生成命令</li>
+        <li><code>SHA256SUMS</code>，上面各文件的校验和</li>
       </ul>
       <p>
         数据包随每次发布随附（<code>LWS-86-1.0.zip</code> 与 <code>.sha256</code>），
         同一提交重新生成必须得到同一个校验和：时间戳取自提交时间、打包条目按名称排序。
         本仓库的判定器可直接核对：
       </p>
-      <pre><code>python3 tools/wubi86-std-check.py --bundle LWS-86-1.0 --level L4</code></pre>
+      <div class="snippet">
+        <div class="code-head">终端命令</div>
+        <pre><code>python3 tools/wubi86-std-check.py --bundle LWS-86-1.0 --level L4</code></pre>
+      </div>
     </section>
 
     <section class="section" id="verification">
@@ -345,17 +332,20 @@
         <li>引用时请写清是 <em>LWS-86（萤火虫五笔86 拆字标准）1.0</em>，不要写成「王码标准」。</li>
       </ul>
     </section>
+    <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/standards/wubi86/conformance-1.0.md">一致性判定</a>
   </main>
 
-  <footer>
-    <span>© 2026 萤火虫 / Lampyris · GPL-3.0-or-later</span>
-    <nav>
-      <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/standards/wubi86/spec-1.0.md">规范</a>
-      <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/standards/wubi86/conformance-1.0.md">一致性判定</a>
-      <a href="https://github.com/EasyIndie/EasyInputMethod">源码</a>
-    </nav>
-    <span>本页不加载第三方资源，不收集数据。</span>
-  </footer>
+  <footer class="site-bar">
+  <div><strong>萤火虫 Lampyris</strong><small>GPL-3.0-or-later</small></div>
+  <nav aria-label="页脚导航">
+    <a href="index.html#privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6"/></svg>隐私</a>
+    <a href="standards.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>拆字标准</a>
+    <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/常见问题.md"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2.2Q12 12.5 12 14m0 3h.1"/></svg>常见问题</a>
+    <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/故障恢复.md"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8M6 6l3 3m6 6 3 3M6 18l3-3m6-6 3-3"/></svg>故障恢复</a>
+    <a href="https://github.com/EasyIndie/EasyInputMethod/releases/latest"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 1 7M12 7v5l3 2"/></svg>发布记录</a>
+    <a href="https://github.com/EasyIndie/EasyInputMethod"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>GitHub</a>
+  </nav>
+</footer>
 </div>
 </body>
 </html>

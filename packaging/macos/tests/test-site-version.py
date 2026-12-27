@@ -21,8 +21,8 @@ spec = importlib.util.spec_from_file_location("stamp_site", ROOT / "tools/stamp-
 stamp_site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stamp_site)
 
-VERSION_LINE = re.compile(r"v(\d+)\.(\d+)\.(\d+) · 构建 ([1-9][0-9]{0,3})")
-DOWNLOAD_LINK = re.compile(r"/download/(Lampyris-[^\"]+\.dmg)")
+VERSION_LINE = re.compile(r"v(\d+)\.(\d+)\.(\d+)，构建 ([1-9][0-9]{0,3})")
+DOWNLOAD_LINK = re.compile(r"/download/v[0-9.]+/(Lampyris-[^\"]+\.dmg)")
 ANY_VERSION = re.compile(r"v(\d+\.\d+\.\d+)")
 
 
@@ -30,7 +30,7 @@ def problems(html):
     """盖章后的页面自洽性检查；返回空列表表示通过。"""
     found = VERSION_LINE.search(html)
     if found is None:
-        return ["版本行必须写成 `vX.Y.Z · 构建 NN`（精确到构建号）"]
+        return ["版本行必须写成 `vX.Y.Z，构建 NN`（精确到构建号）"]
     major, minor, patch, _build = found.groups()
     version = f"{major}.{minor}.{patch}"
     issues = []
@@ -63,8 +63,71 @@ class SiteSourceTests(unittest.TestCase):
         html = SITE.read_text(encoding="utf-8")
         stamped = stamp_site.stamp(html, "1.1.0", "38", "7.0", "a" * 64)
         self.assertEqual(problems(stamped), [])
-        self.assertIn("v1.1.0 · 构建 38", stamped)
+        self.assertIn("v1.1.0，构建 38", stamped)
         self.assertIn("Lampyris-1.1.0-universal.dmg", stamped)
+
+
+    def test_downloads_and_command_use_the_same_release(self):
+        page = stamp_site.stamp(SITE.read_text(), "2.3.4", "100", "21.2", "f" * 64)
+        self.assertEqual(page.count("/releases/download/v2.3.4/Lampyris-2.3.4-universal.dmg"), 2)
+        self.assertIn('shasum -a 256 "$HOME/Downloads/Lampyris-2.3.4-universal.dmg"', page)
+        self.assertNotIn("/latest/download/", page)
+
+    def test_mac_shortcuts_and_platform_status(self):
+        html = SITE.read_text()
+        for shortcut in ("Option + L", "Option + K", "Control + Space"):
+            self.assertIn(f'aria-label="{shortcut}"', html)
+        self.assertEqual(html.count('<kbd class="modifier"><svg'), 3)
+        plans = html.split('<ul class="plans"', 1)[1].split("</ul>", 1)[0]
+        self.assertEqual(plans.count('class="platform-icon"'), 5)
+        self.assertEqual(plans.count('aria-label="已支持"'), 1)
+        self.assertEqual(plans.count('aria-label="计划支持"'), 4)
+        self.assertEqual(plans.count('Todo'), 4)
+        self.assertIn("macOS", plans.split("</li>", 1)[0])
+
+    def test_learning_and_practice_shortcuts_match_their_screenshots(self):
+        html = SITE.read_text()
+        caption = html.split("<figcaption>", 1)[1].split("</figcaption>", 1)[0]
+        practice = html.split('<section id="features"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("Option + L", caption)
+        self.assertNotIn("Option + K", caption)
+        self.assertIn("Option + K", practice)
+        self.assertNotIn("Option + L", practice)
+        self.assertNotIn("学习区", practice)
+
+    def test_local_icons_and_copy_only(self):
+        for path in (SITE, STANDARDS):
+            page = path.read_text()
+            self.assertNotRegex(page, r"[↗↓✓⌃⌥→]")
+            self.assertIn('class="snippet"', page)
+            self.assertIn('src="assets/copy.js"', page)
+        self.assertNotRegex((SITE.parent / "assets/copy.js").read_text(), r"readText|fetch\(")
+
+
+class ReleaseIdentityTests(unittest.TestCase):
+    name = "Lampyris-2.3.4-universal.dmg"
+    release = {"tagName": "v2.3.4", "assets": [
+        {"name": "Lampyris-2.3.4-universal-update-payload.zip", "size": 9000000},
+        {"name": name, "size": 18231560, "digest": "sha256:" + "a" * 64},
+    ]}
+    appcast = ('<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">'
+               '<channel><item><enclosure sparkle:version="123" '
+               'url="/download/v2.3.4/Lampyris-2.3.4-universal-update-payload.zip"/>'
+               '</item></channel></rss>')
+    checksum = "a" * 64 + "  " + name
+
+    def test_uses_dmg_size(self):
+        self.assertEqual(stamp_site.release_identity(self.release, self.appcast, self.checksum),
+                         ("2.3.4", "123", "18.2", "a" * 64))
+
+    def test_rejects_mixed_assets(self):
+        for manifest, checksum in [
+            (self.appcast.replace("v2.3.4", "v2.3.3"), self.checksum),
+            (self.appcast, self.checksum.replace("2.3.4", "2.3.3")),
+            (self.appcast, "b" + self.checksum[1:]),
+        ]:
+            with self.assertRaises(ValueError):
+                stamp_site.release_identity(self.release, manifest, checksum)
 
 
 class StampRuleTests(unittest.TestCase):
@@ -84,13 +147,13 @@ class StampRuleTests(unittest.TestCase):
 
     def test_page_without_build_number_is_rejected(self):
         page = ("<p>v1.1.0 · 约 7 MB</p>\n"
-                '<a href="https://github.com/o/r/releases/latest/download/Lampyris-1.1.0-universal.dmg">下载</a>')
+                '<a href="https://github.com/o/r/releases/download/v1.1.0/Lampyris-1.1.0-universal.dmg">下载</a>')
         self.assertTrue(problems(page))
 
     def test_mixed_versions_are_rejected(self):
-        page = ("<p class=\"meta\">v1.1.0 · 构建 38</p>\n"
-                '<a href="https://github.com/o/r/releases/latest/download/Lampyris-1.1.0-universal.dmg">新</a>\n'
-                '<a href="https://github.com/o/r/releases/latest/download/Lampyris-1.0.2-universal.dmg">旧</a>')
+        page = ("<p class=\"meta\">v1.1.0，构建 38</p>\n"
+                '<a href="https://github.com/o/r/releases/download/v1.1.0/Lampyris-1.1.0-universal.dmg">新</a>\n'
+                '<a href="https://github.com/o/r/releases/download/v1.0.2/Lampyris-1.0.2-universal.dmg">旧</a>')
         self.assertTrue(problems(page))
 
 
@@ -106,7 +169,7 @@ class StandardsPageTests(unittest.TestCase):
         html = STANDARDS.read_text(encoding="utf-8")
         self.assertNotRegex(html, r'src="https?://|href="https?://(?!github\.com/EasyIndie/EasyInputMethod)',
                             "标准页不得加载第三方资源（只允许指向本仓库）")
-        self.assertNotRegex(html, r"<script", "标准页不需要脚本")
+        self.assertEqual(re.findall(r"<script[^>]*>", html), ['<script defer src="assets/copy.js">'])
         self.assertIn("LWS-86-1.0.zip", html, "必须给出数据包下载入口")
 
     def test_standards_page_states_independence_and_scope(self):
