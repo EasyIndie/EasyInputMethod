@@ -30,7 +30,7 @@ make -C tools/macos-probe        # 产物在 tools/macos-probe/bin/
 | `imetype --keys <串> --self-post` | **只做文本插入压测，不要用来量输入法延迟**：进程内合成事件进不了 `NSTextInputContext`，`has_non_ascii=false`、`keys_seen=0`（报告229） |
 | `imetype`（HID 模式）+ `keytopid` | 计时点落在 `NSTextInputClient` 回调（`setMarkedText`/`insertText`），输出 `latency_ms`/`latencies_ms` = 按键到达 → 输入法交回 UI；`type-session.sh` 已封装（报告229） |
 | `perf-session.sh` | 键入延迟 + 稳定态内存 + 网络采样，输出 JSON 并按阈值判定。默认 6 段覆盖词句、长码、组合态翻页、连续通配、zh 长拼和 Esc 重打。分段列冷首键、稳态 p95、p99 和最大值，失焦、缺轮或资源取证不完整会阻断；可用 `SEGMENTS='名|按键;名|按键'` 覆写。门禁：`THRESHOLD_MS`=稳态 p95、`RSS_LIMIT_MB`=增长上限、`FOOTPRINT_HARD_MB`=vmmap footprint 绝对硬顶（报告198/251） |
-| `soak-session.sh` | 久用验收：连续键入 `MINUTES` 分钟（发布候选用 `MINUTES=30`），采样网络/RSS/footprint，重启宿主核对词库；绝对硬顶用 **footprint**（`FOOTPRINT_HARD_MB`，报告251） |
+| `soak-session.sh` | 私有根久用验收。候选用 `make macos-soak MINUTES=30`，执行前须获重启、切源和键入授权。判定见下文 |
 | `memory-gate.sh` | **ADR-263 的 30MB 门禁**：重启宿主 → marker → 冷态/首键后/六词后/静置 8s 四点采 `vmmap`，判定 physical footprint 与私有已提交同时 ≤30MiB（`ROUNDS` 默认 3，报告199） |
 | `acceptance-auto.sh` | 一键跑热键、上屏、性能/网络；`make macos-auto-acceptance` 即调用它（`FAST=1` 迭代档）。2026-11-14 起不再跑第三方客户端矩阵 |
 | `ime-state.sh` | 验收状态自归位（报告232）：`--snapshot` 记四项偏好、`--ensure` 收敛到 mixed/chinese/half/simplified、`--restore` 还原；收敛不了退 78 |
@@ -63,6 +63,13 @@ IME 协议路径由自建 `lampyris-imetype.app` 覆盖。
 - 先预检再归位。TextEdit 冷启动可以复用本次启动创建的空白窗口，已运行时排除已有窗口，仍需校验文件路径及焦点。正文不符逐条报告并继续，取证中断时退出 78，不能沿用前一轮计数。
 - 33 项逐条检查完整正文。一级简码 `r` 加空格得「的」，`cg1` 得「骊」，`cg=1` 得「马到成功」。连续四次 `nihao` 加空格，最后输入 `wqiy`，必须恰好得到「你好你好你好你好你」。日期、时间、星期只接受键入前后对应的本地值。
 - 正文不符记 FAIL，退出 1。身份、焦点、发键、回读或清场无法确认时以 78 阻断。撤销必须先读到「你」，再成功读到空正文。仅在样本与清场都成功时报告 PASS。完整流程遇阻停止，避免继续重启宿主。
+
+### 久用验收（ADR-423、424、426）
+
+- `make macos-soak` 默认 5 分钟，候选用 30 分钟。每次给新的 OUT。Make 构建探针和私有配置初始化所需的 ime-cli。运行期间保持解锁且不要使用键鼠。脚本会冷启动宿主，在新私有根里学习、重启并比对词库内容，结束时恢复原数据目录和输入源。
+- 六组固定输入轮转。每轮核对输入源、完整正文、按键与回调序列。只允许在首个激活键发出前请求本次窗口成为前台，失焦后停止。时间候选按该轮起止时刻校验。留存 `rounds`、逐轮 JSON 和 `samples`（经过秒数、冷启动后秒数、TCP/UDP 数、RSS KiB、物理内存 MiB，未采内存用 `-`）。
+- 久用要求每轮 p95 的中位数 ≤40 ms，另报首键和连续输入。启动后前 900 秒内取末四分之一的物理内存均值，要求 ≤44 MiB。全程末四分之一均值相对四分之一处增长 ≤5 MiB。网络每次采样应为零。采样失败、回调缺失、词库无学习证据或恢复失败均不能算通过。
+- 完整验收默认跳过久用。设置 `SOAK_MINUTES=30` 或 `SKIP_SOAK=0 MINUTES=30` 时只执行一次，显式 `SKIP_SOAK=1` 优先。离线反例见 `test-soak-harness.py` 和 `test-quality-samples.py`。
 
 ### 自动化键入的组合方式（报告188）
 

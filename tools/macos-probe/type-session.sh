@@ -45,6 +45,10 @@ i=0
 while [ $i -lt 15 ]; do
     "$BIN/keytopid" "$PID" 'ctrl' 150 400 --hid >/dev/null 2>&1 && break
     [ "$?" -eq 3 ] || { echo "BLOCKED 激活键投递失败"; exit 78; }
+    if [ "$i" -eq 0 ]; then
+        # Only the initial activation may bring our empty test client to the front.
+        osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $PID and name is \"imetype\") to true" >/dev/null 2>&1 || :
+    fi
     i=$((i + 1)); sleep 0.7
 done
 [ $i -lt 15 ] || { echo "BLOCKED 测试窗口未取得前台（激活键未投递）"; exit 1; }

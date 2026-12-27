@@ -335,7 +335,7 @@ fn main() {
         io::stdout().flush().ok();
 
         let mut line = String::new();
-        if stdin.read_line(&mut line).is_err() {
+        if matches!(stdin.read_line(&mut line), Ok(0) | Err(_)) {
             break;
         }
         let line = line.trim();

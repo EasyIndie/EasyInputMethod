@@ -30,7 +30,7 @@ class QualitySamples(unittest.TestCase):
         for path in [probe / "bin", tests, cli.parent, tools, home / "Library/Input Methods/Lampyris.app"]:
             path.mkdir(parents=True)
         shutil.copy(TESTS / "owned-resources.sh", tests)
-        for name in ("quality-samples.sh", "expect-text.sh", "acceptance-auto.sh", "acceptance-full.sh"):
+        for name in ("quality-samples.sh", "isolated-host.sh", "expect-text.sh", "acceptance-auto.sh", "acceptance-full.sh"):
             shutil.copy(PROBE / name, probe)
         # No fallback to real GUI, launchctl, process control, or installed input methods.
         for name in "dirname basename mkdir mktemp head wc tr cat grep seq ls cp rm date sed awk tail".split():
@@ -209,9 +209,13 @@ printf '{"text":"%s","current_source":"%s"}\n' "$text" "$3"
         stub(tools / "pgrep", "echo 123")
         stub(tools / "mktemp", 'echo "$HOME/report"')
         stub(tools / "sleep", "/bin/sleep 0.02")
+        stub(tools / "osascript", 'echo "$2" >> "$HOME/activations"')
         stub(self.probe / "cleanup-windows.sh")
         stub(self.probe / "bin/keytopid", r"""
-[ "$2" != ctrl ] || exit 0
+if [ "$2" = ctrl ]; then
+    if [ "$FAULT" = background ] && [ ! -f "$HOME/activations" ]; then exit 3; fi
+    exit 0
+fi
 echo "$2" >> "$HOME/sent"
 if [ "$FAULT" = before ] && [ ! -f "$HOME/retry" ]; then
     : > "$HOME/retry"
@@ -221,7 +225,8 @@ fi
 echo '{"text":"你","keys_seen":4}' > "$HOME/report"
 if [ "$FAULT" = early ]; then exit 5; fi
 """)
-        for fault, code, count in [("partial", 78, 1), ("early", 78, 1), ("before", 0, 2)]:
+        for fault, code, count in [("partial", 78, 1), ("early", 78, 1), ("before", 0, 2),
+                                   ("background", 0, 1)]:
             with self.subTest(fault=fault):
                 (home / "sent").unlink(missing_ok=True)
                 result = subprocess.run(
@@ -230,8 +235,34 @@ if [ "$FAULT" = early ]; then exit 5; fi
                     capture_output=True, text=True, timeout=6)
                 self.assertEqual(result.returncode, code, result.stdout + result.stderr)
                 self.assertEqual((home / "sent").read_text().splitlines(), ["wqiy"] * count)
+                activations = home / "activations"
+                if fault == "background":
+                    request, = activations.read_text().splitlines()
+                    self.assertIn('unix id is 123 and name is "imetype"', request)
+                else:
+                    self.assertFalse(activations.exists())
                 if code == 0:
                     self.assertEqual(json.loads(result.stdout)["text"], "你")
+
+    def test_soak_stays_isolated_and_restores_after_delivery_failure(self):
+        home = self.home
+        shutil.copy(PROBE / "soak-session.sh", self.probe)
+        stub(self.probe / "bin/footprint", "echo 31")
+        stub(home / "bin/lsof", "echo p123")
+        stub(self.probe / "ime-state.sh", r"""
+[ "$SUPPORT" = "$OUT/support" ] && [ "$1" = --snapshot ] || exit 1
+echo 'mode=mixed punctuation=chinese full_width=half chinese_variant=simplified' > "$2"
+""")
+        stub(self.probe / "type-session.sh", ': > "$HOME/attempted"; exit 78')
+        for fault in ("locked", "delivery"):
+            result = subprocess.run(
+                ["/bin/bash", self.probe / "soak-session.sh"], cwd=home,
+                env=dict(PATH=str(home / "bin"), HOME=str(home), ISOLATE="0", FAULT=fault,
+                         OUT=str(home / "soak"), MINUTES="1"), capture_output=True, text=True, timeout=8)
+            self.assertEqual(result.returncode, 78, result.stdout + result.stderr)
+            self.assertNotIn('"PASS"', result.stdout)
+            self.assertEqual((home / "attempted").exists(), fault == "delivery")
+        self.assertEqual((home / "restored").read_text().strip(), "com.apple.keylayout.ABC")
 
     def test_full_stops_before_memory_when_quality_blocked(self):
         stub(self.probe / "acceptance-auto.sh")
@@ -245,6 +276,21 @@ if [ "$FAULT" = early ]; then exit 5; fi
         self.assertEqual(result.returncode, 78, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout.splitlines()[-1])["result"], "BLOCKED")
         self.assertFalse((self.home / "memory").exists())
+
+    def test_full_runs_soak_once_and_reports_incomplete_evidence(self):
+        home = self.home
+        stub(self.probe / "acceptance-auto.sh", 'echo "$SOAK_MINUTES" >> "$HOME/auto"')
+        stub(self.probe / "quality-samples.sh")
+        stub(self.probe / "soak-session.sh", 'echo "$MINUTES" >> "$HOME/soak"; exit 78')
+        result = subprocess.run(
+            ["/bin/sh", self.probe / "acceptance-full.sh"], cwd=home,
+            env=dict(PATH=str(home / "bin"), HOME=str(home), OUT=str(home / "full"),
+                     SKIP_MEMORY="1", SOAK_MINUTES="30", SKIP_SOAK="0"),
+            capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 78, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout.splitlines()[-1])["result"], "BLOCKED")
+        self.assertEqual((home / "auto").read_text(), "0\n")
+        self.assertEqual((home / "soak").read_text(), "30\n")
 
     def test_all_samples(self):
         report = json.loads(self.probe_run().splitlines()[-1])
