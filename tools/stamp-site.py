@@ -8,7 +8,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
+import subprocess
+import xml.etree.ElementTree as ET
 import shutil
 import sys
 from pathlib import Path
@@ -37,16 +40,67 @@ def stamp(html: str, version: str, build: str, size_mb: str, dmg_sha256: str) ->
     return out
 
 
+def release_identity(release: dict, appcast: str, checksum: str) -> tuple[str, str, str, str]:
+    tag = release['tagName']
+    if not re.fullmatch(r'v[0-9]+[.][0-9]+[.][0-9]+', tag):
+        raise ValueError('正式版标签格式不符')
+    version = tag[1:]
+    name = f'Lampyris-{version}-universal.dmg'
+    dmg = next((a for a in release['assets'] if a['name'] == name), None)
+    if not dmg or dmg['size'] <= 0:
+        raise ValueError('缺少对应版本的 DMG 或安装包为空')
+    fields = checksum.split()
+    if len(fields) != 2 or fields[1] != name:
+        raise ValueError('校验文件与 DMG 文件名不一致')
+    digest = fields[0].lower()
+    if dmg.get('digest') and dmg['digest'] != f'sha256:{digest}':
+        raise ValueError('校验文件与 Release 摘要不一致')
+    enclosure = ET.fromstring(appcast).find('./channel/item/enclosure')
+    suffix = f'/download/{tag}/Lampyris-{version}-universal-update-payload.zip'
+    if enclosure is None or not enclosure.get('url', '').endswith(suffix):
+        raise ValueError('更新清单与发布版本不一致')
+    build = enclosure.get('{http://www.andymatuschak.org/xml-namespaces/sparkle}version', '')
+    return version, build, f"{dmg['size'] / 1_000_000:.1f}", digest
+
+
+def latest_identity() -> tuple[str, str, str, str]:
+    def gh(*args: str) -> str:
+        return subprocess.check_output(['gh', 'release', *args], text=True)
+
+    release = json.loads(gh('view', '--json', 'tagName,assets'))
+    tag = release['tagName']
+    if not re.fullmatch(r'v[0-9]+[.][0-9]+[.][0-9]+', tag):
+        raise ValueError('正式版标签格式不符')
+
+    def asset(name: str) -> str:
+        return gh('download', tag, '--pattern', name, '--output', '-')
+
+    return release_identity(release, asset('appcast.xml'),
+                            asset(f'Lampyris-{tag[1:]}-universal.dmg.sha256'))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument('--version', required=True)
-    parser.add_argument('--build', required=True)
-    parser.add_argument('--size-mb', required=True)
-    parser.add_argument('--dmg-sha256', required=True,
+    parser.add_argument('--latest', action='store_true', help='读取最新正式版的发布附件')
+    parser.add_argument('--version')
+    parser.add_argument('--build')
+    parser.add_argument('--size-mb')
+    parser.add_argument('--dmg-sha256',
                         help='DMG 的 SHA-256（64 位十六进制），取自发布资产的 .dmg.sha256')
     parser.add_argument('--src', default='site')
     parser.add_argument('--out', required=True)
     args = parser.parse_args()
+
+    manual = (args.version, args.build, args.size_mb, args.dmg_sha256)
+    if args.latest:
+        if any(manual):
+            parser.error('自动获取时不能同时指定版本参数')
+        try:
+            args.version, args.build, args.size_mb, args.dmg_sha256 = latest_identity()
+        except (ValueError, ET.ParseError, subprocess.CalledProcessError, OSError) as error:
+            parser.error(f'获取发布信息失败：{error}')
+    elif not all(manual):
+        parser.error('请指定 --latest 或提供全部四项版本参数')
 
     src, out = Path(args.src), Path(args.out)
     index = src / 'index.html'
