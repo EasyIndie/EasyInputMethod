@@ -239,9 +239,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         applyKindVisibility()
         reload()
         // 输入法宿主是 LSBackgroundOnly：普通窗口不一定能成为 key/前台，
-        // 这里按既有设置面板的做法补一次 orderFrontRegardless（报告 262）。
-        if NSApp.activationPolicy() == .prohibited { NSApp.setActivationPolicy(.accessory) }
-        NSApp.activate(ignoringOtherApps: true)
+        // 先记录打开前的应用，激活宿主后再补一次 orderFrontRegardless（报告 262/344）。
+        HostFocus.activate()
         if let window { WindowPlacement.place(window) }
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
@@ -254,6 +253,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     /// 需要跨窗口留住的状态只有进度与题目位置，它们在 `PracticeProgress` / `PracticeSession` 里；
     /// 视图片面按需重建即可，与设置、符号面板的做法一致。
     func windowWillClose(_ notification: Notification) {
+        HostFocus.restorePreviousApplication(afterClosing: notification.object as? NSWindow)
         dismantle()
     }
 
