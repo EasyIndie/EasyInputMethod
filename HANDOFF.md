@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-27 / Codex（GPT-6）。固定 `dev` 从 `5b77992` 承接 [UI 审查 343](docs/reviews/343-macos-ui.md)，`main@1dc9ec5`。单独草稿 PR 等用户看图，不自动合并。
+- 2026-12-27 / Codex（GPT-6）。[UI 审查 343](docs/reviews/343-macos-ui.md) 用户视觉验收通过，#402 四项 CI 通过，已合入 `main@4354b2f`。固定 dev 快进后补交接。
 - **1.6.5 / build 62 已发布**，tag `v1.6.5` → `77b0b46`。身份见 [发布记录](docs/releases/1.6.5.md)。真实下载安装待用户，历史 PASS 仅绑定原执行 SHA。
 - `make verify` 通过，离线回归 400 项通过，超时的质量脚本单跑 12 项通过。UI 离屏对照、30 张快照对比度、更新测试与安装/卸载器构建通过。未换包，33/33 和 30 分钟久用只属旧候选。
 
@@ -8,7 +8,7 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-27） | 1.6.5 / 62 候选 `6e21643`，ZIP `01e3d9dd…dc9667aa`，执行 `c0509a15fec4…502509`，PID 53499，23 个探针 | config `dab07be61aaa`，mixed / chinese / half / simplified，显式 hotkey 8；16:11 词库 4,084 行 `94c133f608a9`，萤火虫。UI 工作前后一致 | `updates/acceptance-72E42B4B-8DB5-491E-A79E-D023A775B632/backup/Lampyris.app`（旧 1.6.5 / 62，执行 `0d74786b00a3…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-27） | 1.6.5 / 62 候选 `6e21643`，ZIP `01e3d9dd…dc9667aa`，执行 `c0509a15fec4…502509`，PID 53499，23 个探针 | config `dab07be61aaa`，mixed / chinese / half / simplified，显式 hotkey 8；18:11 词库 4,090 行 `0e31578e4d0a`，萤火虫 | `updates/acceptance-72E42B4B-8DB5-491E-A79E-D023A775B632/backup/Lampyris.app`（旧 1.6.5 / 62，执行 `0d74786b00a3…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
@@ -24,7 +24,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 3. 未决
 
-- [ ] UI 视觉评审，待确认再合并。合入后复验双屏位置、焦点、候选上屏、读屏和练习重试。
+- [ ] UI 已通过视觉评审，签名包待复验双屏位置、焦点、候选上屏、读屏和练习重试。
 
 - [ ] Q1 诊断和 D1 菜单提示仍需专项验证。久用采样范围见报告 342。
 - [ ] ADR-410 的签名候选仍需实机复验，尤其扩展表单键、通配、分段 p95 和私有堆。1.6.5 普通账户真实下载尚未回填。
@@ -33,7 +33,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 ## 4. 下一步
 
 1. `git fetch origin && git status -sb && git log -1`，核对固定 dev。按 [交接提示词模板](docs/交接提示词模板.md) 核对包身份。
-2. `gh pr list --head dev` 核对草稿与检查。依据用户反馈在同一 PR 迭代，不换包。
+2. 核对 4354b2f 主分支检查与签名包。换包须另获授权，按报告 343 复验。
 3. `make verify`、`make macos-offline-tests` 通过后再按影响面复验。最终包只从已合入 main 的明确提交构建，同批只推进一个 PR。
 
 ## 4.1 换设备
@@ -51,6 +51,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-27 / Codex：用户确认 #402 界面视觉验收通过，已合并 4354b2f。未换包、未发布。
 
 - 2026-12-27 / Codex：报告 343 以同题同码渲染前后对照，窗口位置待实机验证。按用户要求保留草稿评审。
 
