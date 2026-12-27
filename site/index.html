@@ -8,13 +8,13 @@
 <style>
   :root {
     color-scheme: light dark;
-    --bg: #f6faf8;
+    --bg: #fafcfb;
     --surface: #ffffff;
     --surface-soft: #eef7f3;
     --text: #10231d;
-    --muted: #5c7169;
+    --muted: #52655f;
     --line: #dce9e3;
-    --accent: #0b6b52;
+    --accent: #087357;
     --accent-strong: #08543f;
     --accent-soft: #e2f3ec;
     --warm: #c58a1c;
@@ -37,409 +37,157 @@
       --shadow: 0 10px 30px rgba(0, 0, 0, .3);
     }
   }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    color: var(--text);
-    background:
-      radial-gradient(1100px 620px at 50% -180px, var(--glow), transparent 72%),
-      var(--bg);
-    font: 16px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
-    overflow-x: clip;
-  }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { color: var(--accent-strong); }
-  a:focus-visible, .btn:focus-visible {
-    outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    .btn { transition: none; }
-  }
-  .wrap { width: min(1040px, calc(100% - 40px)); margin: 0 auto; }
-
-  .nav {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 24px; padding: 22px 0;
-  }
-  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; }
-  .brand img { width: 32px; height: 32px; border-radius: 8px; box-shadow: var(--shadow); }
-  .brand small { color: var(--muted); font-weight: 500; }
-  .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; }
-  .nav-links a { color: var(--muted); }
-  .nav-links a:hover { color: var(--accent); }
-
-  .hero {
-    display: grid; grid-template-columns: 1fr 300px; gap: 64px;
-    align-items: center; padding: 72px 0 84px;
-  }
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    margin: 0 0 18px; padding: 5px 12px; border: 1px solid var(--line);
-    border-radius: 999px; background: var(--surface);
-    color: var(--muted); font-size: 13px; letter-spacing: .02em;
-  }
-  .eyebrow::before {
-    content: ""; width: 7px; height: 7px; border-radius: 50%;
-    background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft);
-  }
-  h1 {
-    margin: 0; font-size: clamp(40px, 6vw, 60px); line-height: 1.16;
-    letter-spacing: -.035em; font-weight: 720;
-  }
-  h1 em { color: var(--accent); font-style: normal; }
-  .lead {
-    max-width: 34em; margin: 22px 0 0; color: var(--muted);
-    font-size: 18px; line-height: 1.75;
-  }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 30px; }
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-    min-height: 46px; padding: 0 20px; border-radius: 11px;
-    border: 1px solid var(--line); background: var(--surface);
-    color: var(--text); font-size: 15px; font-weight: 600;
-    transition: transform .15s ease, border-color .15s ease, background .15s ease;
-  }
-  .btn:hover { transform: translateY(-1px); border-color: var(--accent); }
-  .btn.primary {
-    border-color: var(--accent); background: var(--accent); color: #fff;
-    box-shadow: 0 8px 20px rgba(11, 107, 82, .18);
-  }
-  .btn.primary:hover { background: var(--accent-strong); color: #fff; }
-  .btn small { font-weight: 500; opacity: .8; }
-  .trust { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px; color: var(--muted); font-size: 13px; }
-  .trust span { display: inline-flex; align-items: center; gap: 6px; }
-  .trust span::before { content: "✓"; color: var(--accent); font-weight: 700; }
-
-  .app-icon {
-    width: 100%; max-width: 260px; aspect-ratio: 1;
-    border-radius: 58px; display: block; margin-left: auto;
-    box-shadow: 0 30px 70px rgba(11, 60, 46, .22);
-  }
-
-  .section { padding: 24px 0 78px; }
-  .section-head { max-width: 640px; margin-bottom: 28px; }
-  .section-label {
-    margin: 0 0 10px; color: var(--accent); font-size: 13px;
-    font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
-  }
-  h2 { margin: 0; font-size: clamp(26px, 3.4vw, 34px); letter-spacing: -.025em; line-height: 1.3; }
-  .section-head p { margin: 12px 0 0; color: var(--muted); }
-
-  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  .feature {
-    padding: 22px; border: 1px solid var(--line); border-radius: 16px;
-    background: var(--surface); box-shadow: var(--shadow);
-  }
-  .feature svg { width: 22px; height: 22px; color: var(--accent); }
-  .feature h3 { margin: 14px 0 6px; font-size: 16px; letter-spacing: -.01em; }
-  .feature p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
-
-  .install {
-    display: grid; grid-template-columns: 1fr 380px; gap: 28px; align-items: start;
-    padding: 30px; border: 1px solid var(--line); border-radius: 22px;
-    background: var(--surface); box-shadow: var(--shadow);
-  }
-  .steps { display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; }
-  .step { display: grid; grid-template-columns: 38px 1fr; gap: 14px; }
-  .step-num {
-    display: grid; place-items: center; width: 38px; height: 38px;
-    border-radius: 50%; background: var(--accent-soft); color: var(--accent);
-    font-size: 13px; font-weight: 700;
-  }
-  .step h3 { margin: 0 0 3px; font-size: 16px; }
-  .step p { margin: 0; color: var(--muted); font-size: 14px; }
-  .step code {
-    padding: .12em .4em; border-radius: 5px; background: var(--surface-soft);
-    font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text);
-  }
-  .side {
-    padding: 22px; border-radius: 16px; background: var(--surface-soft);
-    border: 1px solid var(--line);
-  }
-  .side h3 { margin: 0 0 12px; font-size: 15px; }
-  .side ul { margin: 0 0 18px; padding: 0; list-style: none; display: grid; gap: 9px; }
-  .side li { display: flex; gap: 9px; color: var(--muted); font-size: 14px; }
-  .side li::before { content: "·"; color: var(--accent); font-weight: 700; }
-  .side .btn { width: 100%; }
-  .side .meta { margin: 10px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
-  /* 校验和默认收起：summary 只放一行小字，字号与上方 meta 完全一致，
-     避免 64 位哈希把安装卡片撑高或抢走视觉重心。 */
-  .side .checksum { margin: 8px 0 0; text-align: center; }
-  .side .checksum summary {
-    display: inline-block; cursor: pointer; list-style: none;
-    font-size: 12px; line-height: 1.6; color: var(--muted);
-  }
-  .side .checksum summary::-webkit-details-marker { display: none; }
-  .side .checksum summary::after { content: "▾"; margin-left: 4px; font-size: 9px; }
-  .side .checksum[open] summary::after { content: "▴"; }
-  .side .checksum code.full, .side .checksum code.cmd {
-    display: block; margin-top: 8px; padding: 7px 9px; border-radius: 8px;
-    background: var(--surface); border: 1px solid var(--line);
-    font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-    word-break: break-all; text-align: left; color: var(--text);
-  }
-
-  .uninstall-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .choice {
-    padding: 24px; border: 1px solid var(--line); border-radius: 16px;
-    background: var(--surface); box-shadow: var(--shadow);
-  }
-  .choice h3 { margin: 0 0 8px; font-size: 16px; }
-  .choice p { margin: 0; color: var(--muted); font-size: 14px; }
-  .choice .tag {
-    display: inline-block; margin-bottom: 12px; padding: 3px 9px;
-    border-radius: 999px; background: var(--accent-soft); color: var(--accent);
-    font-size: 12px; font-weight: 650;
-  }
-  .choice.warn .tag { background: rgba(197, 138, 28, .12); color: var(--warn); }
-  .note { margin: 16px 0 0; color: var(--muted); font-size: 13px; }
-
-  .platform {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 16px; padding: 20px 24px; border: 1px solid var(--line);
-    border-radius: 16px; background: var(--surface);
-  }
-  .platform strong { font-size: 15px; }
-  .platform p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pill {
-    padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px;
-    color: var(--muted); font-size: 12px; background: var(--surface-soft);
-  }
-  .pill.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-
-  .closing {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 22px; padding: 34px; border-radius: 22px;
-    border: 1px solid var(--line); background: var(--surface-soft);
-  }
-  .closing h2 { font-size: 24px; }
-  .closing p { margin: 8px 0 0; color: var(--muted); font-size: 14px; max-width: 46em; }
-
-  footer {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 14px; padding: 36px 0 46px; color: var(--muted); font-size: 13px;
-  }
-  footer nav { display: flex; flex-wrap: wrap; gap: 16px; }
-
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.75 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif }
+  header, main, footer { width: min(1120px, 90%); margin: auto }
+  header, nav, .brand, footer, .actions, .download { display: flex; align-items: center; gap: 28px }
+  header, footer, .download { justify-content: space-between }
+  header { padding: 24px 0 }
+  .brand { gap: 10px; font-size: 21px; font-weight: 700 }
+  .brand img { border-radius: 24% }
+  .brand small { color: var(--muted); font-size: 15px; font-weight: 500 }
+  a { text-decoration: none; color: var(--accent); font-weight: 550 }
+  nav a, .brand { color: inherit }
+  a:hover, summary:hover { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 5px }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 5px }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: var(--accent); color: var(--bg); padding: 13px 24px; border-radius: 12px; font-weight: 650; white-space: nowrap }
+  .btn:hover { background: var(--accent-strong); color: var(--bg); text-decoration: none }
+  section { padding: 94px 0; border-bottom: 1px solid var(--line) }
+  .pair { display: grid; grid-template-columns: 1fr 1.32fr; align-items: center; gap: 5% }
+  .pair > * { min-width: 0 }
+  h1, h2, p, figure { margin: 0 }
+  h1 { font-size: clamp(46px, 5.3vw, 68px); letter-spacing: -.04em; line-height: 1.18 }
+  h1 span, .label { color: var(--accent) }
+  h2 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.035em; line-height: 1.35 }
+  p { font-size: 18px; margin-top: 20px; color: var(--muted) }
+  .actions { margin-top: 32px; gap: 22px }
+  .meta, figcaption, footer { color: var(--muted); font-size: 14px; margin-top: 14px }
+  .scene > a { width: 100%; min-width: 0 }
+  .scene { grid-template-columns: minmax(0, 1fr); aspect-ratio: 1.44; background: url(assets/dusk.svg) center/cover; border-radius: 26px; display: grid; align-content: center; justify-items: start; padding: 0 7% }
+  .typed { color: white; font-size: clamp(16px, 1.6vw, 22px); text-shadow: 0 1px 3px #10231d, 0 0 7px #10231d; margin-bottom: 6px }
+  .typed u { border-right: 2px solid; padding-right: 2px; text-underline-offset: 4px }
+  figure img, .practice img { display: block; width: 100%; border-radius: 10px; box-shadow: 0 14px 30px #001c1840 }
+  figcaption { text-align: center }
+  .learn { grid-template-columns: 1.2fr 1fr; gap: 9% }
+  .practice { padding: 8%; background: var(--accent-soft); border-radius: 26px }
+  .label { display: block; font-weight: 650; margin-bottom: 16px }
+  kbd { font: inherit; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--surface); padding: 2px 7px; border-radius: 6px }
+  .privacy { text-align: center; border: 0 }
+  .privacy a { display: inline-block; margin-top: 20px }
+  .download { background: var(--surface-soft); padding: 48px 6%; border: 0; border-radius: 24px }
+  #install { max-width: 800px; margin: auto; border: 0 }
+  details { border-bottom: 1px solid var(--line); padding: 18px 0; scroll-margin-top: 16px }
+  summary { cursor: pointer; font-weight: 600 }
+  details p, ol { font-size: 16px; color: var(--muted) }
+  code { overflow-wrap: anywhere }
+  footer { border-top: 1px solid var(--line); padding: 32px 0; flex-wrap: wrap; gap: 14px }
   @media (max-width: 860px) {
-    .hero { grid-template-columns: 1fr; gap: 36px; padding: 48px 0 64px; }
-    .app-icon { max-width: 150px; margin: 0; border-radius: 34px; }
-    .features { grid-template-columns: 1fr 1fr; }
-    .install { grid-template-columns: 1fr; padding: 22px; }
-    .uninstall-grid { grid-template-columns: 1fr; }
-    .nav-links { display: none; }
+    .pair { grid-template-columns: 1fr; gap: 36px; max-width: 580px; margin: auto }
+    .practice { order: 2 }
+    section { padding: 56px 0 }
+    .download { flex-direction: column; text-align: center }
+    nav { gap: 18px }
   }
   @media (max-width: 560px) {
-    .features { grid-template-columns: 1fr; }
-    .hero { padding-top: 34px; }
-    .lead { font-size: 16px; }
-    .actions .btn { width: 100%; }
+    header { padding: 18px 0; gap: 8px }
+    .brand small, nav a:first-child { display: none }
+    nav { font-size: 14px; gap: 14px }
+    h1 { font-size: clamp(36px, 10.8vw, 48px) }
+    .hero { padding-top: 28px }
+    p { font-size: 16px; margin-top: 14px }
+    .actions { gap: 16px; flex-wrap: wrap; margin-top: 22px }
+    .btn { padding: 12px 16px }
+    .scene, .practice { padding: 4%; border-radius: 18px }
+    .meta, figcaption { font-size: 13px }
+    footer { display: grid; grid-template-columns: repeat(3, 1fr) }
+    footer span { grid-column: 1 / -1 }
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="nav">
-    <a class="brand" href="#">
-      <img src="assets/lampyris-icon.png" alt="">
-      <span>萤火虫 <small>Lampyris</small></span>
-    </a>
-    <nav class="nav-links" aria-label="页面导航">
-      <a href="#features">特性</a>
-      <a href="#install">安装</a>
-      <a href="#uninstall">卸载</a>
-      <a href="standards.html">标准</a>
-      <a href="https://github.com/EasyIndie/EasyInputMethod">源码</a>
-    </nav>
-  </header>
+<header>
+  <a class="brand" href="#"><img src="assets/lampyris-icon.png" width="38" height="38" alt="">萤火虫 <small>Lampyris</small></a>
+  <nav aria-label="页面导航">
+    <a href="#features">五笔练习</a><a href="#privacy">隐私</a><a href="#install">帮助</a>
+    <a href="https://github.com/EasyIndie/EasyInputMethod">GitHub ↗</a>
+  </nav>
+</header>
+<main>
+  <section class="hero pair">
+    <div>
+      <h1>五笔优先，<br><span>拼音兜底。</span></h1>
+      <p>在 Mac 上离线打五笔，边用边学。<br>忘了编码，直接打拼音，无需切换。</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/Lampyris-{{VERSION}}-universal.dmg">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          下载 macOS 版
+        </a>
+        <a href="#install">安装帮助 ↓</a>
+      </div>
+      <p class="meta">macOS 13+ · Apple Silicon 与 Intel · 已签名公证</p>
+    </div>
+    <figure>
+      <div class="scene">
+        <div class="typed" aria-hidden="true">很高兴认识 <u>ni</u></div>
+        <a href="assets/candidate.png" aria-label="放大查看混合输入候选窗"><img src="assets/candidate.png" alt="输入 ni，首选是五笔的悄，第六项是带拼音标记的你，下方显示悄的拆字与完整码"></a>
+      </div>
+      <figcaption>输入 <b>ni</b>，五笔的「悄」和拼音的「你」都能选。</figcaption>
+    </figure>
+  </section>
 
-  <main>
-    <section class="hero">
-      <div>
-        <p class="eyebrow">macOS 中文输入法 · 默认离线</p>
-        <h1>五笔优先，<br>想不起码时<em>拼音兜底</em>。</h1>
-        <p class="lead">
-          萤火虫把中文输入做小、做干净：不登录、不联网、不打扰。
-          熟悉的五笔手感，加上随时可用的拼音候选。
-        </p>
-        <div class="actions">
-          <a class="btn primary" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/Lampyris-{{VERSION}}-universal.dmg">
-            下载 DMG <small>macOS 13+ · Universal</small>
-          </a>
-          <a class="btn" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest">查看版本与源码</a>
-        </div>
-        <div class="trust">
-          <span>Developer ID 签名与公证</span>
-          <span>GPL-3.0-or-later</span>
-          <span>无需账号，无需管理员密码</span>
-        </div>
-      </div>
-      <img class="app-icon" src="assets/lampyris-icon.png" alt="萤火虫应用图标">
-    </section>
+  <section id="features" class="pair learn">
+    <a class="practice" href="assets/practice.png"><img src="assets/practice.png" alt="放大查看五笔练习，题目要求按下字根「禾」对应的字母键"></a>
+    <div>
+      <span class="label">五笔练习</span>
+      <h2>边打字，边学五笔。</h2>
+      <p>遇到不熟的字，展开候选窗的学习区，就能看到字根拆分和完整编码。</p>
+      <p>想练一练？按 <kbd>⌥ K</kbd> 打开练习，从认识字根开始，逐步练到简码、完整码和词组。</p>
+    </div>
+  </section>
 
-    <section class="section" id="features">
-      <div class="section-head">
-        <p class="section-label">Why Lampyris</p>
-        <h2>为中文输入做减法</h2>
-        <p>保留真正影响打字的部分，去掉不需要的账号、云服务和打扰。</p>
-      </div>
-      <div class="features">
-        <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>
-          </svg>
-          <h3>五笔优先，拼音兜底</h3>
-          <p>会五笔就用五笔；一时想不起编码，直接输入拼音，候选自动出现，不必切换模式。</p>
-        </article>
-        <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>
-          </svg>
-          <h3>默认离线，零遥测</h3>
-          <p>输入法内核不联网、不统计、不上报。只有你主动点「检查更新」时，独立的更新程序才会联网；它不随系统启动，不后台检查。</p>
-        </article>
-        <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>
-          </svg>
-          <h3>开源，可被验证</h3>
-          <p>从引擎到宿主全部开源，GPL-3.0-or-later；二进制与对应源码在同一个 Release 页面发布。</p>
-        </article>
-        <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/><path d="M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>
-          </svg>
-          <h3>数据留在本机</h3>
-          <p>配置只有一份 config.toml，个人词库存为本地 TSV；可以导出、导入，也可以随时删除。</p>
-        </article>
-        <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 17c4-1 6-4 7-8 1 4 3 7 7 8"/><path d="M12 3v4M9.5 5L12 7l2.5-2"/><path d="M5 21h14"/>
-          </svg>
-          <h3>轻量而直接</h3>
-          <p>核心码表约 0.5 MB，安装包不到 10 MB；候选、状态提示和设置面板都保持原生、克制。</p>
-        </article>
-        <article class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8M12 8v8"/>
-          </svg>
-          <h3>为 macOS 原生打造</h3>
-          <p>Apple Silicon 与 Intel 通用包，支持 macOS 13+；安装、卸载与更新都由 DMG 里的小工具完成，装完即可在输入法菜单里检查更新。</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="section" id="install">
-      <div class="section-head">
-        <p class="section-label">Install</p>
-        <h2>三步开始使用</h2>
-        <p>不需要终端，也不需要管理员密码。</p>
-      </div>
-      <div class="install">
-        <ol class="steps">
-          <li class="step">
-            <span class="step-num">01</span>
-            <div>
-              <h3>打开 DMG，双击「安装萤火虫」</h3>
-              <p>挂载后直接运行安装器；系统要求 macOS 13 Ventura 或更高。</p>
-            </div>
-          </li>
-          <li class="step">
-            <span class="step-num">02</span>
-            <div>
-              <h3>点「安装」</h3>
-              <p>安装器会校验签名、备份旧版本，写入当前用户目录，并顺带装好更新程序；已有配置和词库会保留。</p>
-            </div>
-          </li>
-          <li class="step">
-            <span class="step-num">03</span>
-            <div>
-              <h3>选择「萤火虫」</h3>
-              <p>按 <code>⌃Space</code>，或从输入法菜单中选择。首次使用需要手动选择一次输入源。</p>
-            </div>
-          </li>
-        </ol>
-        <aside class="side">
-          <h3>DMG 里有什么</h3>
-          <ul>
-            <li>安装萤火虫</li>
-            <li>卸载萤火虫</li>
-            <li>更新程序（萤火虫更新）</li>
-            <li>安装与卸载说明</li>
-            <li>Lampyris 应用本体</li>
-          </ul>
-          <a class="btn primary" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/Lampyris-{{VERSION}}-universal.dmg">下载 DMG</a>
-          <p class="meta">v{{VERSION}} · 构建 {{BUILD}} · 约 {{SIZE_MB}} MB<br>Universal · 已签名与公证</p>
-          <details class="checksum">
-            <summary>SHA-256 校验</summary>
-            <code class="full">{{DMG_SHA256}}</code>
-            <code class="cmd">shasum -a 256 Lampyris-{{VERSION}}-universal.dmg</code>
-          </details>
-        </aside>
-      </div>
-    </section>
-
-    <section class="section" id="uninstall">
-      <div class="section-head">
-        <p class="section-label">Uninstall</p>
-        <h2>卸载也保持干净</h2>
-        <p>DMG 中的「卸载萤火虫」提供两种方式，按你的需要选择。</p>
-      </div>
-      <div class="uninstall-grid">
-        <article class="choice">
-          <span class="tag">适合重装</span>
-          <h3>保留配置与词库</h3>
-          <p>移除应用、更新程序、更新备份、缓存和偏好设置；只保留 config.toml 与个人词库，重新安装后继续使用。</p>
-        </article>
-        <article class="choice warn">
-          <span class="tag">不可恢复</span>
-          <h3>彻底清理全部数据</h3>
-          <p>连同配置、个人词库、备份与缓存一起删除，并检查是否还有残留。适合不再使用或转交设备。</p>
-        </article>
-      </div>
-      <p class="note">卸载完成后注销并重新登录一次，让输入法菜单移除系统登记的残留项。</p>
-    </section>
-
-    <section class="section">
-      <div class="platform">
-        <div>
-          <strong>macOS 13+ · Universal</strong>
-          <p>Apple Silicon 与 Intel 共用同一个安装包；仅通过官网 / GitHub Releases 的 DMG 分发，暂无 Mac App Store 版本。</p>
-        </div>
-        <div class="pills" aria-label="平台支持状态">
-          <span class="pill on">macOS 可用</span>
-          <span class="pill">Windows 计划中</span>
-          <span class="pill">Linux 计划中</span>
-          <span class="pill">Android / iOS 计划中</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="closing">
-        <div>
-          <h2>开源，才能被验证。</h2>
-          <p>萤火虫相信输入法应该安静、透明、可审计。源码、构建材料与每个版本的二进制一起公开。</p>
-        </div>
-        <a class="btn" href="https://github.com/EasyIndie/EasyInputMethod">浏览 GitHub 仓库 →</a>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <span>© 2026 萤火虫 / Lampyris · GPL-3.0-or-later</span>
-    <nav>
-      <a href="https://github.com/EasyIndie/EasyInputMethod/releases/latest">发布记录</a>
-      <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/故障恢复.md">故障恢复</a>
-      <a href="https://github.com/EasyIndie/EasyInputMethod">源码</a>
-    </nav>
-    <span>本页不加载第三方资源，不收集数据。</span>
-  </footer>
-</div>
+  <section class="privacy" id="privacy">
+    <span class="label">隐私与开源</span>
+    <h2>你打的字，只属于你。</h2>
+    <p>输入在本机完成，无需账号，没有广告和遥测。<br>只有手动检查更新时，独立的更新程序才会联网。</p>
+    <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/隐私与安全.md">了解隐私设计 ↗</a>
+  </section>
+  <section class="download">
+    <div>
+      <h2>在 Mac 上试试萤火虫</h2>
+      <p class="meta">v{{VERSION}} · 约 {{SIZE_MB}} MB · macOS 13+ · Universal</p>
+    </div>
+    <a class="btn" href="https://github.com/EasyIndie/EasyInputMethod/releases/latest/download/Lampyris-{{VERSION}}-universal.dmg">下载 macOS 版</a>
+  </section>
+  <section id="install">
+    <h2>安装与帮助</h2>
+    <details open>
+      <summary>如何安装并开始输入？</summary>
+      <ol>
+        <li>打开下载的 DMG，双击「安装萤火虫」。</li>
+        <li>点「安装」。安装器会校验签名并备份旧版本，保留配置与个人词库。</li>
+        <li>从输入法菜单选择「萤火虫」，或按 <kbd>⌃ Space</kbd> 切换输入源。</li>
+      </ol>
+    </details>
+    <details>
+      <summary>如何验证安装包？</summary>
+      <p>v{{VERSION}} · 构建 {{BUILD}} · Developer ID 签名与公证</p>
+      <p>在终端进入下载目录，运行 <code>shasum -a 256 Lampyris-{{VERSION}}-universal.dmg</code>，对照以下 SHA-256 值。</p>
+      <code>{{DMG_SHA256}}</code>
+    </details>
+    <details id="uninstall">
+      <summary>如何卸载或保留个人词库？</summary>
+      <p>打开 DMG 中的「卸载萤火虫」。选择「保留配置与词库」可在重装后继续使用。选择「彻底清理全部数据」会一并删除配置、个人词库、备份和缓存，<strong>不可恢复</strong>。</p>
+      <p>卸载后注销并重新登录，让系统移除输入法菜单中的残留项。</p>
+    </details>
+  </section>
+</main>
+<footer>
+  <span>萤火虫 Lampyris · GPL-3.0-or-later</span>
+  <a href="#privacy">隐私</a><a href="standards.html">标准</a>
+  <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/常见问题.md">常见问题</a>
+  <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/故障恢复.md">故障恢复</a>
+  <a href="https://github.com/EasyIndie/EasyInputMethod/releases/latest">发布记录</a>
+  <a href="https://github.com/EasyIndie/EasyInputMethod">源码 ↗</a>
+</footer>
 </body>
 </html>

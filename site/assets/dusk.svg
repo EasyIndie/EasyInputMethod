@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 500" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#164e51"/><stop offset=".56" stop-color="#86beaa"/><stop offset=".83" stop-color="#ffdf99"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fffbd1"/><stop offset=".12" stop-color="#ffea79"/>
+      <stop offset=".21" stop-color="#ffe561" stop-opacity=".36"/><stop offset="1" stop-color="#ffe561" stop-opacity="0"/>
+    </radialGradient>
+    <g id="fly"><circle r="23" fill="url(#light)"/><circle r="3" fill="#fffbd0"/></g>
+    <path id="fir" d="M0 0l-9 32 5-3-12 30 8-4-15 33 19-5v17h8V83l19 5L8 55l8 4L4 29l5 3Z"/>
+    <g id="grove">
+      <use href="#fir" transform="translate(0 30) scale(.75)"/><use href="#fir" x="21"/>
+      <use href="#fir" transform="translate(45 40) scale(.64)"/><use href="#fir" transform="translate(62 19) scale(.9)"/>
+    </g>
+  </defs>
+  <rect width="720" height="500" fill="url(#sky)"/>
+  <circle cx="582" cy="91" r="32" fill="#fff4cb"/>
+  <path fill="#518e82" d="M0 195L99 268 190 221 450 349 632 229 720 194V500H0Z"/>
+  <path fill="#306e65" d="M0 269Q130 298 382 401Q535 366 720 250V500H0Z"/>
+  <g fill="#19544c">
+    <path d="M0 314Q240 390 390 440Q628 337 720 320V500H0Z"/>
+    <use href="#grove" x="4" y="255"/><use href="#grove" x="640" y="254"/>
+    <use href="#grove" transform="translate(592 327) scale(.62)"/>
+  </g>
+  <g fill="#0b3936">
+    <path d="M0 387Q420 513 720 368V500H0Z"/>
+    <use href="#grove" x="90" y="337"/><use href="#grove" transform="translate(0 257) scale(1.65)"/>
+    <use href="#grove" x="574" y="344"/><use href="#grove" transform="translate(663 245) scale(1.6)"/>
+  </g>
+  <use href="#fly" x="80" y="81"/><use href="#fly" x="42" y="347"/><use href="#fly" x="189" y="400"/>
+  <use href="#fly" x="499" y="382"/><use href="#fly" x="642" y="411"/><use href="#fly" x="349" y="452"/>
+  <g fill="#ffefad">
+    <circle cx="154" cy="49" r="1.6"/><circle cx="380" cy="78" r="2"/><circle cx="469" cy="39" r="1.6"/>
+    <circle cx="673" cy="152" r="2"/><circle cx="218" cy="447" r="2"/><circle cx="526" cy="422" r="2"/>
+    <circle cx="113" cy="427" r="2"/><circle cx="277" cy="391" r="2"/>
+  </g>
+</svg>
