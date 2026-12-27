@@ -1,15 +1,15 @@
 ## 0. 元信息
 
-- 2026-12-27 / pi（DeepSeek V4.1 Flash）。练习焦点修复 #403 已合入 `main@9c03ba3`，签名包已装并真机通过（[报告 345](docs/reviews/345-practice-focus.md)）；dev 在 9c03ba3 后补报告 345 与交接。
-- **1.6.5 / build 62 已发布**，tag `v1.6.5` → `77b0b46`。身份见 [发布记录](docs/releases/1.6.5.md)。真实下载安装待用户，历史 PASS 仅绑定原执行 SHA。
-- `make verify`、`make macos-offline-tests`（78 文件 / 413 例）通过；PR #403 四项 CI、签名验收包 run 52103874641 通过。已装 9c03ba3：练习焦点/重试/空格/关闭归还 PASS，质量 33/33；全量性能与久用未在本轮重跑。
-- **1.6.6 / build 63 候选准备中**：合并 1.6.5 后累积的输入/UI/练习焦点修复（ADR-410–428）；待 dev→main PR、签名包、tag 与 Release。
+- 2026-12-27 / pi（DeepSeek V4.1 Flash）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`，站点回读 `v1.6.6 · 构建 63`。
+- `make verify`、`make macos-offline-tests`（78 文件 / 413 例）通过；PR #404 四项 CI 通过。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
+- 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-27） | 1.6.5 / 62 候选 `9c03ba3`，ZIP `c40df573f43d87ee1f63fbe30d2d29da8d897a8957ff4cd8850a07887a45d38a`，执行 `e30575bbf9081ae259ee32d4cdc74b743aa168bcf8adcfa2dda8e4d2d1e6c501`，24 个探针 | config `3057500a528b`，mixed / chinese / half / simplified，显式 hotkey 8；词库 4,095 行 `f4140f772f12`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-B93B827B-BAB8-4F0A-8B76-BD1842A1D09A/backup/Lampyris.app`（旧 4354b2f，执行 `4312f213…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-27） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `3057500a528b`，mixed / chinese / half / simplified，显式 hotkey 8；词库 4,095 行 `f4140f772f12`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
@@ -18,6 +18,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 | 项目 | 结果 |
 |---|---|
+| [1.6.6 发布](docs/releases/1.6.6.md) | ADR-410–428 收拢；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`；1.6.6 练习焦点真机 PASS |
 | [练习焦点修复](docs/reviews/345-practice-focus.md) | ADR-428，#403 合入 main `9c03ba3`；真机打开/错答/重答/空格/关闭归还焦点 PASS，质量 33/33；System Events 假阴性改用 `frontcheck` |
 | [UI 评审](docs/reviews/343-macos-ui.md) | ADR-427，报告含六组对照。air 本地额外亮暗对照 `platforms/macos/build/UI-343.html`，清理构建目录会删除 |
 | [久用实测](docs/reviews/342-soak-stability.md) | ADR-423–426。1,804 秒、175 轮、2,133 键。私有词库重启内容一致，1,661 次采样未见外联。原始记录在 air 临时目录 `/tmp/lampyris-soak342.T9xw0o/test5` |
@@ -26,8 +27,9 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 3. 未决
 
+- [ ] 1.6.6 独立质量 33 项重跑在第 15 项失焦 BLOCKED，未作为判定；同产品代码 `9c03ba3` 的 33/33 见报告 345。
+- [ ] 1.6.6 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 - [ ] 练习作答框把 `⌘W` 当字母 `W`（报告 345 观察，未在 #403 处理）。
-- [ ] 本候选未重跑全量性能/久用；报告 344 的性能与久用 PASS 只绑定其原执行 SHA。
 - [ ] Q1 诊断和 D1 菜单提示仍需专项验证。久用采样范围见报告 342。
 - [ ] ADR-410 的签名候选仍需实机复验，尤其扩展表单键、通配、分段 p95 和私有堆。1.6.5 普通账户真实下载尚未回填。
 - [ ] 一级外 27 字、GB2312 二级按 [T-ROOT86](docs/tasks/T-ROOT86.md) 的证据条件阻塞。MAS 仍封档，已撤销镜像，域名按 1.6.4 记录已恢复。
@@ -35,7 +37,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 ## 4. 下一步
 
 1. `git fetch origin && git status -sb && git log -1`，核对固定 dev。按 [交接提示词模板](docs/交接提示词模板.md) 核对包身份。
-2. 练习焦点修复已在 `main@9c03ba3` 签名包上通过（报告 345）；承接 `dev` 的报告 345 与交接提交，开下一批 PR 时一并合入。
+2. 1.6.6 已发布并同步文档；下一位可从 `docs/待办与积压.md` 或用户指派取下一项，固定 `dev` 开发、一个 `dev → main` PR 收尾。
 3. 后续改动先跑 `make verify`、`make macos-offline-tests`；最终包只从已合入 main 的明确提交构建，同批只推进一个 PR。
 
 ## 4.1 换设备
@@ -53,6 +55,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-27 / pi：合并 #404（`25e3e36`）并发布 **1.6.6 / build 63**：Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`，站点回读 `v1.6.6 · 构建 63`；1.6.6 签名包已装，练习焦点 PASS。真实下载安装待用户；见报告/发布稿 1.6.6。
 
 - 2026-12-27 / pi：排查报告 344：练习实际已聚焦，System Events 误报造成 BLOCKED；修复关闭练习后宿主不归还焦点（HostFocus），`guard-focus` 改用 NSWorkspace `frontcheck`。main `9c03ba3` 签名包已装，真机焦点/重试/空格/关闭 PASS、质量 33/33，离线 78/413 与 #403 CI 全绿；见报告 345。
 
