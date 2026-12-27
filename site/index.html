@@ -66,12 +66,35 @@
   .learn { grid-template-columns: 1.2fr 1fr; gap: 9% }
   .practice { padding: 8%; background: var(--accent-soft); border-radius: 26px }
   .label { display: block; font-weight: 650; margin-bottom: 16px }
-  kbd { font: inherit; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--surface); padding: 2px 7px; border-radius: 6px }
+  .shortcuts { margin: 24px 0 0 }
+  .shortcuts > div { display: grid; grid-template-columns: 124px 1fr; gap: 18px; padding: 16px 0; border-top: 1px solid var(--line); align-items: center }
+  .shortcuts dd { margin: 0; font-size: 15px; color: var(--muted) }
+  .shortcuts strong { display: block; color: var(--text); font-size: 17px }
+  .keys { display: inline-flex; gap: 6px; vertical-align: middle; align-items: center }
+  kbd {
+    display: inline-grid; place-items: center; height: 46px; min-width: 44px; padding: 4px 7px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+    box-shadow: 0 2px 0 var(--line), 0 3px 5px #0001;
+    font: 500 18px/1 -apple-system, sans-serif; color: var(--text);
+  }
+  .modifier { width: 66px; justify-items: end; font-size: 12px; row-gap: 3px }
+  .modifier svg { width: 18px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8 }
+  .space { min-width: 96px; font-size: 14px }
+  .switch { margin-top: 10px }
   .privacy { text-align: center; border: 0 }
   .privacy a { display: inline-block; margin-top: 20px }
   .download { background: var(--surface-soft); padding: 48px 6%; border: 0; border-radius: 24px }
-  .plans { display: flex; gap: 16px; padding: 20px 6%; color: var(--muted); font-size: 15px; flex-wrap: wrap }
-  .plans strong { color: var(--accent) }
+  .plans {
+    list-style: none; margin: 36px auto 0; padding: 0; max-width: 900px;
+    display: grid; grid-template-columns: repeat(5, 1fr);
+  }
+  .plans li { display: grid; justify-items: center; align-content: start; gap: 9px; font-weight: 550; color: var(--muted) }
+  .platform-icon { width: 36px; height: 36px; fill: currentColor }
+  .plans .available { color: var(--accent) }
+  .status { display: inline-flex; gap: 4px; align-items: center; height: 24px; font-size: 13px; font-weight: 500 }
+  .status .icon { width: 15px; height: 15px }
+  .available .status { border-radius: 50%; width: 24px; justify-content: center; background: var(--accent); color: var(--bg) }
+  .available .icon { stroke-width: 2.8 }
   summary { list-style: none; display: flex; align-items: center; justify-content: space-between }
   summary::-webkit-details-marker { display: none }
   details[open] summary .icon { transform: rotate(180deg) }
@@ -88,6 +111,14 @@
   }
   @media (max-width: 560px) {
     h1 { font-size: clamp(36px, 10.8vw, 48px) }
+    .shortcuts > div { grid-template-columns: 108px 1fr; gap: 12px }
+    .shortcuts dd { font-size: 14px }
+    .modifier { width: 58px }
+    kbd { min-width: 40px }
+    .plans { margin-top: 26px }
+    .plans li { font-size: clamp(11px, 3.3vw, 14px); gap: 5px }
+    .platform-icon { width: 28px; height: 28px }
+    .status { font-size: 12px; gap: 2px }
     .hero { padding-top: 28px }
     p { font-size: 16px; margin-top: 14px }
     .actions { gap: 16px; flex-wrap: wrap; margin-top: 22px }
@@ -138,10 +169,24 @@
   <section id="features" class="pair learn">
     <a class="practice" href="assets/practice.png"><img src="assets/practice.png" alt="放大查看五笔练习，题目要求按下字根「禾」对应的字母键"></a>
     <div>
-      <span class="label">五笔练习</span>
+      <span class="label">五笔学习与练习</span>
       <h2>边打字，边学五笔。</h2>
-      <p>遇到不熟的字，展开候选窗的学习区，就能看到字根拆分和完整编码。</p>
-      <p>想练一练？按 <kbd>Option + K</kbd> 打开练习，从认识字根开始，逐步练到简码、完整码和词组。</p>
+      <dl class="shortcuts" aria-label="默认快捷键">
+        <div>
+          <dt><span class="keys" role="img" aria-label="Option + L">
+            <kbd class="modifier"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 2h5l7 12h6M12 2h7"/></svg>option</kbd>
+            <kbd>L</kbd>
+          </span></dt>
+          <dd><strong>显示或隐藏学习区</strong>查看字根拆分和完整编码。</dd>
+        </div>
+        <div>
+          <dt><span class="keys" role="img" aria-label="Option + K">
+            <kbd class="modifier"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 2h5l7 12h6M12 2h7"/></svg>option</kbd>
+            <kbd>K</kbd>
+          </span></dt>
+          <dd><strong>打开练习</strong>从字根练到简码和词组。</dd>
+        </div>
+      </dl>
     </div>
   </section>
 
@@ -158,10 +203,33 @@
     </div>
     <a class="btn" href="https://github.com/EasyIndie/EasyInputMethod/releases/download/v{{VERSION}}/Lampyris-{{VERSION}}-universal.dmg"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载安装包</a>
   </section>
-  <div class="plans">
-    <strong>更多平台计划</strong>
-    <span>目前仅支持 macOS。后续计划支持 Windows、Linux、Android 和 iOS，发布时间待定。</span>
-  </div>
+  <ul class="plans" aria-label="平台支持情况">
+    <li class="available">
+      <svg class="platform-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M24 8c0-3 2-5 6-6 0 3-2 6-6 6Zm10 6c-6 4-5 11 1 13-2 5-5 10-8 10-2 0-4-2-7-2s-4 2-7 2C8 37 3 26 4 19c1-7 7-11 13-9l4 1c4-2 9-3 13 3Z"/></svg>
+      macOS
+      <span class="status" role="img" aria-label="已支持"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></span>
+    </li>
+    <li>
+      <svg class="platform-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 4h16v15H3zm18 0h16v15H21zM3 21h16v15H3zm18 0h16v15H21z"/></svg>
+      Windows
+      <span class="status" role="img" aria-label="计划支持"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Todo</span>
+    </li>
+    <li>
+      <svg class="platform-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M10 18C13 13 8 2 20 2s7 11 11 17c4 5 5 8 4 12L29 36H11l-6-5c-1-5 2-9 5-13Z"/><g fill="var(--bg)"><ellipse cx="20" cy="25" rx="9" ry="10"/><ellipse cx="17" cy="12" rx="2.5" ry="3.5"/><ellipse cx="23" cy="12" rx="2.5" ry="3.5"/></g><circle cx="18" cy="13" r="1.3"/><circle cx="22" cy="13" r="1.3"/><path d="m15 16 5-2 5 2-5 3zM7 28l9 8-1 2-12-2 1-6zm26 0-9 8 1 2 12-2-1-6z" stroke="var(--bg)" stroke-linejoin="round"/></svg>
+      Linux
+      <span class="status" role="img" aria-label="计划支持"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Todo</span>
+    </li>
+    <li>
+      <svg class="platform-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M1 30a19 19 0 0 1 38 0Z"/><path d="m11 15-5-8m23 8 5-8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g fill="var(--bg)"><circle cx="11" cy="22" r="1.9"/><circle cx="29" cy="22" r="1.9"/></g></svg>
+      Android
+      <span class="status" role="img" aria-label="计划支持"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Todo</span>
+    </li>
+    <li>
+      <svg class="platform-icon" viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="2" width="22" height="36" rx="5" stroke="currentColor" stroke-width="2.6" fill="none"/><rect x="15" y="5" width="10" height="3.5" rx="2"/><rect x="15" y="33" width="10" height="1.8" rx="1"/></svg>
+      iOS
+      <span class="status" role="img" aria-label="计划支持"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Todo</span>
+    </li>
+  </ul>
   <section id="install">
     <h2>安装与帮助</h2>
     <details open>
@@ -169,7 +237,12 @@
       <ol>
         <li>打开下载的 DMG，双击「安装萤火虫」。</li>
         <li>点「安装」。安装器会校验签名并备份旧版本，保留配置与个人词库。</li>
-        <li>从输入法菜单选择「萤火虫」，或按 <kbd>Control + Space</kbd> 切换输入源。</li>
+        <li>从输入法菜单选择「萤火虫」，也可以用系统默认快捷键切换输入源。<br>
+          <span class="keys switch" role="img" aria-label="Control + Space">
+            <kbd class="modifier"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M3 11 10 4l7 7"/></svg>control</kbd>
+            <kbd class="space">空格</kbd>
+          </span>
+        </li>
       </ol>
     </details>
     <details class="checksum">

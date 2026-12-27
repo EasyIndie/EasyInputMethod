@@ -73,6 +73,18 @@ class SiteSourceTests(unittest.TestCase):
         self.assertIn('shasum -a 256 "$HOME/Downloads/Lampyris-2.3.4-universal.dmg"', page)
         self.assertNotIn("/latest/download/", page)
 
+    def test_mac_shortcuts_and_platform_status(self):
+        html = SITE.read_text()
+        for shortcut in ("Option + L", "Option + K", "Control + Space"):
+            self.assertIn(f'aria-label="{shortcut}"', html)
+        self.assertEqual(html.count('<kbd class="modifier"><svg'), 3)
+        plans = html.split('<ul class="plans"', 1)[1].split("</ul>", 1)[0]
+        self.assertEqual(plans.count('class="platform-icon"'), 5)
+        self.assertEqual(plans.count('aria-label="已支持"'), 1)
+        self.assertEqual(plans.count('aria-label="计划支持"'), 4)
+        self.assertEqual(plans.count('Todo'), 4)
+        self.assertIn("macOS", plans.split("</li>", 1)[0])
+
     def test_local_icons_and_copy_only(self):
         for path in (SITE, STANDARDS):
             page = path.read_text()
