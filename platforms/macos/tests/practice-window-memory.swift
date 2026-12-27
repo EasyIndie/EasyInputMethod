@@ -52,6 +52,17 @@ _ = NSApplication.shared
 // 测试进程不开前台、不抢焦点：只建窗口、只绘制，不 orderFront。
 NSApp.setActivationPolicy(.prohibited)
 
+// 报告 344：输入法宿主关闭最后一个窗口后应把焦点还给打开前的应用；
+// 判定条件必须同时满足「宿主仍前台、无其它可见宿主窗口、前一应用仍可用」。
+require(HostFocus.shouldRestore(selfIsFrontmost: true, anotherHostWindowVisible: false,
+                                previousApplicationAvailable: true), "宿主独占前台时应归还焦点")
+require(!HostFocus.shouldRestore(selfIsFrontmost: false, anotherHostWindowVisible: false,
+                                 previousApplicationAvailable: true), "已经不是宿主前台时不应抢回")
+require(!HostFocus.shouldRestore(selfIsFrontmost: true, anotherHostWindowVisible: true,
+                                 previousApplicationAvailable: true), "还有其它可见宿主窗口时不应切走")
+require(!HostFocus.shouldRestore(selfIsFrontmost: true, anotherHostWindowVisible: false,
+                                 previousApplicationAvailable: false), "没有可归还的应用时不激活")
+
 let progressURL = workDir.appendingPathComponent("practice.tsv")
 let practice = PracticeWindow.shared
 

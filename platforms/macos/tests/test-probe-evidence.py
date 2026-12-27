@@ -48,6 +48,49 @@ final class CGEvent {
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertEqual(result.stdout.splitlines()[:-1], sent)
 
+    @unittest.skipUnless(sys.platform == "darwin", "requires Swift and AppKit")
+    def test_frontcheck_matches_localized_process_bundle_and_pid(self):
+        # 报告 344：LSBackgroundOnly 宿主在前台时 System Events 误报 TextEdit；
+        # frontcheck 直接读 NSWorkspace，按本地化名/进程名/bundle/pid 匹配。
+        source = self.out / "main.swift"
+        program = self.out / "frontcheck-test"
+        source.write_text(r"""
+import AppKit
+struct FakeApp {
+    let localizedName: String?
+    let executableURL: URL?
+    let bundleIdentifier: String?
+    let processIdentifier: pid_t
+}
+enum NSWorkspace {
+    static let shared = NSWorkspace.self
+    static var frontmostApplication: FakeApp? {
+        let env = ProcessInfo.processInfo.environment
+        if env["FC_NONE"] == "1" { return nil }
+        return FakeApp(localizedName: env["FC_NAME"], executableURL: URL(fileURLWithPath: "/x/" + (env["FC_PROC"] ?? "")),
+                       bundleIdentifier: env["FC_BUNDLE"], processIdentifier: Int32(env["FC_PID"] ?? "-1")!)
+    }
+}
+""" + (PROBE / "frontcheck.swift").read_text())
+        subprocess.run(["swiftc", source, "-o", program], check=True, timeout=45)
+        base = dict(os.environ, FC_NAME="萤火虫", FC_PROC="Lampyris",
+                    FC_BUNDLE="cn.jokerhub.inputmethod.Lampyris", FC_PID="42")
+        for wanted in (["萤火虫"], ["Lampyris"], ["cn.jokerhub.inputmethod.Lampyris"], ["42"], ["TextEdit", "萤火虫"]):
+            with self.subTest(wanted=wanted):
+                result = subprocess.run([program, *wanted], text=True, capture_output=True,
+                                        timeout=5, env=base)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for wanted in (["TextEdit"], ["文本编辑"], ["999"]):
+            result = subprocess.run([program, *wanted], text=True, capture_output=True,
+                                    timeout=5, env=base)
+            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+            self.assertIn("BLOCKED", result.stdout)
+        no_app = subprocess.run([program, "TextEdit"], text=True, capture_output=True,
+                                timeout=5, env={**base, "FC_NONE": "1"})
+        self.assertEqual(no_app.returncode, 3, no_app.stdout + no_app.stderr)
+        no_arg = subprocess.run([program], text=True, capture_output=True, timeout=5, env=base)
+        self.assertEqual(no_arg.returncode, 2, no_arg.stdout + no_arg.stderr)
+
     def test_artifacts_follow_target_link_and_exclude_build_tools(self):
         # Use real Cargo metadata. Only nm is simulated.
         target = self.out / "cache"

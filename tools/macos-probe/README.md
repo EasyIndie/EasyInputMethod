@@ -25,6 +25,7 @@ make -C tools/macos-probe        # 产物在 tools/macos-probe/bin/
 | `tissrc list\|select\|enable\|disable` | 输入源查看/选中/启停（`enable` 在 macOS 13 起对第三方输入法**不生效**，首次添加仍需系统设置） |
 | `windows` | 列出 Lampyris 的窗口标题 |
 | `axfocus` | 读取前台应用焦点元素的角色/文本（跨客户端回读，报告189） |
+| `frontcheck <名/进程名/bundle id/pid>` | 前台应用焦点闸门（`guard-focus.sh` 优先调用）：直接读 `NSWorkspace.frontmostApplication`，避免 System Events 对 LSBackgroundOnly 宿主误报上一个客户端（报告 344） |
 | `imetype --source <id> --keys <串> --settle <秒> [--out <json>]` | **自建窗口 + 进程内切源 + 合成按键 + 回读文本**，用于自动化「键入路径」验收（报告188） |
 | `keytopid <pid> <按键串> [保持ms] [间隔ms] [--hid]` | 投递合成按键；`;` 分隔，支持普通字符、`opt+f`/`cmd+s`、单独修饰键 `shift`，以及发真正 `flagsChanged` 的 `shiftc`/`optc`/`ctrlc`/`cmdc`（报告188/190）；另有命名键 `left/right/up/down/esc/tab/return/delete/space`（例如 `right` 表示右箭头，`ctrl+right` 表示组合键）。`--hid` 每次按下前校验前台进程。首次投递前失焦返回 3，中途失焦返回 5 并停止，不重播已发按键。无法识别的键返回 2 |
 | `imetype --keys <串> --self-post` | **只做文本插入压测，不要用来量输入法延迟**：进程内合成事件进不了 `NSTextInputContext`，`has_non_ascii=false`、`keys_seen=0`（报告229） |
