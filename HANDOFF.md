@@ -3,6 +3,7 @@
 - 2026-12-27 / pi（DeepSeek V4.1 Flash）。练习焦点修复 #403 已合入 `main@9c03ba3`，签名包已装并真机通过（[报告 345](docs/reviews/345-practice-focus.md)）；dev 在 9c03ba3 后补报告 345 与交接。
 - **1.6.5 / build 62 已发布**，tag `v1.6.5` → `77b0b46`。身份见 [发布记录](docs/releases/1.6.5.md)。真实下载安装待用户，历史 PASS 仅绑定原执行 SHA。
 - `make verify`、`make macos-offline-tests`（78 文件 / 413 例）通过；PR #403 四项 CI、签名验收包 run 52103874641 通过。已装 9c03ba3：练习焦点/重试/空格/关闭归还 PASS，质量 33/33；全量性能与久用未在本轮重跑。
+- **1.6.6 / build 63 候选准备中**：合并 1.6.5 后累积的输入/UI/练习焦点修复（ADR-410–428）；待 dev→main PR、签名包、tag 与 Release。
 
 ## 1. 设备与数据
 
