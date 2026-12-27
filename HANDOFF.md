@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-27 / Codex（GPT-6）。[报告 341](docs/reviews/341-probe-and-input-quality.md) 修复已合入 #400，`main@6e21643` 的 CI 与签名验收包构建均通过。固定 dev 完成 [报告 342](docs/reviews/342-soak-stability.md) 久用修复（`71a7846`），待同批 PR。
+- 2026-12-27 / Codex（GPT-6）。[报告 341](docs/reviews/341-probe-and-input-quality.md) 修复已合入 #400，`main@6e21643` 的 CI 与签名验收包构建均通过。[报告 342](docs/reviews/342-soak-stability.md) 久用修复已合入 #401（`main@1dc9ec5`），主分支 CI 和签名验收包构建通过。固定 dev 仅补充交接，随下批承接。
 - **1.6.5 / build 62 已发布**，tag `v1.6.5` → `77b0b46`。身份见 [发布记录](docs/releases/1.6.5.md)。真实下载安装待用户，历史 PASS 仅绑定原执行 SHA。
 - 本轮 `make verify` 通过（230 例，1 项计时探针默认忽略），`make macos-offline-tests` 78 文件 / 412 例通过。实机旧包 31/33，已装同版号新候选 33/33，30 分钟久用通过。未发新版。
 
@@ -49,7 +49,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
-- 2026-12-27 / Codex：报告 342 完整久用通过，重启后词库相同。修复久用采样、隔离和 CLI EOF。先前中断轮次未拼入，未换包。
+- 2026-12-27 / Codex：报告 342 完整久用通过，重启后词库相同。久用采样、隔离和 CLI EOF 修复已合入 #401，`1dc9ec5` 的包未安装。先前中断轮次未拼入，未换包。
 
 - 2026-12-27 / Codex：#400 已合入，air 已装 `6e21643` 签名公证候选并保留备份。完整复验 33/33，报告 341 §5。
 
