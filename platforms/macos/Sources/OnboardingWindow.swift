@@ -15,6 +15,7 @@ struct OnboardingBullet {
 }
 
 struct OnboardingStep {
+    let caption: String
     let symbol: String
     let title: String
     /// 一句话说清这一步解决什么问题。
@@ -29,18 +30,18 @@ enum OnboardingGuide {
     static func steps() -> [OnboardingStep] {
         [
             OnboardingStep(
-                symbol: "sparkles",
+                caption: "ni → WQIY", symbol: "sparkles",
                 title: "欢迎使用萤火虫",
-                summary: "五笔优先，忘码时用拼音找字。试试输入「你」。",
+                summary: "五笔优先，忘码就用拼音。去任意文本框试试「你」。",
                 bullets: [
-                    OnboardingBullet(keys: [], text: "混输时打开学习区，输入 ni，找到「你」"),
-                    OnboardingBullet(keys: [], text: "看五笔码 wqiy，按「你」前的数字选字（默认示例 ni6）"),
-                    OnboardingBullet(keys: [], text: "关掉提示，再打 wqiy。学习和输入都在本机完成"),
+                    OnboardingBullet(keys: ["ni"], text: "混输时输入拼音，找到「你」"),
+                    OnboardingBullet(keys: ["数字"], text: "按「你」前的序号选字（默认示例 ni6）"),
+                    OnboardingBullet(keys: ["wqiy"], text: "用五笔再打一次，学习区能看到完整码"),
                 ]),
             OnboardingStep(
-                symbol: "keyboard",
+                caption: "中 / EN", symbol: "keyboard",
                 title: "切换输入状态",
-                summary: "状态键都是单个 ⌥，随时可在设置里改。",
+                summary: "按下面的快捷键切换，也可以在设置里改键。",
                 bullets: [
                     OnboardingBullet(keys: [hotkey("hotkey.toggle_mode")], text: "混合 / 五笔 / 拼音 循环"),
                     OnboardingBullet(keys: [hotkey("hotkey.toggle_english")], text: "中英切换"),
@@ -50,40 +51,40 @@ enum OnboardingGuide {
                                      text: "标点 · 全半角 · 简繁"),
                 ]),
             OnboardingStep(
-                symbol: "character.book.closed",
+                caption: "字根 + 识别码", symbol: "character.book.closed",
                 title: "学习区",
-                summary: "边打边看拆解，不打乱候选顺序。",
+                summary: "忘了怎么拆？把指针移到候选字上。",
                 bullets: [
                     OnboardingBullet(keys: [hotkey("hotkey.toggle_wubi_learning")], text: "显示或隐藏学习区"),
-                    OnboardingBullet(keys: [], text: "显示完整码、字根、识别码与简码"),
-                    OnboardingBullet(keys: [], text: "只做提示：不参与排序，不带练习成绩"),
+                    OnboardingBullet(keys: [], text: "从左到右读字根和识别码，连起来就是完整码"),
+                    OnboardingBullet(keys: [], text: "移开指针，回到原来的高亮字"),
                 ]),
             OnboardingStep(
-                symbol: "graduationcap",
+                caption: "字根 → 词组", symbol: "graduationcap",
                 title: "练习与跟打",
                 summary: "按掌握度逐级解锁，进度只存本机。",
                 bullets: [
                     OnboardingBullet(keys: [hotkey("hotkey.open_practice")], text: "打开练习"),
-                    OnboardingBullet(keys: [], text: "字根 → 一级 → 二级 → 三级 → 完整码 → 词组 → 识别码（三级简码只对官方简码表内的字成立）"),
-                    OnboardingBullet(keys: [], text: "练习窗口里可进入「文章跟打」；进度可一键重置"),
+                    OnboardingBullet(keys: [], text: "看到字根，直接按对应的字母键"),
+                    OnboardingBullet(keys: [], text: "答完按空格继续，也可从工具栏打开「文章跟打」"),
                 ]),
             OnboardingStep(
-                symbol: "textformat.abc",
+                caption: "xiao → 😀", symbol: "textformat.abc",
                 title: "符号与设置",
                 summary: "一个快捷键找符号，一个入口改偏好。",
                 bullets: [
                     OnboardingBullet(keys: [hotkey("hotkey.open_symbols")], text: "符号与 emoji 面板（拼音 / 英文搜索）"),
                     OnboardingBullet(keys: [hotkey("hotkey.open_settings")], text: "设置：词库、快捷键、学习选项"),
-                    OnboardingBullet(keys: [], text: "配置只有一个来源，改完即时生效"),
+                    OnboardingBullet(keys: [], text: "试试搜 xiao，用方向键选表情，回车插入"),
                 ]),
             OnboardingStep(
-                symbol: "lock.shield",
+                caption: "本地学习", symbol: "lock.shield",
                 title: "隐私与更新",
                 summary: "输入引擎默认离线，这是可验证的承诺。",
                 bullets: [
-                    OnboardingBullet(keys: [], text: "零网络、零遥测，不记录输入内容"),
+                    OnboardingBullet(keys: [], text: "输入引擎零网络、零遥测，个人词库留在本机"),
                     OnboardingBullet(keys: [], text: "更新检查只在你点菜单项时运行"),
-                    OnboardingBullet(keys: [], text: "更新程序与输入法分离，可单独审计"),
+                    OnboardingBullet(keys: [], text: "现在打开文本框，试着打出自己的名字"),
                 ]),
         ]
     }
@@ -112,9 +113,10 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
     private var window: OnboardingPanel?
     private var steps: [OnboardingStep] = []
     private var index = 0
-    private let icon = NSImageView()
     private let illustration = NSImageView()
-    private let illustrationBox = NSView()
+    private let illustrationBox = NSBox()
+    private let example = NSTextField(labelWithString: "")
+    private let caption = NSTextField(labelWithString: "")
     private let titleLabel = NSTextField(labelWithString: "")
     private let summaryLabel = NSTextField(wrappingLabelWithString: "")
     private let bulletsStack = NSStackView()
@@ -179,21 +181,17 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         panel.onKey = { [weak self] key in self?.handleKey(key) ?? false }
         ImeAppearance.applyTheme(to: panel)
 
-        icon.imageScaling = .scaleProportionallyUpOrDown
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.widthAnchor.constraint(equalToConstant: 30).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 30).isActive = true
         titleLabel.font = .systemFont(ofSize: 22, weight: .semibold)
         summaryLabel.font = .systemFont(ofSize: 13.5)
         summaryLabel.textColor = .labelColor
-        summaryLabel.preferredMaxLayoutWidth = 440
+        summaryLabel.preferredMaxLayoutWidth = 404
         summaryLabel.lineBreakMode = .byWordWrapping
         stepLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         stepLabel.textColor = ImeAppearance.secondaryText
 
         bulletsStack.orientation = .vertical
         bulletsStack.alignment = .leading
-        bulletsStack.spacing = 10
+        bulletsStack.spacing = 12
         bulletsStack.translatesAutoresizingMaskIntoConstraints = false
 
         stepDots.orientation = .horizontal
@@ -210,30 +208,30 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         nextButton.keyEquivalent = "\r"
         nextButton.setAccessibilityLabel("下一步")
 
-        let titleRow = NSStackView(views: [icon, titleLabel])
-        titleRow.orientation = .horizontal
-        titleRow.alignment = .centerY
-        titleRow.spacing = 10
-
-        // 左侧结构化文字（目标 + 键帽条目），右侧小尺寸图示，避免正文挤在一起。
-        let header = NSStackView(views: [titleRow, summaryLabel, bulletsStack])
+        let header = NSStackView(views: [titleLabel, summaryLabel, bulletsStack])
         header.orientation = .vertical
         header.alignment = .leading
-        header.spacing = 12
+        header.spacing = 16
         header.translatesAutoresizingMaskIntoConstraints = false
 
-        illustrationBox.wantsLayer = true
-        illustrationBox.layer?.cornerRadius = 16
-        illustrationBox.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.10).cgColor
-        illustrationBox.translatesAutoresizingMaskIntoConstraints = false
+        illustrationBox.boxType = .custom
+        illustrationBox.titlePosition = .noTitle
+        illustrationBox.cornerRadius = 18
+        illustrationBox.borderWidth = 0
+        illustrationBox.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.10)
         illustration.imageScaling = .scaleProportionallyUpOrDown
-        illustration.contentTintColor = .controlAccentColor
-        illustration.translatesAutoresizingMaskIntoConstraints = false
-        illustrationBox.addSubview(illustration)
-
-        let top = NSStackView(views: [header, illustrationBox])
+        illustration.contentTintColor = .labelColor
+        example.font = NSFont(name: "Songti SC", size: 54) ?? .systemFont(ofSize: 52)
+        caption.font = .monospacedSystemFont(ofSize: 13, weight: .semibold)
+        let demo = NSStackView(views: [example, illustration, caption])
+        demo.orientation = .vertical
+        demo.alignment = .centerX
+        demo.spacing = 10
+        demo.translatesAutoresizingMaskIntoConstraints = false
+        illustrationBox.contentView?.addSubview(demo)
+        let top = NSStackView(views: [illustrationBox, header])
         top.orientation = .horizontal
-        top.alignment = .top
+        top.alignment = .centerY
         top.spacing = 20
         top.translatesAutoresizingMaskIntoConstraints = false
 
@@ -256,14 +254,14 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
             content.trailingAnchor.constraint(equalTo: host.trailingAnchor),
             content.bottomAnchor.constraint(equalTo: host.bottomAnchor),
             top.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -48),
-            header.widthAnchor.constraint(equalTo: top.widthAnchor, constant: -116),
+            header.widthAnchor.constraint(equalTo: top.widthAnchor, constant: -168),
             summaryLabel.widthAnchor.constraint(equalTo: header.widthAnchor),
             bulletsStack.widthAnchor.constraint(equalTo: header.widthAnchor),
             bottom.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -48),
-            illustrationBox.widthAnchor.constraint(equalToConstant: 96),
-            illustrationBox.heightAnchor.constraint(equalToConstant: 96),
-            illustration.centerXAnchor.constraint(equalTo: illustrationBox.centerXAnchor),
-            illustration.centerYAnchor.constraint(equalTo: illustrationBox.centerYAnchor),
+            illustrationBox.widthAnchor.constraint(equalToConstant: 148),
+            illustrationBox.heightAnchor.constraint(equalToConstant: 184),
+            demo.centerXAnchor.constraint(equalTo: illustrationBox.centerXAnchor),
+            demo.centerYAnchor.constraint(equalTo: illustrationBox.centerYAnchor),
             illustration.widthAnchor.constraint(equalToConstant: 48),
             illustration.heightAnchor.constraint(equalToConstant: 48),
         ])
@@ -274,7 +272,10 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
     private func update() {
         guard steps.indices.contains(index) else { return }
         let step = steps[index]
-        icon.image = NSImage(systemSymbolName: step.symbol, accessibilityDescription: step.title)
+        example.stringValue = "你"
+        example.isHidden = index != 0
+        illustration.isHidden = index == 0
+        caption.stringValue = step.caption
         illustration.image = NSImage(systemSymbolName: step.symbol, accessibilityDescription: step.title)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 40, weight: .regular))
         illustrationBox.setAccessibilityLabel("步骤图示：\(step.title)")
@@ -287,7 +288,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         nextButton.title = index == steps.count - 1 ? "完成" : "下一步"
         nextButton.setAccessibilityLabel(nextButton.title)
         resizeToFitContent()
-        window?.title = "萤火虫使用指南 — \(step.title)"
+        window?.title = "萤火虫使用指南"
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: "第 \(index + 1) 步，共 \(steps.count) 步：\(step.title)。\(step.summary)",
                                          .priority: NSAccessibilityPriorityLevel.medium.rawValue])
@@ -334,6 +335,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
             row.setAccessibilityRole(.staticText)
             row.setAccessibilityLabel(bullet.spokenText)
             bulletsStack.addArrangedSubview(row)
+            row.widthAnchor.constraint(lessThanOrEqualTo: bulletsStack.widthAnchor).isActive = true
         }
     }
 

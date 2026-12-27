@@ -43,6 +43,12 @@ guard picker.selectCategoryForTesting("Smileys & Emotion"), picker.itemCountForT
 }
 picker.setSearchForTesting("笑")
 guard picker.itemCountForTesting >= 20 else { fail("picker search") }
+guard picker.previewForTesting == picker.currentItemsForTesting[0].text else { fail("preview first") }
+picker.advanceForTesting()
+guard picker.previewForTesting == picker.currentItemsForTesting[1].text else { fail("preview selection") }
+picker.setSearchForTesting("no-result-343")
+guard picker.itemCountForTesting == 0, picker.previewForTesting.isEmpty else { fail("stale preview") }
+picker.setSearchForTesting("笑")
 var inserted: String?
 picker.setInsertHandlerForTesting { inserted = $0 }
 guard let first = picker.insertFirstForTesting(), !first.isEmpty else { fail("picker insert") }

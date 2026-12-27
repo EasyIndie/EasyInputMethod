@@ -617,6 +617,18 @@ if let optionK = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags
 }
 LocalAcceptanceEvidence.record("learning.defaults", expected: "Schema默认收起，学习快捷键alt+l", actual: ["shown": ImeConfig.bool("candidate.show_wubi_learning"), "shortcut": ImeConfig.string("hotkey.toggle_wubi_learning") ?? ""])
 require(ImeConfig.setToml("candidate.show_wubi_learning", "true"), "save display preference")
+// ADR-427: the final key follows the same pitch even on a wide candidate page.
+for width: CGFloat in [300, 608] {
+    let view = WubiLearningView()
+    view.update("悄")
+    _ = view.arrange(width: width, maxHeight: 180)
+    let keys = view.subviews.filter { $0.subviews.contains { $0 is NSTextField } && $0.frame.height == 40 }
+    let last = view.subviews.first { ($0 as? NSTextField)?.stringValue == "G" }
+    require(keys.count == 3 && last != nil, "悄应显示三个字根和识别码 G")
+    let pitch = keys[1].frame.midX - keys[0].frame.midX
+    require(last?.frame.midX == keys[2].frame.midX + pitch, "识别码须与字根等距")
+}
+
 let window = CandidateWindow()
 let area = NSRect(x: 0, y: 0, width: 1000, height: 800)
 let focusedValues = [ImeCandidate(text: "我们", code: "wuw", source: .codeTable, isPrefix: false),

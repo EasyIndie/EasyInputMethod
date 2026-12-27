@@ -53,6 +53,10 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
         let iconView = NSImageView()
         iconView.image = NSImage(named: "AppIcon") ?? NSApp.applicationIconImage
         iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.wantsLayer = true
+        iconView.layer?.cornerCurve = .continuous
+        iconView.layer?.cornerRadius = 13
+        iconView.layer?.masksToBounds = true
         iconView.setAccessibilityLabel("萤火虫图标")
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconView.widthAnchor.constraint(equalToConstant: 58).isActive = true
@@ -100,7 +104,7 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
         checkButton.action = #selector(checkTapped)
         installButton.bezelStyle = .rounded
         installButton.controlSize = .large
-        installButton.bezelColor = .controlAccentColor
+        panel.initialFirstResponder = checkButton
         installButton.keyEquivalent = "\r"
         installButton.target = self
         installButton.action = #selector(installTapped)
@@ -124,7 +128,7 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
 
         let footer = NSTextField(labelWithString: "安装前会用内置公钥验证更新包；输入法核心始终离线。")
         footer.font = .systemFont(ofSize: 11)
-        footer.textColor = .tertiaryLabelColor
+        footer.textColor = .secondaryLabelColor
 
         let stack = NSStackView(views: [header, separator, status, detail, progress, buttons, footer])
         stack.orientation = .vertical

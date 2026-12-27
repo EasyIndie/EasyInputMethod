@@ -9,6 +9,9 @@ final class SymbolPickerWindow: NSObject, NSTableViewDataSource, NSTableViewDele
     static let shared = SymbolPickerWindow()
 
     private var panel: SymbolPanel?
+    private let help = NSTextField(labelWithString: "")
+    private let preview = NSTextField(labelWithString: "")
+    private let previewName = NSTextField(wrappingLabelWithString: "")
     private var table: SymbolTable?
     private var search: SymbolSearchField?
     private var categoryPopup: NSPopUpButton?
@@ -34,6 +37,7 @@ final class SymbolPickerWindow: NSObject, NSTableViewDataSource, NSTableViewDele
         search?.stringValue = ""
         reload()
         // 非激活面板：不把宿主 App 切到前台，原客户端保持焦点，插入仍落到原插入点。
+        if let panel { WindowPlacement.place(panel) }
         panel?.makeKeyAndOrderFront(nil)
         panel?.makeFirstResponder(search)
     }
@@ -121,7 +125,7 @@ final class SymbolPickerWindow: NSObject, NSTableViewDataSource, NSTableViewDele
             contentRect: NSRect(x: 0, y: 0, width: 620, height: 440),
             styleMask: [.titled, .closable, .resizable, .nonactivatingPanel],
             backing: .buffered, defer: false)
-        panel.title = "符号与 emoji — 萤火虫"
+        panel.title = "萤火虫 · 符号与表情"
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
@@ -140,7 +144,7 @@ final class SymbolPickerWindow: NSObject, NSTableViewDataSource, NSTableViewDele
         categoryPopup = popup
 
         let search = SymbolSearchField()
-        search.placeholderString = "搜索符号或 emoji（中文 / 英文）"
+        search.placeholderString = "搜索中文、拼音或英文，例如 xiao"
         search.delegate = self
         search.setAccessibilityLabel("搜索符号或 emoji")
         search.setAccessibilityHelp("可直接输入中文（拼音会先出候选，空格上屏）或英文关键词过滤；结果可用方向键选择，回车插入。")
@@ -157,7 +161,8 @@ final class SymbolPickerWindow: NSObject, NSTableViewDataSource, NSTableViewDele
 
         let table = SymbolTable()
         table.headerView = nil
-        table.rowHeight = 38
+        table.rowHeight = 42
+        table.style = .inset
         table.allowsEmptySelection = false
         table.allowsMultipleSelection = false
         table.dataSource = self
@@ -187,7 +192,25 @@ final class SymbolPickerWindow: NSObject, NSTableViewDataSource, NSTableViewDele
         top.orientation = .horizontal
         top.spacing = 10
         top.alignment = .centerY
-        let content = NSStackView(views: [top, scroll, status])
+        preview.font = .systemFont(ofSize: 56)
+        preview.alignment = .center
+        previewName.font = .systemFont(ofSize: 14, weight: .medium)
+        previewName.alignment = .center
+        previewName.maximumNumberOfLines = 3
+        previewName.lineBreakMode = .byTruncatingTail
+        help.font = .systemFont(ofSize: 12)
+        help.textColor = ImeAppearance.secondaryText
+        help.alignment = .center
+        let inspector = NSStackView(views: [preview, previewName, help])
+        inspector.orientation = .vertical
+        inspector.alignment = .centerX
+        inspector.spacing = 12
+        inspector.setCustomSpacing(24, after: previewName)
+        let body = NSStackView(views: [scroll, inspector])
+        body.orientation = .horizontal
+        body.alignment = .centerY
+        body.spacing = 12
+        let content = NSStackView(views: [top, body, status])
         content.orientation = .vertical
         content.spacing = 8
         content.alignment = .leading
@@ -201,7 +224,10 @@ final class SymbolPickerWindow: NSObject, NSTableViewDataSource, NSTableViewDele
             content.trailingAnchor.constraint(equalTo: host.trailingAnchor),
             content.bottomAnchor.constraint(equalTo: host.bottomAnchor),
             top.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -28),
-            scroll.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -28),
+            inspector.widthAnchor.constraint(equalToConstant: 142),
+            previewName.widthAnchor.constraint(equalTo: inspector.widthAnchor),
+            scroll.heightAnchor.constraint(equalTo: body.heightAnchor),
+            body.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -28),
             scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 180),
             status.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -28),
         ])
@@ -225,8 +251,20 @@ final class SymbolPickerWindow: NSObject, NSTableViewDataSource, NSTableViewDele
             table?.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
             table?.scrollRowToVisible(0)
         }
+        updatePreview()
         let hint = query.isEmpty ? "共 \(items.count) 项" : "找到 \(items.count) 项"
         status?.stringValue = SymbolCatalog.shared.loadError ?? hint
+    }
+
+    func tableViewSelectionDidChange(_ notification: Notification) { updatePreview() }
+
+    private func updatePreview() {
+        let row = table?.selectedRow ?? -1
+        let item = items.indices.contains(row) ? items[row] : nil
+        preview.stringValue = item?.text ?? ""
+        previewName.stringValue = item?.name ?? "没有匹配项"
+        previewName.toolTip = item?.detail
+        help.stringValue = item == nil ? "换个关键词试试" : "↑ ↓  选择\n↩  插入\nEsc  关闭"
     }
 
     @objc private func categoryChanged(_ sender: NSPopUpButton) {
@@ -282,6 +320,8 @@ final class SymbolPickerWindow: NSObject, NSTableViewDataSource, NSTableViewDele
     // MARK: - 测试
 
     func prepareForTesting() { prepare() }
+    var previewForTesting: String { preview.stringValue }
+    func advanceForTesting() { moveSelection(1) }
     var itemCountForTesting: Int { items.count }
     var currentItemsForTesting: [PickerItem] { items }
     func setSearchForTesting(_ text: String) { setSearch(text) }
@@ -338,10 +378,10 @@ private final class SymbolCellView: NSTableCellView {
 
     init() {
         super.init(frame: .zero)
-        symbol.font = .systemFont(ofSize: 20)
+        symbol.font = .systemFont(ofSize: 24)
         symbol.alignment = .center
         symbol.widthAnchor.constraint(equalToConstant: 40).isActive = true
-        name.font = .systemFont(ofSize: 13)
+        name.font = .systemFont(ofSize: 13, weight: .medium)
         detail.font = .systemFont(ofSize: 11)
         detail.textColor = ImeAppearance.secondaryText
         detail.lineBreakMode = .byTruncatingTail
@@ -367,7 +407,11 @@ private final class SymbolCellView: NSTableCellView {
     func configure(_ item: PickerItem) {
         symbol.stringValue = item.text
         name.stringValue = item.name
-        detail.stringValue = item.detail
+        switch item {
+        case .emoji(let emoji): detail.stringValue = emoji.nameEn
+        case .symbol: detail.stringValue = item.detail
+        }
+        toolTip = item.detail
         setAccessibilityLabel(item.accessibilityLabel)
         setAccessibilityRole(.row)
     }

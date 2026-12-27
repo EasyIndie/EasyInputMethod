@@ -20,6 +20,21 @@ final class PracticeGlyphView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard !text.isEmpty else { return }
+        if text.count == 1 {
+            let grid = NSRect(x: bounds.midX - 39, y: bounds.midY - 39, width: 78, height: 78)
+            NSColor.controlAccentColor.withAlphaComponent(0.07).setFill()
+            let frame = NSBezierPath(roundedRect: grid, xRadius: 10, yRadius: 10)
+            frame.fill()
+            NSColor.separatorColor.setStroke()
+            frame.stroke()
+            let guides = NSBezierPath()
+            guides.setLineDash([3, 3], count: 2, phase: 0)
+            guides.move(to: NSPoint(x: grid.midX, y: grid.minY))
+            guides.line(to: NSPoint(x: grid.midX, y: grid.maxY))
+            guides.move(to: NSPoint(x: grid.minX, y: grid.midY))
+            guides.line(to: NSPoint(x: grid.maxX, y: grid.midY))
+            guides.stroke()
+        }
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         let attributes: [NSAttributedString.Key: Any] = [
@@ -46,23 +61,23 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         static let top: CGFloat = 16
         static let kindHeight: CGFloat = 26
         static let afterKind: CGFloat = 14
-        static let questionHeight: CGFloat = 48
+        static let questionHeight: CGFloat = 90
         static let afterQuestion: CGFloat = 6
         /// 字根题的「字根」标注行（ADR-369）：字形上方一行小字，避免把 口 当成占位方框。
         static let captionHeight: CGFloat = 16
-        static let afterCaption: CGFloat = 2
+        static let afterCaption: CGFloat = 6
         /// 解锁庆祝行（ADR-369）：只在刚解锁时出现，占一行高度。
         static let unlockHeight: CGFloat = 20
         static let afterUnlock: CGFloat = 6
-        static let promptHeight: CGFloat = 18
+        static let promptHeight: CGFloat = 22
         static let afterPrompt: CGFloat = 12
         static let cardPadding: CGFloat = 14
-        static let afterExplanation: CGFloat = 14
+        static let afterExplanation: CGFloat = 6
         static let codeAnswerHeight: CGFloat = 52
         static let recognitionAnswerHeight: CGFloat = 60
         static let afterAnswer: CGFloat = 12
         static let feedbackHeight: CGFloat = 22
-        static let afterFeedback: CGFloat = 10
+        static let afterFeedback: CGFloat = 2
         static let navHeight: CGFloat = 28
         static let afterNav: CGFloat = 12
         static let progressHeight: CGFloat = 16
@@ -99,6 +114,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     private let unlockLabel = NSTextField(wrappingLabelWithString: "")
     private let promptLabel = NSTextField(labelWithString: "")
     private let feedbackLabel = NSTextField(wrappingLabelWithString: "")
+    private let goalLabel = NSTextField(labelWithString: "")
     private let progressLabel = NSTextField(labelWithString: "")
     private let answerView = PracticeAnswerView()
     private let explanation = PracticeExplanationView()
@@ -307,8 +323,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         content.addSubview(questionLabel)
 
         promptLabel.alignment = .center
-        promptLabel.font = .systemFont(ofSize: 12)
-        promptLabel.textColor = .secondaryLabelColor
+        promptLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        promptLabel.textColor = .labelColor
         content.addSubview(promptLabel)
 
         // 拆解整体：字根格 + 识别码 + 完整码/简码
@@ -387,12 +403,17 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             button.setAccessibilityLabel(label)
             content.addSubview(button)
         }
+        revealButton.bezelColor = .controlBackgroundColor
         revealButton.keyEquivalent = "\r"
         revealButton.keyEquivalentModifierMask = [.command]
 
-        progressLabel.font = .systemFont(ofSize: 11)
-        progressLabel.textColor = .secondaryLabelColor
+        progressLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        progressLabel.textColor = .labelColor
         content.addSubview(progressLabel)
+        goalLabel.font = .systemFont(ofSize: 12)
+        goalLabel.alignment = .right
+        goalLabel.textColor = .secondaryLabelColor
+        content.addSubview(goalLabel)
 
         progressBar.style = .bar
         progressBar.isIndeterminate = false
@@ -421,6 +442,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         kindControl.frame = NSRect(x: margin, y: y, width: inner, height: Gap.kindHeight)
         y += Gap.kindHeight + Gap.afterKind
 
+        let cardStart = y
+        y += Gap.cardPadding
         glyphCaption.frame = NSRect(x: margin, y: y, width: inner, height: Gap.captionHeight)
         y += Gap.captionHeight + Gap.afterCaption
 
@@ -428,10 +451,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         y += questionHeight + Gap.afterQuestion
 
         // 卡片：提示语 → 作答 → 讲解 → 开关，全都在同一张分组卡片里（识别码题型同构）。
-        let cardTop = y
-        promptLabel.frame = NSRect(x: margin + Gap.cardPadding, y: cardTop + Gap.cardPadding,
+        promptLabel.frame = NSRect(x: margin + Gap.cardPadding, y: y,
                                    width: inner - Gap.cardPadding * 2, height: Gap.promptHeight)
-        y = cardTop + Gap.cardPadding + Gap.promptHeight + Gap.afterPrompt
+        y += Gap.promptHeight + Gap.afterPrompt
         // 识别码题：字根是判断依据，必须排在"末笔 / 结构"选择之前；打码题则先作答再看讲解。
         if kind == .recognition {
             explanation.frame = NSRect(x: margin, y: y, width: inner, height: PracticeExplanationView.height)
@@ -475,9 +497,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             y += PracticeExplanationView.height + Gap.afterExplanation
         }
 
-        let cardHeight = y + Gap.cardPadding - cardTop
-        card.frame = NSRect(x: margin - 2, y: cardTop, width: inner + 4, height: cardHeight)
-        y = cardTop + cardHeight + Gap.afterExplanation
+        let cardHeight = y + Gap.cardPadding - cardStart
+        card.frame = NSRect(x: margin - 2, y: cardStart, width: inner + 4, height: cardHeight)
+        y = cardStart + cardHeight + Gap.afterExplanation
 
         feedbackLabel.frame = NSRect(x: margin, y: y, width: inner, height: Gap.feedbackHeight)
         y += Gap.feedbackHeight + Gap.afterFeedback
@@ -495,7 +517,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
                                     width: revealWidth, height: Gap.navHeight)
         y += Gap.navHeight + Gap.afterNav
 
-        progressLabel.frame = NSRect(x: margin, y: y, width: inner, height: Gap.progressHeight)
+        goalLabel.frame = NSRect(x: margin + inner / 2, y: y, width: inner / 2, height: Gap.progressHeight)
+        progressLabel.frame = NSRect(x: margin, y: y, width: inner / 2, height: Gap.progressHeight)
         progressBar.frame = NSRect(x: margin, y: y + Gap.progressHeight + Gap.afterProgressLabel,
                                    width: inner, height: Gap.progressBarHeight)
         y += Gap.progressHeight + Gap.afterProgressLabel + Gap.progressBarHeight + Gap.afterProgress
@@ -630,20 +653,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         let stats = progress.stats(kind: kind)
         let rate = stats.attempts > 0 ? stats.correct * 100 / stats.attempts : 0
         let percent = Int((Double(stats.practiced) / Double(bankSize) * 100).rounded())
-        progressLabel.stringValue = "题库 \(session.bank.count) 字 · 已练 \(stats.practiced) 字 · "
-            + "\(stats.attempts) 次 · 正确率 \(rate)% · 进度 \(percent)%"
-        // ADR-374：未达标时**始终**写清还差什么（不再只在"下一阶段被锁"时才提示）。
-        // 用户 147 字全练过但正确率 86% 时，旧逻辑既不显示横幅、也不显示门槛，看起来像"没有反馈"。
-        if !isMasteredNow(kind) {
-            let required = Practice.requiredPractice(bankSize: bankSizeFor(kind))
-            if stats.practiced < required {
-                progressLabel.stringValue += " · 本级目标：还需练 \(required - stats.practiced) 字"
-                    + "（\(stats.practiced)/\(required)）且正确率 ≥90%（当前 \(rate)%）"
-            } else {
-                progressLabel.stringValue += " · 本级目标：正确率需 ≥90%（当前 \(rate)%），"
-                    + "再答对几题就能达标"
-            }
-        }
+        let accuracy = stats.attempts == 0 ? "—" : "\(rate)%"
+        let required = Practice.requiredPractice(bankSize: bankSizeFor(kind))
+        let remaining = max(0, required - stats.practiced)
+        let target = remaining > 0 ? "还需练 \(remaining) 题    ·    正确率需 ≥90%"
+            : (isMasteredNow(kind) ? "本级已达标" : "正确率需 ≥90%")
+        progressLabel.stringValue = "已练 \(stats.practiced) / \(bankSize)    ·    正确率 \(accuracy)"
+        goalLabel.stringValue = target
+        progressLabel.toolTip = "作答 \(stats.attempts) 次 · 题库进度 \(percent)% · 达标需练 \(required) 道不同的题"
+        progressLabel.setAccessibilityHelp(progressLabel.toolTip)
         progressBar.doubleValue = Double(stats.practiced) / Double(bankSize)
         progressBar.setAccessibilityValue("\(percent)%")
         // ADR-373：本级达标（进度满 + 正确率 ≥90%）时常驻一行庆祝，不再只在"刚解锁"那一瞬间闪现。
@@ -692,6 +710,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             promptLabel.stringValue = kind == .roots
                 ? "缺少键位字根表，无法出字根题"
                 : "当前没有可出题的完整条目（需要 quality=full）"
+            goalLabel.stringValue = ""
             progressLabel.stringValue = session.summary
             glyphCaption.stringValue = ""
             glyphCaption.isHidden = true
@@ -708,7 +727,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             showExplanation(question, revealsAnswer: false)
             explanation.isHidden = false
         } else {
-            explanation.showPlaceholder("答题后在这里显示字根、识别码与完整码")
+            explanation.showPlaceholder("打满自动判分     ·     答对按空格继续     ·     ⌘↩ 看答案")
             explanation.isHidden = false
         }
         updateStats()
@@ -720,7 +739,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     }
 
     /// 题干行高：宋体 44pt 的行距约 62pt，按系统字体 40pt 的 48pt 放会截掉字形（ADR-369）。
-    private var questionHeight: CGFloat { kind == .roots ? 64 : Gap.questionHeight }
+    private var questionHeight: CGFloat { Gap.questionHeight }
 
     /// 题干外观（ADR-369）：字根题的题干就是一个字形（例如「口」），40pt 渲染时和系统占位方框长得一样。
     /// 加一行「字根」标注并换用宋体，笔画粗细与衬线让它是「字」而不是「框」。
@@ -749,7 +768,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         answered = !retry
         retrying = retry
         answerView.isAnswered = !retry
-        answerView.setActive(!retry)
+        answerView.setActive(retry)
         if keymapPanelBuilt { keymapPanel.map.clearFlash() }
         if kind.isTyping {
             if retry {
@@ -772,8 +791,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         }
         if retry {
             explanation.showPlaceholder(kind == .recognition
-                ? "答错了：重新选一个末笔和一个结构"
-                : "答错了：再试一次，答对后显示字根、识别码与完整码")
+                ? "重新选一次末笔和结构"
+                : "再按一次试试，答对后查看拆解")
             explanation.isHidden = false
             if keymapPanelBuilt { keymapPanel.map.markAnswer("") }
         } else {
@@ -788,7 +807,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         let typed = kind.isTyping && !entry.answer.isEmpty ? " · 你答 \(entry.answer.uppercased())" : ""
         feedbackLabel.stringValue = headline + typed
             + (entry.result.explanation.isEmpty ? "" : " · " + entry.result.explanation)
-        feedbackLabel.textColor = entry.result.correct ? .systemGreen : .systemOrange
+        feedbackLabel.textColor = .labelColor
         updateStats()
         // ADR-366：达标后下一题型 tab 立即亮起（不必切题型/重开窗口）。
         applyStagedUnlock()
@@ -917,7 +936,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     /// 生命周期回归（P1-M2）：走真实构建 + 布局 + 首帧绘制，但不激活、不送前台。
     /// 关窗必须走 `closeForTesting()`（= 用户点关闭），否则测不到 `windowWillClose` 的拆卸。
     func prepareForTesting(progressURL: URL) {
-        practiceProgress = PracticeProgress(url: progressURL)
+        let isolated = PracticeProgress(url: progressURL)
+        practiceProgress = isolated
+        session = PracticeSession(kind: .roots, progress: isolated)
         if window == nil { build() }
         kindControl.selectedSegment = 0
         applyStagedUnlock()
@@ -1012,7 +1033,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     var answerTextForTesting: String { answerView.text }
 
     /// 测试用：进度行文案（含达标/还差什么）。
-    var progressTextForTesting: String { progressLabel.stringValue }
+    var progressTextForTesting: String { progressLabel.stringValue + " " + goalLabel.stringValue }
 
     /// 测试用：字根题的字形标注与解锁庆祝文案。
     var glyphCaptionForTesting: String { glyphCaption.isHidden ? "" : glyphCaption.stringValue }
@@ -1083,8 +1104,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
                 : "看拆解出的字根，判断末笔与结构"
         case .roots:
             return showsKeymap
-                ? "这个字根在哪个键上？（可先对照键位图，熟了再收起）"
-                : "这个字根在哪个键上？（1 位）"
+                ? "对照下方键位图，按下对应的字母键"
+                : "按下这个字根对应的字母键"
         case .code1: return "打出它的一级简码（1 位）"
         case .code2: return "打出它的二级简码（2 位）"
         case .code3: return "打出它的三级简码（3 位）"

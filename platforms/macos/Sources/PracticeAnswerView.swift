@@ -139,6 +139,10 @@ final class PracticeAnswerView: NSView {
                 path.lineWidth = 1
             }
             path.stroke()
+            if active {
+                NSColor.controlAccentColor.setFill()
+                NSRect(x: rect.midX - 1, y: rect.midY - 10, width: 2, height: 20).fill()
+            }
             if filled {
                 let attributes: [NSAttributedString.Key: Any] = [
                     .font: NSFont.monospacedSystemFont(ofSize: 20, weight: .semibold),
@@ -157,6 +161,7 @@ final class PracticeAnswerView: NSView {
 /// 用 layer 的 transform 动画而不是改 frame：拍完即回到原布局，不和 `relayout()` 抢位置。
 enum Shake {
     static func animate(_ view: NSView, distance: CGFloat = 7) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         view.wantsLayer = true
         guard let layer = view.layer else { return }
         let animation = CAKeyframeAnimation(keyPath: "transform.translation.x")

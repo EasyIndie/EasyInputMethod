@@ -234,6 +234,10 @@ private final class InstallerWindowController: NSObject, NSWindowDelegate {
         let iconView = NSImageView()
         iconView.image = NSImage(named: "AppIcon") ?? NSApp.applicationIconImage
         iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.wantsLayer = true
+        iconView.layer?.cornerCurve = .continuous
+        iconView.layer?.cornerRadius = 13
+        iconView.layer?.masksToBounds = true
         iconView.setAccessibilityLabel("萤火虫图标")
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconView.widthAnchor.constraint(equalToConstant: 58).isActive = true
