@@ -6,14 +6,20 @@
 #
 # 用法：acceptance-full.sh [OUT=/tmp/...] [SKIP_MEMORY=1] [SKIP_SOAK=1] [MINUTES=5]
 #   SKIP_MEMORY=1  跳过 ADR-263 内存门禁（它会**重启宿主**，需单独授权）
-#   SKIP_SOAK=1    跳过久用（默认就跳过；SOAK_MINUTES 显式设置时才跑，且会写用户词库）
+#   SKIP_SOAK=1    跳过久用；默认跳过，SOAK_MINUTES>0 或 SKIP_SOAK=0 时运行一次
 # 退出码：0 全通过；1 有 FAIL；78 环境不具备（BLOCKED/SKIP，调用方不应记 FAIL）。
 set -u
 PROBE="$(cd "$(dirname "$0")" && pwd)"
 BIN="$PROBE/bin"
 OUT="${OUT:-/tmp/lampyris-acceptance-full-$(date -u +%Y%m%dT%H%M%SZ)}"
 SKIP_MEMORY="${SKIP_MEMORY:-0}"
-SKIP_SOAK="${SKIP_SOAK:-1}"
+SOAK_MINUTES="${SOAK_MINUTES:-0}"
+if [ "$SOAK_MINUTES" -gt 0 ]; then
+    SKIP_SOAK="${SKIP_SOAK:-0}"
+else
+    SKIP_SOAK="${SKIP_SOAK:-1}"
+    SOAK_MINUTES="${MINUTES:-5}"
+fi
 mkdir -p "$OUT"
 
 say() { printf '%-22s %s\n' "$1" "$2"; }
@@ -40,7 +46,7 @@ record() { # name status detail
 }
 
 # 2. 热键/上屏 + 性能/网络（Safari/Chrome/Xcode 矩阵已移除；TextEdit 由质量样本覆盖）
-acceptance_out=$(OUT="$OUT/auto" ROUNDS="${ROUNDS:-10}" "$PROBE/acceptance-auto.sh" 2>&1); auto_rc=$?
+acceptance_out=$(SOAK_MINUTES=0 OUT="$OUT/auto" ROUNDS="${ROUNDS:-10}" "$PROBE/acceptance-auto.sh" 2>&1); auto_rc=$?
 printf '%s\n' "$acceptance_out" > "$OUT/01-auto.log"
 if [ "$auto_rc" -eq 0 ]; then
     record auto-acceptance PASS "$(printf '%s' "$acceptance_out" | tail -1)"
@@ -83,14 +89,19 @@ else
     fi
 fi
 
-# 5. 久用（默认跳过：会写真实用户词库，属需要单独决定是否跑的一项）
+# 5. 久用会重启宿主，在独立私有根内运行。
 if [ "$SKIP_SOAK" = "1" ]; then
-    record soak SKIPPED "默认跳过（MINUTES=… SOAK_MINUTES=… 才跑）"
+    record soak SKIPPED "跳过久用"
 else
-    soak_out=$(MINUTES="${MINUTES:-5}" OUT="$OUT/soak" "$PROBE/soak-session.sh" 2>&1); soak_rc=$?
+    soak_out=$(MINUTES="$SOAK_MINUTES" OUT="$OUT/soak" "$PROBE/soak-session.sh" 2>&1); soak_rc=$?
     printf '%s\n' "$soak_out" > "$OUT/04-soak.log"
     if [ "$soak_rc" -eq 0 ]; then
         record soak PASS "$(printf '%s' "$soak_out" | tail -1)"
+    elif [ "$soak_rc" -eq 78 ]; then
+        record soak BLOCKED "$(printf '%s' "$soak_out" | tail -1)"
+        if [ "$failed" = 1 ]; then printf '{"result":"FAIL","out":"%s"}\n' "$OUT"; exit 1; fi
+        printf '{"result":"BLOCKED","out":"%s"}\n' "$OUT"
+        exit 78
     else
         record soak FAIL "rc=${soak_rc} $(printf '%s' "$soak_out" | tail -1)"
         failed=1

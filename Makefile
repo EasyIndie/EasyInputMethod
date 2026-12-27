@@ -38,11 +38,15 @@ macos-multi-display: macos-probe-build ## 多屏/缩放/全屏下的候选窗落
 acceptance-evidence: ## 按产物执行 SHA 查已有验收证据（ADR-293；SHA=<值> 可指定）
 	$(PYTHON) scripts/acceptance-evidence.py $(if $(SHA),for $(SHA),current)
 
-macos-acceptance-full: macos-probe-build ## 一条命令跑完单机验收（preflight→自动验收→质量样本→内存→汇总；SKIP_MEMORY=1 跳过会重启宿主的一项）
+.PHONY: macos-probe-config
+macos-probe-config:
+	$(CLEAN) $(CARGO) build --locked --release -p ime-cli --bin ime-cli
+
+macos-acceptance-full: macos-probe-build macos-probe-config ## 一条命令跑完单机验收（preflight→自动验收→质量样本→内存→汇总；SKIP_MEMORY=1 跳过会重启宿主的一项）
 	OUT=$(or $(OUT),/tmp/lampyris-acceptance-full-$$(date -u +%Y%m%dT%H%M%SZ)) SKIP_MEMORY=$(or $(SKIP_MEMORY),0) ./tools/macos-probe/acceptance-full.sh
 
-macos-soak: macos-probe-build ## 久用验收：连续键入 MINUTES 分钟，断言零外联/内存稳态/词库重启不丢（报告192）
-	MINUTES=$(or $(MINUTES),5) OUT=$(or $(OUT),/tmp/lampyris-soak-$$(date -u +%Y%m%dT%H%M%SZ)) ./tools/macos-probe/soak-session.sh
+macos-soak: macos-probe-build macos-probe-config ## 私有根久用验收，连续键入 MINUTES 分钟，核对外联、内存、延迟和词库重启持久化
+	MINUTES=$(or $(MINUTES),5) OUT="$(or $(OUT),/tmp/lampyris-soak-$$(date -u +%Y%m%dT%H%M%SZ))" ./tools/macos-probe/soak-session.sh
 
 macos-ui-snapshots: ## 离屏渲染候选/关于/设置/诊断面板（亮/暗），几秒看 UI 改动，不操作桌面
 	./scripts/ui-snapshots.sh
