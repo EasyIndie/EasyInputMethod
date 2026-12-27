@@ -1,7 +1,7 @@
 ## 0. 元信息
 
-- 2026-12-28 / Codex（产品页改版，dev 待合入，未部署）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
-- **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`，站点回读 `v1.6.6 · 构建 63`。
+- 2026-12-28 / Codex（产品页 #406 已合入并部署）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make macos-offline-tests`（78 文件 / 413 例）通过；PR #404 四项 CI 通过。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
@@ -18,6 +18,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 | 项目 | 结果 |
 |---|---|
+| [官网](https://input.jokerhub.cn/) | ADR-429–432，#406 合入 main `7365571`；[Pages 52187849868](https://github.com/EasyIndie/EasyInputMethod/actions/runs/52187849868) 成功，首页、标准页及 6 个资源回读一致 |
 | [1.6.6 发布](docs/releases/1.6.6.md) | ADR-410–428 收拢；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`；1.6.6 练习焦点真机 PASS |
 | [练习焦点修复](docs/reviews/345-practice-focus.md) | ADR-428，#403 合入 main `9c03ba3`；真机打开/错答/重答/空格/关闭归还焦点 PASS，质量 33/33；System Events 假阴性改用 `frontcheck` |
 | [UI 评审](docs/reviews/343-macos-ui.md) | ADR-427，报告含六组对照。air 本地额外亮暗对照 `platforms/macos/build/UI-343.html`，清理构建目录会删除 |
@@ -55,6 +56,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-28 / Codex：#406 四项检查通过，合并至 `7365571`，dev 快进。Pages `52187849868` 部署后正式域名 8 项内容一致，DMG 链接 HTTP 200（18,231,560 字节）。仅交接文档由 dev 随下一批承接，后续正式发布时核对自动派发。
 
 - 2026-12-28 / Codex：ADR-432 将学习区开关移至候选窗图注，练习区仅保留打开练习，补充按键作答说明和分区回归。已预览亮暗布局，dev 待合入，未部署。
 
