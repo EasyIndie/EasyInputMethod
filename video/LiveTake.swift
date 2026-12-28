@@ -42,8 +42,9 @@ struct LiveTake {
               CGPreflightPostEventAccess() else { stop("需要 macOS 15、辅助功能和屏幕录制权限") }
         let args = CommandLine.arguments
         let folder = URL(fileURLWithPath: args[1])
-        let file = folder.appendingPathComponent("夏夜.rtf")
-        let preset = "今天在河边，看到了今年第一只萤火虫。\n今晚，想见"
+        let example = try Example.read()
+        let file = folder.appendingPathComponent("致谢.rtf")
+        let preset = example.prefix
         let style = NSMutableParagraphStyle()
         style.firstLineHeadIndent = 44
         style.paragraphSpacingBefore = 28
@@ -146,7 +147,7 @@ struct LiveTake {
         for _ in 0..<100 where !recorder.finished { try await pause(50) }
         guard recorder.finished else { stop("写入超时") }
         let text = try tool("bin/axtext", ["read", String(pid)])
-        guard text == preset + "你。" else { stop("实际选词结果不符，请核对本机候选顺序") }
+        guard text == example.sentence else { stop("实际选词结果不符，请核对本机候选顺序") }
         print("实机上屏核对通过：", text)
     }
 }

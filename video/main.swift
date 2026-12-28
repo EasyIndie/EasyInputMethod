@@ -27,6 +27,7 @@ session.setPageSize(7)
 let panel = CandidateWindow()
 panel.setAppearanceForTesting(appearance)
 panel.updateStatus(CandidateStatus(mode: "mixed", fullWidth: false, traditional: false, chinesePunctuation: true))
+let example = try Example.read()
 let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 340, height: 56))
 let host = NSWindow(contentRect: editor.frame, styleMask: .borderless, backing: .buffered, defer: false)
 host.appearance = appearance
@@ -35,7 +36,7 @@ editor.textContainerInset = NSSize(width: 10, height: 10)
 editor.backgroundColor = NSColor(srgbRed: 0.12, green: 0.12, blue: 0.12, alpha: 1)
 editor.textColor = .white
 editor.font = .systemFont(ofSize: 24)
-editor.string = "今晚，想见"
+editor.string = example.prefix
 editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
 let insertion = NSRange(location: NSNotFound, length: 0)
 func snapshotText(_ name: String) throws {
@@ -71,8 +72,12 @@ guard panel.learningVisibleForTesting else { fail("学习区未显示") }
 try save(panel.renderSnapshotForTesting(), "learning")
 guard case .committed(let result) = session.feed(54), result == "你" else { fail("数字选词") }
 editor.insertText(result, replacementRange: insertion)
-guard editor.string == "今晚，想见你" else { fail("文本上屏") }
+guard editor.string == example.prefix + "你" else { fail("文本上屏") }
 try snapshotText("done")
+guard case .committed(let punctuation) = session.feed(46), punctuation == "。" else { fail("中文句号") }
+editor.insertText(punctuation, replacementRange: insertion)
+guard editor.string == example.sentence else { fail("致谢文案不一致") }
+try snapshotText("sentence")
 panel.hide()
 let practice = PracticeWindow.shared
 practice.prepareForTesting(progressURL: root.appendingPathComponent("practice.tsv"))
