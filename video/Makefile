@@ -1,6 +1,6 @@
 .PHONY: setup check preview render demo short all clean
 setup:
-	npm ci
+	npm ci --ignore-scripts
 check:
 	./node_modules/.bin/tsc
 	python3 build.py
