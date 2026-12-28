@@ -25,6 +25,7 @@
 
 | 文档 | 内容 |
 |---|---|
+| [宣传片制作](../video/README.md) | 发布素材、分镜与渲染验收 |
 | [核心回归用例](tasks/T-ITER-22-coverage.md#11-按功能选择回归用例报告-340) · [全项目审查 340](reviews/340-product-audit.md) · [输入修复与验收 341](reviews/341-probe-and-input-quality.md) · [30 分钟久用 342](reviews/342-soak-stability.md) | 按改动选择输入、学习、宿主与分发回归，区分已覆盖与待补断言 |
 | [MVP产品验收标准.md](MVP产品验收标准.md) | MVP 定义与门禁（IT-14/15/22/23） |
 | [MVP单人验收清单.md](MVP单人验收清单.md) | **历史**（2026-10 MVP 单人走查记录）；当前验收口径见 [releases/](releases/) 与 `HANDOFF.md` |

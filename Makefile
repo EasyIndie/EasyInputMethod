@@ -170,3 +170,8 @@ macos-updater-build: ## 构建默认关闭的独立更新检查程序（不安�
 macos-installer-build: ## 构建 DMG 图形安装器/卸载器（不安装、不联网）
 	$(CLEAN) python3 platforms/macos/Installer/build.py
 	$(CLEAN) python3 platforms/macos/Uninstaller/build.py
+
+VIDEO_TARGETS := video-setup video-preview video-check video-render video-demo video-short video-all video-clean
+.PHONY: $(VIDEO_TARGETS)
+$(VIDEO_TARGETS):
+	$(MAKE) -C video $(@:video-%=%)
