@@ -38,6 +38,15 @@ def rows(path):
             yield line.split("\t")
 
 
+def bundle(app):
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    exe = app / "Contents/MacOS" / info["CFBundleExecutable"]
+    return dict(bundle=info["CFBundleIdentifier"], binary=sha(exe),
+                version=info.get("CFBundleShortVersionString") or info["CFBundleVersion"],
+                bytes=sum(f.stat().st_size for f in app.rglob("*")
+                          if not f.is_symlink() and f.is_file()))
+
+
 def installed(profile):
     roots = [Path("/System/Library")] if profile.get("system") else [
         Path.home() / "Library", Path("/Library")]
@@ -45,12 +54,7 @@ def installed(profile):
     for root in roots:
         app = root / "Input Methods" / profile["app"]
         if app.is_dir():
-            info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-            exe = app / "Contents/MacOS" / info["CFBundleExecutable"]
-            found.append(dict(bundle=info["CFBundleIdentifier"], binary=sha(exe),
-                              version=info.get("CFBundleShortVersionString"),
-                              bytes=sum(f.stat().st_size for f in app.rglob("*")
-                                        if not f.is_symlink() and f.is_file())))
+            found.append(bundle(app))
     return found
 
 

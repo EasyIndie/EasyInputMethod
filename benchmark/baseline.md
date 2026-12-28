@@ -4,15 +4,15 @@
 
 ## 官方下载包
 
-|产品与来源|格式|字节|
-|---|---|---:|
-|[清歌 2.15](https://qingg.im/mac/)|DMG|9,176,217|
-|[萤火虫 1.6.6](https://github.com/EasyIndie/EasyInputMethod/releases/tag/v1.6.6)|Universal DMG|18,231,560|
-|[鼠须管 1.1.2](https://github.com/rime/squirrel/releases/tag/1.1.2)|PKG|25,498,033|
-|[微明 0.1.13](https://github.com/OpenFabrica/glimmer/releases/tag/macos-v0.1.13)|arm64 PKG|135,350,371|
-|系统简体五笔|系统组件|不适用|
+|产品与来源|格式|下载字节|应用包逻辑 MiB|
+|---|---|---:|---:|
+|[清歌 2.15](https://qingg.im/mac/)|DMG|9,176,217|16.38|
+|[萤火虫 1.6.6](https://github.com/EasyIndie/EasyInputMethod/releases/tag/v1.6.6)|Universal DMG|18,231,560|19.06|
+|[鼠须管 1.1.2](https://github.com/rime/squirrel/releases/tag/1.1.2)|PKG|25,498,033|45.60|
+|[微明 0.1.13](https://github.com/OpenFabrica/glimmer/releases/tag/macos-v0.1.13)|arm64 PKG|135,350,371|284.37|
+|系统简体五笔|系统组件|不适用|不适用|
 
-萤火虫本机应用包逻辑大小 19.06 MiB。不同架构、压缩、预置方案及词库不同，下载成本不能直接推断内存或输入质量。
+萤火虫读取本机已装应用，其他三款读取公证检查通过的安装包解包内容，不含安装脚本和首次启动写入。两个 PKG 摘要与 Release 一致，清歌 DMG 实测 SHA-256 为 `3d4e9ec86ef863564b5de4879c8186051e0e6a9a166bad6f0629ff547283dacb`。不同架构、压缩、预置方案及词库不同，下载成本不能直接推断内存或输入质量。
 
 ## 萤火虫引擎
 

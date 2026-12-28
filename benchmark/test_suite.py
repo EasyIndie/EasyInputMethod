@@ -1,14 +1,28 @@
 import json
+import plistlib
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from compare import compare
 from live import scenarios, validate
-from suite import cases, package, quality, quantile, sha
+from suite import bundle, cases, package, quality, quantile, sha
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_bundle_version_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)/"Contents"
+            (root/"MacOS").mkdir(parents=True)
+            (root/"MacOS/test").write_bytes(b"123")
+            (root/"link").symlink_to(root/"MacOS/test")
+            plist = plistlib.dumps(dict(CFBundleIdentifier="test", CFBundleVersion="1.1.2",
+                                        CFBundleExecutable="test"))
+            (root/"Info.plist").write_bytes(plist)
+            result = bundle(Path(tmp))
+            self.assertEqual(result["version"], "1.1.2")
+            self.assertEqual(result["bytes"], len(plist)+3)
+
     def test_paired_tasks(self):
         tasks = list(cases())
         self.assertEqual(len(tasks), 17176)
