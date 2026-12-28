@@ -53,6 +53,22 @@ def problems(html):
 
 
 class SiteSourceTests(unittest.TestCase):
+    def test_films_share_stable_links_without_eager_loading(self):
+        page = SITE.read_text()
+        readme = (ROOT / "README.md").read_text()
+        workflow = (ROOT / ".github/workflows/pages.yml").read_text()
+        for name in ("Brand", "Guide"):
+            anchor = name.lower() + "-film"
+            asset = f"Lampyris-{name}.mp4"
+            self.assertIn(f'https://input.jokerhub.cn/#{anchor}', readme)
+            self.assertIn(f'id="{anchor}" href="media/{asset}"', page)
+            self.assertIn(asset, workflow)
+        self.assertIn('video/release.json', workflow)
+        self.assertIn('src="assets/films.js"', page)
+        self.assertIn('<video controls playsinline preload="none"', page)
+        self.assertNotRegex(page, r'<(?:video|source)\b[^>]*\bsrc=')
+        self.assertFalse(list(SITE.parent.rglob("*.mp4")))
+
     def test_source_page_uses_placeholders(self):
         html = SITE.read_text(encoding="utf-8")
         for placeholder in stamp_site.PLACEHOLDERS:

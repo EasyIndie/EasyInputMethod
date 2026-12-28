@@ -27,6 +27,18 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/stamp-site.py --latest --out site-out
+      - name: Stage published films
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(python3 -c 'import json; print(json.load(open("video/release.json"))["media"])')
+          [[ "$tag" =~ ^media-v[1-9][0-9]*$ ]]
+          mkdir -p site-out/media
+          for film in Lampyris-Brand.mp4 Lampyris-Guide.mp4; do
+            gh release download "$tag" --pattern "$film" --dir site-out/media
+            test -s "site-out/media/$film"
+          done
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site-out
