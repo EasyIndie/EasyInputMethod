@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-28 / Codex（ADR-439 品牌片与指南工程在 dev 69501bc，待用户安排录制后统一提 PR，main 233cfd1）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-28 / Codex（ADR-440 品牌片与指南键帽在 dev b1583a0，待用户安排录制后统一提 PR，main 233cfd1）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make macos-offline-tests`（78 文件 / 421 例）通过；PR #412 五项检查通过，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
@@ -9,7 +9,7 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-28） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `2e74a11332d9`，mixed / chinese / half / simplified，显式 hotkey 11；词库 645 行 `0b5f2782fbec`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-28） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `201366735c06`，mixed / chinese / half / simplified，显式 hotkey 11；词库 674 行 `255bde50eddc`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
@@ -18,7 +18,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 | 项目 | 结果 |
 |---|---|
-| [宣传片](video/README.md) | 1.6.6 Brand 16 秒，Guide 仅工程和字幕预览，原 Live 含「谢谢你。」实录；音频及产物不入库 |
+| [宣传片](video/README.md) | 1.6.6 Brand 19 秒，Guide 仅工程和 24 秒键帽预览，原 Live 含「谢谢你。」实录；音频及产物不入库 |
 | CI 分流 | ADR-433，#405、#406 文件组合回归通过，未改产品和已装包 |
 | [官网](https://input.jokerhub.cn/) | ADR-429–432，#406 合入 main `7365571`；[Pages 52187849868](https://github.com/EasyIndie/EasyInputMethod/actions/runs/52187849868) 成功，首页、标准页及 6 个资源回读一致 |
 | [1.6.6 发布](docs/releases/1.6.6.md) | ADR-410–428 收拢；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`；1.6.6 练习焦点真机 PASS |
@@ -65,6 +65,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-28 / Codex：ADR-440，dev b1583a0。品牌片三项价值、无平台与网址，核对四镜头、字幕和八章键帽，make verify 通过。实录仍待用户安排。
+
 - 2026-12-28 / Codex：ADR-439，dev 69501bc。Brand 16 秒含配乐，指南八章版式、临时纯色合成及元数据校验通过，make verify 通过。未操作键鼠，未录屏。
 
 - 2026-12-28 / Codex：#412 合入 233cfd1，统一「谢谢你。」例句，重录 ni6 和句号，四版已更新。Live 解码与音轨核对通过，词库从 601 到 604 行，配置和输入源不变。
@@ -78,5 +80,3 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-28 / Codex：ADR-434，#408 合入 f9e63de。干净副本三片静音重建，make verify、video-check、421 例离线回归通过。未改产品、输入源或个人配置。
 
 - 2026-12-28 / Codex：ADR-433 将站点回归放到 Ubuntu，按 PR 和 main 差异选择运行机与 fuzz。CI 分流 7 项、站点 16 项通过。PR #407 合入 `49f8019`，main CI 52191700501。因修改验收工作流本身触发 Acceptance 52191700540，非测试目录单独触发。
-
-- 2026-12-28 / Codex：#406 四项检查通过，合并至 `7365571`，dev 快进。Pages `52187849868` 部署后正式域名 8 项内容一致，DMG 链接 HTTP 200（18,231,560 字节）。仅交接文档由 dev 随下一批承接，后续正式发布时核对自动派发。
