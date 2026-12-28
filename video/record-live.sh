@@ -19,7 +19,7 @@ mkdir -p video/out video/.cache
 work=$(mktemp -d "$PWD/video/.cache/take.XXXXXX")
 cleanup() {
     if [[ -s "$work/pid" ]] && [[ "$(pgrep -x TextEdit || true)" == "$(cat "$work/pid")" ]]; then
-        osascript - "$work/夏夜.rtf" <<'APPLESCRIPT' || true
+        osascript - "$work/致谢.rtf" <<'APPLESCRIPT' || true
 on run argv
     set targetPath to item 1 of argv
     tell application "TextEdit"
@@ -39,7 +39,7 @@ APPLESCRIPT
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
-swiftc -parse-as-library -warnings-as-errors video/LiveTake.swift -o "$work/live"
+swiftc -parse-as-library -warnings-as-errors video/Example.swift video/LiveTake.swift -o "$work/live"
 "$work/live" "$work" "$ime"
 dest="video/out/lampyris-${tag}-TextEdit.mp4"
 cp "$work/take.mp4" "$dest"

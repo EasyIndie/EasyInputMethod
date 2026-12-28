@@ -17,10 +17,14 @@ release = json.loads(Path("release.json").read_text())
 base = Path("out") / ("lampyris-" + release["tag"])
 take = Path(str(base) + "-TextEdit.mp4")
 receipt = json.loads(take.with_suffix(".json").read_text())
+if receipt.get("example") != digest(Path("src/example.json")):
+    sys.exit("演示文案已变更，请重新录制")
 if receipt["product"] != release["product"] or receipt["take"] != digest(take):
     sys.exit("录屏来源或校验值不一致")
 promo = Path(str(base) + "-Promo.mp4")
 source = json.loads(promo.with_suffix(".json").read_text())
+if source["sources"].get("src/example.json") != receipt["example"]:
+    sys.exit("主片与实录例句不一致，请先重新生成主片")
 if source["product"] != release["product"] or digest(promo) != source["sha256"]:
     sys.exit("请先按当前版本重新生成主片")
 streams = probe(take)

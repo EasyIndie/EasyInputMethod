@@ -9,6 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import example from "./example.json";
 import story from "./story.json";
 
 // Dark theme from site/index.html, with a lighter secondary ink for the lake.
@@ -105,8 +106,8 @@ function Scene({
     intro = kind === "intro";
   const label = (
     {
-      intro: "五笔输入",
-      mixed: "混合输入",
+      intro: "萤火虫输入法",
+      mixed: "忘了「你」的五笔编码？",
       learn: "学习区已开启",
       practice: "字根练习",
       privacy: "默认离线",
@@ -119,7 +120,16 @@ function Scene({
     opacity: ease(f - delay, 18),
     transform: `translateY(${(1 - ease(f - delay, 18)) * 24}px)`,
   });
-  const stage = f < 24 ? "start" : f < 43 ? "n" : f < 165 ? "ni" : "done";
+  const stage =
+    f < 24
+      ? "start"
+      : f < 43
+        ? "n"
+        : f < 165
+          ? "ni"
+          : f < 191
+            ? "done"
+            : "sentence";
   const narrative = intro || kind === "privacy";
   const heading = (
     <div
@@ -195,7 +205,7 @@ function Scene({
                 style={{
                   position: "absolute",
                   top: 125,
-                  left: vertical ? 0 : 286,
+                  left: vertical ? 0 : 134,
                   width: vertical ? 954 : stage === "n" ? 1140 : 1174,
                   boxShadow: "0 22px 45px #00162480",
                   borderRadius: 17,
@@ -217,10 +227,10 @@ function Scene({
                 按 <span style={keyText}>6</span> 选「你」
               </div>
             )}
-            {stage === "done" && (
+            {(stage === "done" || stage === "sentence") && (
               <div
                 style={{
-                  ...enter(170),
+                  ...enter(192),
                   textAlign: "center",
                   marginTop: 124,
                   fontSize: 58,
@@ -236,6 +246,7 @@ function Scene({
               ["N", 24],
               ["I", 43],
               ["6", 165],
+              [".", 191],
             ]}
           />
         </div>
@@ -322,7 +333,7 @@ function Scene({
           {heading}
           {intro ? (
             <div style={{ fontSize: 54, color: muted, ...enter(28) }}>
-              今晚，想见
+              {example.prefix}
               <span
                 style={{
                   color: "#edc16b",
@@ -341,11 +352,7 @@ function Scene({
                 ...enter(23),
               }}
             >
-              {end ? (
-                <Slogan />
-              ) : (
-                "本地输入　·　零遥测　·　无广告　·　开源可审计"
-              )}
+              {end ? <Slogan /> : "无需账号　·　无广告　·　零遥测"}
             </div>
           )}
           {end && (

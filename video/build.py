@@ -65,7 +65,7 @@ for path in sources:
     require(path.stat().st_size <= 500000, f"文件过大 {path}")
 require(sum(p.stat().st_size for p in sources) <= 2000000, "工程超过 2 MB")
 subprocess.run(["bash", "capture.sh"], check=True)
-for name in ("text-start", "text-n", "text-ni", "text-done", "input-n", "input-ni", "learning", "question", "feedback"):
+for name in ("text-start", "text-n", "text-ni", "text-done", "text-sentence", "input-n", "input-ni", "learning", "question", "feedback"):
     assets[name] = digest(Path("public") / (name + ".png"))
 print(f"{tag} build {build} · {len(assets)} 项素材通过校验", flush=True)
 
@@ -88,7 +88,7 @@ def package(name):
     for i, (length, kind, title) in enumerate(rows, 1):
         extra = {"mixed": "输入 ni，按 6 选「你」，无需切换输入法。",
                  "learn": "悄的完整码是 NIEG。", "practice": "「禾」对应 T 键。",
-                 "privacy": "本地输入，零遥测，无广告，开源可审计。",
+                 "privacy": "无需账号，无广告，零遥测。",
                  "end": "五笔优先，拼音兜底。下载 macOS 版 input.jokerhub.cn"}
         subtitles.append(f"{i}\n{stamp(seconds)} --> {stamp(seconds + length)}\n{title}\n{extra.get(kind, '')}".rstrip())
         seconds += length
