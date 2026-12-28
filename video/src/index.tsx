@@ -1,4 +1,4 @@
-import React from "react";
+import { Night } from "./Night";
 import {
   AbsoluteFill,
   Composition,
@@ -49,81 +49,6 @@ function Keys({ keys }: { keys: [string, number][] }) {
   );
 }
 
-function Panel({ kind }: { kind: string }) {
-  const f = useCurrentFrame();
-  const vertical = useVideoConfig().height > 1080;
-  const learn = kind === "learn",
-    practice = kind === "practice";
-  const width = vertical ? 940 : 1360;
-  const scale = practice ? 0.65 : learn ? 1.55 : vertical ? 1.65 : 1.2;
-  const enter = practice || learn ? 0 : 45;
-  const pick = ease(f - 90, 30);
-  const shift = vertical ? pick * 780 : 0;
-  const leave = kind === "mixed" ? ease(f - 175, 12) : 0;
-  return (
-    <div
-      style={{
-        width,
-        height: practice ? 650 : vertical ? 620 : 460,
-        position: "relative",
-        margin: "auto",
-        opacity: ease(f - enter) * (1 - leave),
-        transform: "translateY(" + (1 - ease(f - enter)) * 26 + "px)",
-      }}
-    >
-      <div
-        style={{
-          position: "absolute",
-          top: "50%",
-          left: "50%",
-          overflow: "hidden",
-          borderRadius: 24,
-          width: practice ? 936 : learn ? 940 : vertical ? 940 : 1342,
-          height: practice ? 644 : learn ? 240 : 364 * scale,
-          boxShadow: "0 28px 75px #001b2580",
-          transform: "translate(-50%,-50%)",
-        }}
-      >
-        <div
-          style={{
-            position: "relative",
-            transformOrigin: "0 0",
-            transform:
-              "translate(" +
-              -shift +
-              "px," +
-              (learn ? -239 : 0) +
-              "px) scale(" +
-              scale +
-              ")",
-          }}
-        >
-          <Img
-            src={staticFile(practice ? "practice.png" : "candidate.png")}
-            style={{ display: "block", width: practice ? 1440 : 1118 }}
-          />
-          {!practice && (
-            <div
-              style={{
-                position: "absolute",
-                border: "4px solid " + gold,
-                borderRadius: 14,
-                top: learn ? 170 : 66,
-                left: learn ? 20 : 22 + 783 * pick,
-                width: learn ? 562 : 124 + 18 * pick,
-                height: learn ? 136 : 62,
-                opacity:
-                  ease(f - enter - 15) *
-                  (learn ? 1 : 1 - 4 * pick * (1 - pick)),
-              }}
-            />
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Scene({
   kind,
   title,
@@ -133,131 +58,248 @@ function Scene({
   title: string;
   frames: number;
 }) {
-  const f = useCurrentFrame();
-  const vertical = useVideoConfig().height > 1080;
-  const show = ease(f, 16);
+  const f = useCurrentFrame(),
+    vertical = useVideoConfig().height > 1080;
   const mixed = kind === "mixed",
+    learn = kind === "learn",
+    practice = kind === "practice",
     end = kind === "end",
     intro = kind === "intro";
-  const simple = intro || end || kind === "privacy";
+  const label = (
+    {
+      intro: "五笔输入",
+      mixed: "混合输入",
+      learn: "学习区已开启",
+      practice: "字根练习",
+      privacy: "默认离线",
+      end: "LAMPYRIS",
+    } as Record<string, string>
+  )[kind];
+  const appear = ease(f, 17),
+    exit = end ? 0 : ease(f - frames + 12, 12);
+  const enter = (delay: number) => ({
+    opacity: ease(f - delay, 18),
+    transform: `translateY(${(1 - ease(f - delay, 18)) * 24}px)`,
+  });
+  const stage = f < 24 ? "start" : f < 43 ? "n" : f < 165 ? "ni" : "done";
+  const heading = (
+    <div
+      style={{
+        fontSize: vertical ? 76 : practice || learn ? 76 : mixed ? 80 : 102,
+        letterSpacing: 2,
+        lineHeight: 1.32,
+        fontWeight: 600,
+        textShadow: "0 3px 24px #05142d66",
+        ...enter(4),
+      }}
+    >
+      {vertical
+        ? title
+            .replace("，", "，\n")
+            .split("\n")
+            .map((line) => <div key={line}>{line}</div>)
+        : title}
+    </div>
+  );
+  const caption = (
+    <div
+      style={{ color: gold, fontSize: 30, fontWeight: 500, letterSpacing: 7 }}
+    >
+      {label}
+    </div>
+  );
   return (
     <AbsoluteFill
       style={{
+        textAlign: "center",
         alignItems: "center",
         justifyContent: "center",
-        textAlign: "center",
-        opacity: show * ease(frames - f, 12),
-        transform: "translateY(" + (1 - show) * 30 + "px)",
+        opacity: appear * (1 - exit),
+        transform: `translateY(${-exit * 14}px)`,
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: vertical ? 88 : simple ? 44 : 24,
-        }}
-      >
-        {end && (
-          <Img src={staticFile("lampyris-icon.png")} style={{ width: 208 }} />
-        )}
+      {mixed ? (
         <div
           style={{
-            color: gold,
-            fontSize: 32,
-            letterSpacing: 6,
-            fontWeight: 600,
+            display: "grid",
+            gap: vertical ? 56 : 22,
+            justifyItems: "center",
           }}
         >
-          {
-            {
-              intro: "五笔输入",
-              mixed: "混合输入",
-              learn: "候选窗  /  学习区",
-              practice: "五笔练习",
-              privacy: "默认离线",
-              end: "LAMPYRIS",
-            }[kind]
-          }
-        </div>
-        <div
-          style={{
-            fontSize: vertical ? 76 : simple ? 104 : 82,
-            fontWeight: 650,
-            letterSpacing: 2,
-          }}
-        >
-          {vertical
-            ? title
-                .replace("，", "，\n")
-                .split("\n")
-                .map((t) => <div key={t}>{t}</div>)
-            : title}
-          {intro && (
-            <span style={{ opacity: f % 30 < 19 ? 1 : 0, color: gold }}>│</span>
-          )}
-        </div>
-        {mixed && (
-          <div style={{ position: "relative" }}>
-            <Panel kind={kind} />
-            <AbsoluteFill
+          {caption}
+          {heading}
+          <div
+            style={{
+              width: vertical ? 954 : 1530,
+              height: vertical ? 580 : 552,
+              position: "relative",
+              textAlign: "left",
+            }}
+          >
+            <div
               style={{
-                justifyContent: "center",
-                fontSize: 158,
-                color: gold,
-                opacity: ease(f - 187),
+                background: "#1f1f1f",
+                borderRadius: 23,
+                boxShadow: "0 15px 46px #00162066",
+                overflow: "hidden",
+                height: 120,
               }}
             >
-              <div>
-                你
-                <span style={{ fontWeight: 200, opacity: f % 32 < 20 ? 1 : 0 }}>
-                  │
-                </span>
+              <Img
+                src={staticFile("text-" + stage + ".png")}
+                style={{ height: 120, display: "block" }}
+              />
+            </div>
+            {(stage === "ni" || stage === "n") && (
+              <Img
+                src={staticFile("input-" + stage + ".png")}
+                style={{
+                  position: "absolute",
+                  top: 125,
+                  left: vertical ? 0 : 286,
+                  width: vertical ? 954 : stage === "n" ? 1140 : 1174,
+                  boxShadow: "0 22px 45px #00162480",
+                  borderRadius: 17,
+                }}
+              />
+            )}
+            {stage === "ni" && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: vertical ? 385 : 400,
+                  width: "100%",
+                  textAlign: "center",
+                  fontSize: 48,
+                  color: gold,
+                  ...enter(76),
+                }}
+              >
+                按 6 选「你」
               </div>
-              <div style={{ fontSize: 48, color: "white" }}>无需切换输入法</div>
-            </AbsoluteFill>
+            )}
+            {stage === "done" && (
+              <div
+                style={{
+                  ...enter(170),
+                  textAlign: "center",
+                  marginTop: 124,
+                  fontSize: 66,
+                  color: gold,
+                }}
+              >
+                不用切换输入法。
+              </div>
+            )}
           </div>
-        )}
-        {mixed && (
           <Keys
             keys={[
               ["N", 24],
-              ["I", 41],
-              ["6", 168],
+              ["I", 43],
+              ["6", 165],
             ]}
           />
-        )}
-        {!simple && !mixed && <Panel kind={kind} />}
-        {kind === "learn" && (
-          <div style={{ fontSize: 44, opacity: ease(f - 48) }}>
-            悄　·　N　I　E　G
+        </div>
+      ) : practice || learn ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 60 }}>
+          <div
+            style={{ textAlign: "left", width: 515, display: "grid", gap: 34 }}
+          >
+            {caption}
+            <div
+              style={{
+                fontSize: 72,
+                lineHeight: 1.45,
+                fontWeight: 600,
+                ...enter(5),
+              }}
+            >
+              {title.split("，").map((part) => (
+                <div key={part}>{part}</div>
+              ))}
+            </div>
+            <div style={{ fontSize: 38, lineHeight: 1.7, ...enter(34) }}>
+              {practice ? "「禾」在哪个键上？" : "「悄」的完整码"}
+              <br />
+              <span
+                style={{
+                  fontSize: 54,
+                  letterSpacing: 10,
+                  color: gold,
+                  opacity: ease(f - (practice ? 110 : 58)),
+                }}
+              >
+                {practice ? "T" : "NIEG"}
+              </span>
+            </div>
           </div>
-        )}
-        {kind === "practice" && (
-          <div style={{ fontSize: 40, opacity: ease(f - 42) }}>
-            「禾」在哪个键上？
-            <span style={{ color: gold, opacity: ease(f - 135) }}>　T</span>
+          <div style={{ ...enter(8), width: 1080 }}>
+            <Img
+              src={staticFile(
+                practice
+                  ? f < 110
+                    ? "question.png"
+                    : "feedback.png"
+                  : "learning.png",
+              )}
+              style={{
+                display: "block",
+                width: "100%",
+                borderRadius: 18,
+                boxShadow: "0 32px 65px #00162688",
+                transform: `scale(${1 + 0.035 * ease(f - 24, 148)})`,
+              }}
+            />
           </div>
-        )}
-        {simple && !intro && (
-          <div style={{ fontSize: vertical ? 40 : 48, opacity: ease(f - 28) }}>
-            {end
-              ? "五笔优先，拼音兜底。"
-              : "本地输入　·　零遥测　·　无广告　·　开源可审计"}
-          </div>
-        )}
-        {end && (
-          <div style={{ color: gold, fontSize: 38, opacity: ease(f - 58) }}>
-            下载 macOS 版　 input.jokerhub.cn
-          </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div
+          style={{
+            display: "grid",
+            justifyItems: "center",
+            gap: vertical ? 66 : 32,
+            marginBottom: 65,
+          }}
+        >
+          {end && (
+            <Img
+              src={staticFile("lampyris-icon.png")}
+              style={{
+                width: 210,
+                borderRadius: "24%",
+                boxShadow: "0 12px 50px #00162177,0 0 82px #baffbc30",
+                transform: `scale(${0.89 + 0.11 * ease(f, 27)})`,
+              }}
+            />
+          )}
+          {caption}
+          {heading}
+          {intro ? (
+            <div style={{ fontSize: 58, color: gold, ...enter(28) }}>
+              今晚，想见
+              <span style={{ opacity: 0.55 + 0.45 * Math.cos(f * 0.2) }}>
+                │
+              </span>
+            </div>
+          ) : (
+            <div style={{ fontSize: vertical ? 43 : 48, ...enter(23) }}>
+              {end
+                ? "五笔优先，拼音兜底。"
+                : "本地输入　·　零遥测　·　无广告　·　开源可审计"}
+            </div>
+          )}
+          {end && (
+            <div style={{ color: gold, fontSize: 40, ...enter(44) }}>
+              下载 macOS 版　 input.jokerhub.cn
+            </div>
+          )}
+        </div>
+      )}
     </AbsoluteFill>
   );
 }
 
 function Film({ name }: { name: keyof typeof story }) {
-  const f = useCurrentFrame();
   let from = 0;
   return (
     <AbsoluteFill
@@ -267,37 +309,7 @@ function Film({ name }: { name: keyof typeof story }) {
         fontFamily: '"PingFang SC","Noto Sans CJK SC",sans-serif',
       }}
     >
-      <Img
-        src={staticFile("dusk.svg")}
-        style={{
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          opacity: 0.44,
-        }}
-      />
-      <AbsoluteFill
-        style={{
-          background: "linear-gradient(#031f2999,#072e3588 68%,#06243122)",
-        }}
-      >
-        {Array.from({ length: 16 }, (_, i) => (
-          <div
-            key={i}
-            style={{
-              position: "absolute",
-              left: ((i * 37) % 100) + "%",
-              top: 8 + ((i * 29) % 87) + Math.sin(f / 65 + i) * 3 + "%",
-              width: 7,
-              height: 7,
-              borderRadius: 8,
-              background: gold,
-              opacity: 0.48 + 0.4 * Math.sin(i + f / 21),
-              boxShadow: "0 0 18px 6px #ffda67",
-            }}
-          />
-        ))}
-      </AbsoluteFill>
+      <Night />
       {story[name].map(([seconds, kind, title]) => {
         const frames = Number(seconds) * 30;
         from += frames;

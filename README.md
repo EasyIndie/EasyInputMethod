@@ -1,6 +1,6 @@
 # 萤火虫输入法（EasyInputMethod）
 
-<img src="assets/icons/yinghuo-official-icon.png" width="160" alt="萤火虫官方标识：飞行萤火虫">
+<img src="assets/icons/yinghuo-official-macos.png" width="160" alt="萤火虫官方标识：飞行萤火虫">
 
 > 一款**跨平台、开源可审计、默认离线**的中文输入法：核心输入 + 本地「学·练·用」闭环（ADR-324）。
 >

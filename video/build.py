@@ -34,14 +34,10 @@ build = git("show", tag + ":packaging/build-number")
 assets = {}
 Path("public").mkdir(exist_ok=True)
 Path("out").mkdir(exist_ok=True)
-for name in ("candidate.png", "practice.png", "dusk.svg", "lampyris-icon.png"):
+for name in ("lampyris-icon.png",):
     source = Path("../site/assets") / name
     data = subprocess.check_output(["git", "show", release["site"] + ":site/assets/" + name])
     require(data == source.read_bytes(), f"官网素材已变化，请复核 {name}")
-    if name in ("candidate.png", "practice.png"):
-        evidence = f"{tag}:docs/reviews/assets/343/{source.stem}-after.png"
-        require(data == subprocess.check_output(["git", "show", evidence]),
-                f"截图与发布证据不一致 {name}")
     (Path("public") / name).write_bytes(data)
     assets[name] = digest(source)
 
@@ -53,6 +49,9 @@ for scene, paths in {
     if git("diff", "--name-only", tag, "--", *paths):
         print(f"请复核{scene}，当前源码与目标发布版有差异")
 
+inputs = ["../crates", "../Cargo.toml", "../Cargo.lock", "../modules", "../platforms/macos/Sources",
+          "../data/generated", "../data/sources/wubi86-level3-codes.tsv"]
+require(not git("diff", "--name-only", tag, "--", *inputs), "采集源码与目标版本不一致，请在目标版本环境制作")
 music = Path(".cache/theme.wav")
 if music.exists():
     require(digest(music) == release["music"], "配乐校验失败")
@@ -61,11 +60,14 @@ else:
 
 sources = [Path(p) for p in git("ls-files", "--cached", "--others", "--exclude-standard", ".").splitlines()]
 for path in sources:
-    require(path.suffix in {".json", ".tsx", ".ts", ".py", ".sh", ".md", ".svg"}
+    require(path.suffix in {".json", ".tsx", ".ts", ".py", ".sh", ".md", ".svg", ".swift"}
             or path.name in {"Makefile", ".gitignore"}, f"禁止入库的文件 {path}")
     require(path.stat().st_size <= 500000, f"文件过大 {path}")
 require(sum(p.stat().st_size for p in sources) <= 2000000, "工程超过 2 MB")
-print(f"{tag} build {build} · {len(assets)} 项官网素材通过校验", flush=True)
+subprocess.run(["bash", "capture.sh"], check=True)
+for name in ("text-start", "text-n", "text-ni", "text-done", "input-n", "input-ni", "learning", "question", "feedback"):
+    assets[name] = digest(Path("public") / (name + ".png"))
+print(f"{tag} build {build} · {len(assets)} 项素材通过校验", flush=True)
 
 
 def stamp(seconds):
@@ -93,10 +95,7 @@ def package(name):
     Path(base + ".srt").write_text("\n\n".join(subtitles) + "\n")
     audio = []
     if music.exists() and name != "Demo":
-        # The original decays at 28s. Repeat the opening with a gentle overlap.
-        mix = ("[1:a]asplit[a][b];[a]atrim=end=21[c];[b]atrim=end=26[d];"
-               "[c][d]acrossfade=d=2" if name == "Promo" else "[1:a]atrim=end=15")
-        mix += f",afade=t=out:st={seconds-2}:d=2,loudnorm=I=-16:TP=-1.5:LRA=9[m]"
+        mix = f"[1:a]atrim=end={seconds},afade=t=in:d=0.5,afade=t=out:st={seconds-2.5}:d=2.5,loudnorm=I=-19:TP=-2:LRA=8[m]"
         audio = ["-i", str(music), "-filter_complex", mix, "-map", "[m]",
                  "-c:a", "aac", "-ar", "48000", "-b:a", "192k"]
     ffmpeg("-i", raw, *audio[:2], "-map", "0:v", *audio[2:], "-c:v", "copy",

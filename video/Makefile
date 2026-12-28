@@ -1,18 +1,19 @@
-.PHONY: setup check preview render demo short all clean
+.PHONY: types setup check preview render demo short all clean
 setup:
 	npm ci --ignore-scripts
-check:
+types:
 	./node_modules/.bin/tsc
+check: types
 	python3 build.py
 preview: check
 	./node_modules/.bin/remotion studio src/index.tsx
-render: check
+render: types
 	python3 build.py Promo
-demo: check
+demo: types
 	python3 build.py Demo
-short: check
+short: types
 	python3 build.py Short
-all: check
+all: types
 	python3 build.py Demo Promo Short
 clean:
 	rm -rf out public

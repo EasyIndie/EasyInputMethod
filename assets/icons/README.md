@@ -66,7 +66,7 @@
 
 ## 官方统一标识（2026-10-09）
 
-用户指定当前菜单V5飞行轮廓为官方标识。[官方应用母版](yinghuo-official-icon.png)采用相同姿态的深松石绿底、浅玉白主体、柔蜂蜜金尾部；[macOS导出母版](yinghuo-official-macos.png)保留圆角外围透明（ADR-390 起**只作历史资产**，不再用于生成 ICNS——它自带白边，macOS 26 会把旧式图标放进白色托板），[官方ICNS](yinghuo-official-app.icns)改由 full-bleed 母版经生成脚本衍生，项目README/正式应用/独立预览均已接入。菜单使用menu-v5单色透明母版与系统模板着色，保持同一品牌轮廓。此前应用V4与所有备选均保留为历史资产。
+用户指定当前菜单V5飞行轮廓为官方标识。[官方应用母版](yinghuo-official-icon.png)采用相同姿态的深松石绿底、浅玉白主体、柔蜂蜜金尾部；[macOS导出母版](yinghuo-official-macos.png)保留圆角外围透明（ADR-390 起不用于生成 ICNS，ADR-435 复用于 README 圆角展示），[官方ICNS](yinghuo-official-app.icns)改由 full-bleed 母版经生成脚本衍生，项目 README 使用圆角展示版，正式应用和独立预览使用系统母版。菜单使用menu-v5单色透明母版与系统模板着色，保持同一品牌轮廓。此前应用V4与所有备选均保留为历史资产。
 
 应用母版由imagegen以菜单V5为唯一几何参考生成；菜单亮暗模式不改变姿态，仅由系统适配前景着色。已安装包的菜单资源与仓库一致、TISIconIsTemplate=true；用户反馈暗黑模式样式不变，颜色对比是否异常尚待明确，不判定着色验收通过。
 
@@ -74,4 +74,4 @@
 
 设计目标色：深松石绿 `#163C38`、浅玉白 `#E5EEE4`、蜂蜜金 `#EBC46B`；背景仅有克制的深浅变化。主体及尾部对背景的目标色对比分别约10.18:1/7.27:1，是图形辨识预检，不作为文字WCAG验收。生成PNG为栅格配色近似，以上为品牌目标色。
 
-遵循 [Apple App icons指引](https://developer.apple.com/design/human-interface-guidelines/app-icons/) 的简单背景、清晰主体、满铺不透明底层与一致品牌特征；官方母版1024×1024。传统macOS ICNS使用单独的透明外围圆角导出图，外圈不是白边。当前没有Icon Composer分层文件，不把兼容ICNS宣称为新版全部外观资源交付。历史深蓝母版独立保留。
+遵循 [Apple App icons指引](https://developer.apple.com/design/human-interface-guidelines/app-icons/) 的简单背景、清晰主体、满铺不透明底层与一致品牌特征；官方母版1024×1024。macOS ICNS 使用满铺母版，官网与视频展示时裁切 24% 圆角。当前没有Icon Composer分层文件，不把兼容ICNS宣称为新版全部外观资源交付。历史深蓝母版独立保留。
