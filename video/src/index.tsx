@@ -323,8 +323,66 @@ function Film({ name }: { name: keyof typeof story }) {
   );
 }
 
+function LiveFrame() {
+  return (
+    <AbsoluteFill
+      style={{ fontFamily: '"PingFang SC",sans-serif', color: "#fffcef" }}
+    >
+      <Sequence from={-120}>
+        <Night />
+      </Sequence>
+      <div
+        style={{
+          position: "absolute",
+          top: 30,
+          left: 192,
+          right: 192,
+          display: "flex",
+          justifyContent: "space-between",
+          fontSize: 36,
+          fontWeight: 550,
+        }}
+      >
+        <span>五笔优先，拼音兜底。</span>
+        <span style={{ color: gold }}>文本编辑 · 实机录屏</span>
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 192,
+          top: 108,
+          width: 1536,
+          height: 864,
+          boxShadow: "0 15px 50px #00132288",
+          borderRadius: 18,
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          bottom: 30,
+          width: "100%",
+          textAlign: "center",
+          fontSize: 35,
+          textShadow: "0 2px 10px #051420",
+        }}
+      >
+        学习区已开启　·　输入 ni，按 6 选「你」
+      </div>
+    </AbsoluteFill>
+  );
+}
+
 const Root = () => (
   <>
+    <Composition
+      id="LiveFrame"
+      component={LiveFrame}
+      fps={30}
+      width={1920}
+      height={1080}
+      durationInFrames={270}
+    />
     {(Object.keys(story) as (keyof typeof story)[]).map((name) => (
       <Composition
         key={name}
