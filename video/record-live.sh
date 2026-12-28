@@ -17,7 +17,18 @@ make -C "$probe" bin/keytopid bin/axtext bin/frontcheck bin/tissrc
 "$probe/bin/keytopid" --check-access
 mkdir -p video/out video/.cache
 work=$(mktemp -d "$PWD/video/.cache/take.XXXXXX")
+if [[ "${1:-}" == guide ]]; then
+    config="$HOME/Library/Application Support/Lampyris/config.toml"
+    "$probe/ime-state.sh" --snapshot "$work/state"
+    grep -qx 'mode=mixed punctuation=chinese full_width=half chinese_variant=simplified' "$work/state" || {
+        echo "请先确认混输、中文标点、半角和简体"; exit 1
+    }
+    shasum -a 256 "$config" > "$work/config.sha"
+fi
 cleanup() {
+    if [[ -f "$work/config.sha" ]] && ! shasum -a 256 -c "$work/config.sha" >/dev/null; then
+        echo "录制后配置发生变化，请核对输入模式、全半角、繁简、标点与学习区。" >&2
+    fi
     if [[ -s "$work/pid" ]] && [[ "$(pgrep -x TextEdit || true)" == "$(cat "$work/pid")" ]]; then
         osascript - "$work/致谢.rtf" <<'APPLESCRIPT' || true
 on run argv
@@ -40,8 +51,13 @@ APPLESCRIPT
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 swiftc -parse-as-library -warnings-as-errors video/Example.swift video/LiveTake.swift -o "$work/live"
-"$work/live" "$work" "$ime"
+"$work/live" "$work" "$ime" "${1:-live}"
 dest="video/out/lampyris-${tag}-TextEdit.mp4"
+if [[ "${1:-}" == guide ]]; then
+    shasum -a 256 -c "$work/config.sha" >/dev/null
+    dest="video/out/lampyris-${tag}-GuideTake.mp4"
+    cp "$work/times.json" "${dest%.mp4}.times.json"
+fi
 cp "$work/take.mp4" "$dest"
 python3 video/live-receipt.py "$dest" "$sha" "$app/Contents/MacOS/Lampyris"
 echo "录制完成，请核对学习区、候选、上屏和隐私：$dest"

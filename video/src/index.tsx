@@ -10,6 +10,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import example from "./example.json";
+import guide from "./guide.json";
 import story from "./story.json";
 
 // Dark theme from site/index.html, with a lighter secondary ink for the lake.
@@ -91,10 +92,12 @@ function Keys({ keys }: { keys: [string, number][] }) {
 function Scene({
   kind,
   title,
+  detail,
   frames,
 }: {
   kind: string;
   title: string;
+  detail?: string;
   frames: number;
 }) {
   const f = useCurrentFrame(),
@@ -102,10 +105,14 @@ function Scene({
   const mixed = kind === "mixed",
     learn = kind === "learn",
     practice = kind === "practice",
-    end = kind === "end",
+    end = kind === "end" || kind === "signature",
     intro = kind === "intro";
   const label = (
     {
+      brand: "萤火虫输入法",
+      study: "学 · 练 · 用",
+      local: "隐私保护",
+      signature: "LAMPYRIS",
       intro: "萤火虫输入法",
       mixed: "忘了「你」的五笔编码？",
       learn: "学习区已开启",
@@ -114,11 +121,12 @@ function Scene({
       end: "LAMPYRIS",
     } as Record<string, string>
   )[kind];
-  const appear = ease(f, 17),
+  const entrance = kind === "brand" ? f + 42 : f;
+  const appear = ease(entrance, 17),
     exit = end ? 0 : ease(f - frames + 12, 12);
   const enter = (delay: number) => ({
-    opacity: ease(f - delay, 18),
-    transform: `translateY(${(1 - ease(f - delay, 18)) * 24}px)`,
+    opacity: ease(entrance - delay, 18),
+    transform: `translateY(${(1 - ease(entrance - delay, 18)) * 24}px)`,
   });
   const stage =
     f < 24
@@ -130,7 +138,7 @@ function Scene({
           : f < 191
             ? "done"
             : "sentence";
-  const narrative = intro || kind === "privacy";
+  const narrative = (!end && !!detail) || intro || kind === "privacy";
   const heading = (
     <div
       style={{
@@ -352,10 +360,10 @@ function Scene({
                 ...enter(23),
               }}
             >
-              {end ? <Slogan /> : "无需账号　·　无广告　·　零遥测"}
+              {detail ?? (end ? <Slogan /> : "无需账号　·　无广告　·　零遥测")}
             </div>
           )}
-          {end && (
+          {kind === "end" && (
             <div style={{ color: muted, fontSize: 36, ...enter(44) }}>
               下载 macOS 版　
               <span style={{ color: ink, fontWeight: 500 }}>
@@ -379,12 +387,12 @@ function Film({ name }: { name: keyof typeof story }) {
       }}
     >
       <Night />
-      {story[name].map(([seconds, kind, title]) => {
+      {story[name].map(([seconds, kind, title, detail]) => {
         const frames = Number(seconds) * 30;
         from += frames;
         return (
           <Sequence key={kind} from={from - frames} durationInFrames={frames}>
-            <Scene kind={String(kind)} title={String(title)} frames={frames} />
+            <Scene kind={String(kind)} title={String(title)} detail={detail ? String(detail) : undefined} frames={frames} />
           </Sequence>
         );
       })}
@@ -446,8 +454,81 @@ function LiveFrame() {
   );
 }
 
+function Shortcut({ shortcut }: { shortcut: string }) {
+  const shift = shortcut === "⇧ Shift";
+  const cap = {
+    position: "relative" as const, height: 74, boxSizing: "border-box" as const,
+    color: "#f8fafb", background: "linear-gradient(160deg,#42474b,#25292d 68%)",
+    border: "2px solid #687177", borderRadius: 13, textShadow: "0 1px 2px #000",
+    boxShadow: "inset 0 1px 1px #ffffff28, 0 4px 0 #11171b, 0 5px 0 #718187, 0 8px 12px #0007",
+    fontFamily: sans, fontWeight: 500, lineHeight: 1,
+  };
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+      <div style={{ ...cap, width: shift ? 174 : 112 }}>
+        <span style={{ position: "absolute", top: 5, right: 10, fontSize: 30 }}>{shift ? "⇧" : "⌥"}</span>
+        <span style={{ position: "absolute", bottom: 7, left: 10, fontSize: 24 }}>{shift ? "shift" : "option"}</span>
+      </div>
+      {!shift && <>
+        <span style={{ color: muted, fontSize: 32 }}>+</span>
+        <div style={{ ...cap, width: 76, display: "grid", placeItems: "center", fontSize: 38 }}>
+          {shortcut.split(" ")[1]}
+        </div>
+      </>}
+    </div>
+  );
+}
+
+function GuideFrame({ times }: { times: number[]; frames: number }) {
+  const frame = useCurrentFrame();
+  const index = Math.max(0, times.filter((t) => t * 30 <= frame).length - 1);
+  const [title, shortcut, hint] = guide[index].map(String);
+  return (
+    <AbsoluteFill style={{ ...typography, background: "#0c3036" }}>
+      <Night />
+      <div style={{
+        position: "absolute", top: 0, height: 108, left: 192, right: 192,
+        display: "flex", alignItems: "center", justifyContent: "space-between",
+        fontFamily: '"PingFang SC", sans-serif', letterSpacing: 1,
+      }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 24 }}>
+          <span style={{ fontFamily: song, fontSize: 39, letterSpacing: 2 }}>萤火虫输入法</span>
+          <span style={{ color: muted, fontSize: 26, letterSpacing: 4 }}>上手指南</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+          <span style={{ fontFamily: mono, fontSize: 24, color: mint }}>
+            0{index + 1} / 0{guide.length}
+          </span>
+          <span style={{ fontSize: 38, fontWeight: 500 }}>{title}</span>
+        </div>
+      </div>
+      <div style={{
+        position: "absolute", bottom: 0, height: 108, width: "100%",
+        display: "flex", alignItems: "center", justifyContent: "center", gap: 32,
+        background: "linear-gradient(transparent, #03182299)",
+        textShadow: "0 2px 6px #031822",
+      }}>
+        <Shortcut shortcut={shortcut} />
+        <span style={{ width: 1, height: 34, background: "#c4dbd466" }} />
+        <span style={{ fontFamily: '"PingFang SC", sans-serif', fontSize: 34,
+          letterSpacing: 1, lineHeight: 1.45, color: "#f1f7f4" }}>{hint}</span>
+      </div>
+    </AbsoluteFill>
+  );
+}
+
 const Root = () => (
   <>
+    <Composition
+      id="GuideFrame"
+      component={GuideFrame}
+      defaultProps={{ times: [0], frames: 150 }}
+      calculateMetadata={({ props }) => ({ durationInFrames: props.frames })}
+      width={1920}
+      height={1080}
+      fps={30}
+      durationInFrames={150}
+    />
     <Composition
       id="LiveFrame"
       component={LiveFrame}
