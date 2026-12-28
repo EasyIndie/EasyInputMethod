@@ -13,6 +13,10 @@ make video-all      # 全部
 
 交互调试用 `make video-preview`，结束按 Ctrl-C。预览只看画面，声音在封装时加入。默认使用系统 Chrome 与苹方，其他环境回退至 Remotion 浏览器并可能需要下载。不同系统的字体与编码结果可能不同。React 为 MIT，TypeScript 为 Apache-2.0，制作者须符合 [Remotion 许可](https://www.remotion.dev/docs/license/pricing)。独立安装，工具链不进入产品。
 
+## 文字与色彩
+
+开场和隐私主句使用宋体，品牌名与操作提示使用系统黑体，键位及编码用等宽字。横竖版与实录边框共用 src/index.tsx 中的排版定义。正文玉白 #eef7f2、重点薄荷绿 #8ce4c3 取自官网暗色主题，次要说明用灰绿 #c4dbd4。暖色保留给光标和夜景。只用本机字体，缺少宋体时回退至系统黑体。复核竖版断行、片尾网址和实录下沿字幕，不改应用画面中的原生文字。
+
 ## 更新
 
 1. 核对最新标签、产品 SHA 和官网图标来源，更新 release.json。build.py 校验标签、构建号、图标与采集源码。目标版本的 crates、Swift 宿主、键位模块、词库与依赖锁文件必须与采集工作树一致，避免新版界面冒充旧版。
