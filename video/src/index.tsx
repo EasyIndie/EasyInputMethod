@@ -11,7 +11,42 @@ import {
 } from "remotion";
 import story from "./story.json";
 
-const gold = "#ffe696";
+// Dark theme from site/index.html, with a lighter secondary ink for the lake.
+const ink = "#eef7f2";
+const mint = "#8ce4c3";
+const muted = "#c4dbd4";
+const sans = '-apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif';
+const song = '"Songti SC", "STSong", "Noto Serif CJK SC", ' + sans;
+const mono = '"SF Mono", Menlo, monospace';
+const typography = {
+  fontFamily: sans,
+  color: ink,
+  fontWeight: 400,
+  textShadow: "0 2px 8px #03182199, 0 0 28px #03182177",
+};
+const keyText = { fontFamily: mono, color: mint, fontWeight: 500 };
+const slogan = String(
+  story.Promo.find(([, kind]) => kind === "mixed")?.[2] ?? "",
+);
+
+function Slogan({
+  text = slogan,
+  stack = false,
+}: {
+  text?: string;
+  stack?: boolean;
+}) {
+  const split = text.indexOf("，") + 1;
+  if (!split) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, split)}
+      {stack && <br />}
+      <span style={{ color: mint }}>{text.slice(split)}</span>
+    </>
+  );
+}
+
 const ease = (n: number, length = 18) => {
   const x = Math.max(0, Math.min(1, n / length));
   return x * x * (3 - 2 * x);
@@ -31,14 +66,17 @@ function Keys({ keys }: { keys: [string, number][] }) {
             style={{
               width: 94,
               lineHeight: "90px",
-              fontSize: 48,
-              fontWeight: 600,
+              fontSize: 44,
+              fontFamily: mono,
+              fontWeight: 500,
+              textShadow: "none",
               opacity: ease(f - start + 6, 7),
               transform: "translateY(" + pressed * 8 + "px)",
               borderRadius: 22,
-              color: "#163d39",
-              background: pressed > 0.4 ? gold : "#faf8e9",
-              boxShadow: "0 7px #acbdb0",
+              color: pressed > 0.4 ? "#10231d" : ink,
+              background: pressed > 0.4 ? mint : "#112f35ed",
+              border: "2px solid #8ce4c380",
+              boxShadow: "0 5px #082128, inset 0 1px #eef7f22b",
             }}
           >
             {key}
@@ -82,28 +120,29 @@ function Scene({
     transform: `translateY(${(1 - ease(f - delay, 18)) * 24}px)`,
   });
   const stage = f < 24 ? "start" : f < 43 ? "n" : f < 165 ? "ni" : "done";
+  const narrative = intro || kind === "privacy";
   const heading = (
     <div
       style={{
-        fontSize: vertical ? 76 : practice || learn ? 76 : mixed ? 80 : 102,
-        letterSpacing: 2,
-        lineHeight: 1.32,
-        fontWeight: 600,
-        textShadow: "0 3px 24px #05142d66",
+        fontFamily: narrative ? song : sans,
+        fontSize: end ? (vertical ? 86 : 96) : narrative ? 100 : 76,
+        fontWeight: narrative ? 400 : 500,
+        letterSpacing: narrative ? 3 : end ? 5 : 1,
+        lineHeight: 1.36,
         ...enter(4),
       }}
     >
-      {vertical
-        ? title
-            .replace("，", "，\n")
-            .split("\n")
-            .map((line) => <div key={line}>{line}</div>)
-        : title}
+      {mixed ? <Slogan text={title} stack={vertical} /> : title}
     </div>
   );
   const caption = (
     <div
-      style={{ color: gold, fontSize: 30, fontWeight: 500, letterSpacing: 7 }}
+      style={{
+        color: end ? mint : muted,
+        fontSize: end ? 28 : 31,
+        fontWeight: 400,
+        letterSpacing: end ? 8 : 3,
+      }}
     >
       {label}
     </div>
@@ -170,12 +209,12 @@ function Scene({
                   top: vertical ? 385 : 400,
                   width: "100%",
                   textAlign: "center",
-                  fontSize: 48,
-                  color: gold,
+                  fontSize: 44,
+                  color: ink,
                   ...enter(76),
                 }}
               >
-                按 6 选「你」
+                按 <span style={keyText}>6</span> 选「你」
               </div>
             )}
             {stage === "done" && (
@@ -184,8 +223,8 @@ function Scene({
                   ...enter(170),
                   textAlign: "center",
                   marginTop: 124,
-                  fontSize: 66,
-                  color: gold,
+                  fontSize: 58,
+                  color: ink,
                 }}
               >
                 不用切换输入法。
@@ -208,9 +247,9 @@ function Scene({
             {caption}
             <div
               style={{
-                fontSize: 72,
+                fontSize: 68,
                 lineHeight: 1.45,
-                fontWeight: 600,
+                fontWeight: 500,
                 ...enter(5),
               }}
             >
@@ -218,14 +257,21 @@ function Scene({
                 <div key={part}>{part}</div>
               ))}
             </div>
-            <div style={{ fontSize: 38, lineHeight: 1.7, ...enter(34) }}>
+            <div
+              style={{
+                color: muted,
+                fontSize: 38,
+                lineHeight: 1.7,
+                ...enter(34),
+              }}
+            >
               {practice ? "「禾」在哪个键上？" : "「悄」的完整码"}
               <br />
               <span
                 style={{
                   fontSize: 54,
-                  letterSpacing: 10,
-                  color: gold,
+                  letterSpacing: 6,
+                  ...keyText,
                   opacity: ease(f - (practice ? 110 : 58)),
                 }}
               >
@@ -275,22 +321,39 @@ function Scene({
           {caption}
           {heading}
           {intro ? (
-            <div style={{ fontSize: 58, color: gold, ...enter(28) }}>
+            <div style={{ fontSize: 54, color: muted, ...enter(28) }}>
               今晚，想见
-              <span style={{ opacity: 0.55 + 0.45 * Math.cos(f * 0.2) }}>
+              <span
+                style={{
+                  color: "#edc16b",
+                  opacity: 0.55 + 0.45 * Math.cos(f * 0.2),
+                }}
+              >
                 │
               </span>
             </div>
           ) : (
-            <div style={{ fontSize: vertical ? 43 : 48, ...enter(23) }}>
-              {end
-                ? "五笔优先，拼音兜底。"
-                : "本地输入　·　零遥测　·　无广告　·　开源可审计"}
+            <div
+              style={{
+                fontSize: end ? 46 : 42,
+                color: end ? ink : muted,
+                letterSpacing: 1,
+                ...enter(23),
+              }}
+            >
+              {end ? (
+                <Slogan />
+              ) : (
+                "本地输入　·　零遥测　·　无广告　·　开源可审计"
+              )}
             </div>
           )}
           {end && (
-            <div style={{ color: gold, fontSize: 40, ...enter(44) }}>
-              下载 macOS 版　 input.jokerhub.cn
+            <div style={{ color: muted, fontSize: 36, ...enter(44) }}>
+              下载 macOS 版　
+              <span style={{ color: ink, fontWeight: 500 }}>
+                input.jokerhub.cn
+              </span>
             </div>
           )}
         </div>
@@ -305,8 +368,7 @@ function Film({ name }: { name: keyof typeof story }) {
     <AbsoluteFill
       style={{
         background: "#0c3036",
-        color: "#fffcef",
-        fontFamily: '"PingFang SC","Noto Sans CJK SC",sans-serif',
+        ...typography,
       }}
     >
       <Night />
@@ -325,9 +387,7 @@ function Film({ name }: { name: keyof typeof story }) {
 
 function LiveFrame() {
   return (
-    <AbsoluteFill
-      style={{ fontFamily: '"PingFang SC",sans-serif', color: "#fffcef" }}
-    >
+    <AbsoluteFill style={typography}>
       <Sequence from={-120}>
         <Night />
       </Sequence>
@@ -340,11 +400,15 @@ function LiveFrame() {
           display: "flex",
           justifyContent: "space-between",
           fontSize: 36,
-          fontWeight: 550,
+          fontWeight: 500,
         }}
       >
-        <span>五笔优先，拼音兜底。</span>
-        <span style={{ color: gold }}>文本编辑 · 实机录屏</span>
+        <span>
+          <Slogan />
+        </span>
+        <span style={{ color: muted, fontWeight: 400, fontSize: 32 }}>
+          文本编辑 · 实机录屏
+        </span>
       </div>
       <div
         style={{
@@ -367,7 +431,9 @@ function LiveFrame() {
           textShadow: "0 2px 10px #051420",
         }}
       >
-        学习区已开启　·　输入 ni，按 6 选「你」
+        <span style={{ color: muted }}>学习区已开启　·　</span>输入{" "}
+        <span style={keyText}>ni</span>，按 <span style={keyText}>6</span>{" "}
+        选「你」
       </div>
     </AbsoluteFill>
   );

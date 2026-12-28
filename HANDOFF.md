@@ -1,15 +1,15 @@
 ## 0. 元信息
 
-- 2026-12-28 / Codex（ADR-435 原生状态回放 #409 已合入 main 471ad20，dev 快进后承接交接）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-28 / Codex（ADR-436 连续实录 #410 已合入 main 2adc00e，dev 快进后承接交接）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
-- `make verify`、`make macos-offline-tests`（78 文件 / 421 例）通过；PR #409 五项检查通过，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
+- `make verify`、`make macos-offline-tests`（78 文件 / 421 例）通过；PR #410 五项检查通过，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-28） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `201366735c06`，mixed / chinese / half / simplified，显式 hotkey 11；词库 516 行 `95967922a324`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-28） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `201366735c06`，mixed / chinese / half / simplified，显式 hotkey 11；词库 520 行 `f5742113d79b`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
@@ -18,7 +18,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 | 项目 | 结果 |
 |---|---|
-| [宣传片](video/README.md) | 1.6.6 同源原生状态回放，默认候选与学习区分开，10 秒样片、45 秒主片及 15 秒竖版；音频及产物不入库 |
+| [宣传片](video/README.md) | 1.6.6 文本编辑连续录屏 10.52 秒，Live 版第 4–13 秒使用原速实录，其余为原版镜头；音频及产物不入库 |
 | CI 分流 | ADR-433，#405、#406 文件组合回归通过，未改产品和已装包 |
 | [官网](https://input.jokerhub.cn/) | ADR-429–432，#406 合入 main `7365571`；[Pages 52187849868](https://github.com/EasyIndie/EasyInputMethod/actions/runs/52187849868) 成功，首页、标准页及 6 个资源回读一致 |
 | [1.6.6 发布](docs/releases/1.6.6.md) | ADR-410–428 收拢；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`；1.6.6 练习焦点真机 PASS |
@@ -41,7 +41,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 4. 下一步
 
-- 复看 video/out/lampyris-v1.6.6-Promo.mp4，旧版在 air 的 video/.cache/v1/out。更新按 video/README.md 执行，缺配乐默认静音。
+- 复看 video/out/lampyris-v1.6.6-Live.mp4 和同目录的 TextEdit 原片。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
 1. `git fetch origin && git status -sb && git log -1`，核对固定 dev。按 [交接提示词模板](docs/交接提示词模板.md) 核对包身份。
 2. 1.6.6 已发布并同步文档；下一位可从 `docs/待办与积压.md` 或用户指派取下一项，固定 `dev` 开发、一个 `dev → main` PR 收尾。
@@ -63,6 +63,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-28 / Codex：#410 合入 2adc00e，独立文本编辑文稿实录 ni6 与句号。核对上屏、解码和音轨，421 例通过。输入源和配置不变，期间词库从 516 到 520 行，未回滚。
+
 - 2026-12-28 / Codex：#409 合入 471ad20，圆角展示、夜景、轻配乐与隔离原生状态采集。三片解码通过；并发渲染时两项超时，结束后 421 例全过。未切源或换包。
 
 - 2026-12-28 / Codex：ADR-434，#408 合入 f9e63de。干净副本三片静音重建，make verify、video-check、421 例离线回归通过。未改产品、输入源或个人配置。
@@ -76,5 +78,3 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-28 / Codex：ADR-431 补充学习区开关，三组快捷键改用 Mac 键帽，五个平台以图标标明状态。已核对默认键位并预览亮暗布局，dev 待合入，未部署。
 
 - 2026-12-28 / Codex：ADR-430 统一两页导航与命令复制，展示平台计划；最新正式版盖章实测 DMG 18.2 MB。发布后自动派发 main 的 Pages，待合入后验证远端流程。
-
-- 2026-12-28 / Codex：按 ADR-429 更新首页，使用报告 343 截图，已用 1.6.6 参数盖章预览并检查亮暗布局。待预览反馈，后续合入 main 再手动发布 Pages。
