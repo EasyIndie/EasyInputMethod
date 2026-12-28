@@ -91,14 +91,14 @@ struct LiveTake {
             return String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
                 .trimmingCharacters(in: .newlines)
         }
-        func key(_ token: String) throws {
+        func key(_ token: String, panel: Bool = false) throws {
             print("焦点检查", token)
             check()
             _ = try tool("guard-focus.sh", [String(pid)])
             guard try tool("bin/tissrc", ["list"]).contains("current cn.jokerhub.inputmethod.Lampyris.default")
             else { stop("当前输入源不是萤火虫") }
             check()
-            _ = try tool("bin/keytopid", [String(pid), token, "45", "20"])
+            _ = try tool("bin/keytopid", [String(pid), token, "45", "20"] + (panel ? ["--hid"] : []))
         }
         check()
         let size = guide ? CGSize(width: 1280, height: 720) : CGSize(width: 960, height: 540)
@@ -156,17 +156,17 @@ struct LiveTake {
                 guard let steps = row.last as? [[Any]] else { stop("步骤无效") }
                 for step in steps {
                     guard let token = step.first as? String, let delay = step.last as? Int else { stop("按键无效") }
-                    try key(token)
+                    try key(token, panel: times.count == 7 && token != "opt+c")
                     try await pause(delay)
                 }
             }
             try JSONEncoder().encode(times).write(to: folder.appendingPathComponent("times.json"))
             let host = AXUIElementCreateApplication(ime.processID)
-            if let windows = attribute(host, kAXWindowsAttribute) as? [AXUIElement],
+            guard let windows = attribute(host, kAXWindowsAttribute) as? [AXUIElement],
                let practice = windows.first(where: { attribute($0, kAXTitleAttribute) as? String == "萤火虫 · 练习" }),
-               let button = attribute(practice, kAXCloseButtonAttribute) {
-                AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString)
-            }
+               let button = attribute(practice, kAXCloseButtonAttribute) else { stop("未检测到练习窗口") }
+            guard AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString) == .success
+            else { stop("练习窗口未关闭") }
         } else {
             try await pause(1700)
             try key("n")
@@ -184,7 +184,7 @@ struct LiveTake {
         guard recorder.finished else { stop("写入超时") }
         let text = try tool("bin/axtext", ["read", String(pid)])
         if guide {
-            guard text.contains("abc你"), text.contains("１２12"), text.contains("學習学习.。") else {
+            guard text.contains("abc你"), text.contains("１２12"), text.contains("學習学习.。"), !text.hasSuffix("學習学习.。"), !text.contains("˚") else {
                 stop("指南输入结果不符，请检查当前状态和候选顺序")
             }
         } else if text != example.sentence { stop("实际选词结果不符，请核对本机候选顺序") }
