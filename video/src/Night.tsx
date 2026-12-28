@@ -1,4 +1,7 @@
+import { useLayoutEffect } from "react";
 import {
+  useDelayRender,
+  getRemotionEnvironment,
   AbsoluteFill,
   random,
   useCurrentFrame,
@@ -73,6 +76,17 @@ export function Night() {
   const f = useCurrentFrame(),
     t = f / 30,
     vertical = useVideoConfig().height > 1080;
+  // Let Chrome finish painting the full landscape before capturing each frame.
+  const { delayRender, continueRender } = useDelayRender();
+  useLayoutEffect(() => {
+    if (!getRemotionEnvironment().isRendering) return;
+    const handle = delayRender("Night scene paint");
+    const timer = setTimeout(() => continueRender(handle), 180);
+    return () => {
+      clearTimeout(timer);
+      continueRender(handle);
+    };
+  }, [f, delayRender, continueRender]);
   const moon = vertical ? 1080 : 1510;
   return (
     <AbsoluteFill style={{ background: "#071e2d" }}>

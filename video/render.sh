@@ -6,5 +6,5 @@ if [ -x "$chrome" ]; then
 fi
 ./node_modules/.bin/remotion render src/index.tsx "$@" --concurrency=3 --color-space=bt709
 case "$1" in
-    Brand|GuideFrame) python3 check-night.py "$2" ;;
+    Brand|GuideFrame) composition="$1"; movie="$2"; shift 2; python3 check-night.py "$movie" "$composition" "$@" ;;
 esac
