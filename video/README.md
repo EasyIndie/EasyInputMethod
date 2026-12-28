@@ -50,3 +50,5 @@ make video-all      # 全部
 4. `make video-guide` 输出同版 Guide.mp4（原速，含八个章节）、SRT 与清单。键位与说明位于文稿外，依据实录时间切换。脚本、时间或版本不匹配会拒绝合成。不要在备份前运行 video-clean。
 
 用 `make video-guide-preview` 可离线查看八章键帽与提示，每章 3 秒，输出 out/GuidePreview.mp4，中央留给实录。组合键同时按下，Shift 单独轻按。
+
+品牌片首帧直接呈现首句与完整夜景。指南以宋体品牌名、苹方章节名与说明、等宽章节序号区分信息层级。macOS 已安装 Chrome 时通过 chrome-cpu.sh 禁用 GPU 栅格化，避免偶发的画面平铺。Brand 和 GuideFrame 输出后自动检查每帧月亮区域和相邻帧亮度变化，异常时停止并报告从零开始的帧号。若调整夜景构图或加入硬切，需复核 check-night.py 的采样位置与阈值。

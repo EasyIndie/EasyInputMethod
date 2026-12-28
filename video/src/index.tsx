@@ -121,11 +121,12 @@ function Scene({
       end: "LAMPYRIS",
     } as Record<string, string>
   )[kind];
-  const appear = ease(f, 17),
+  const entrance = kind === "brand" ? f + 42 : f;
+  const appear = ease(entrance, 17),
     exit = end ? 0 : ease(f - frames + 12, 12);
   const enter = (delay: number) => ({
-    opacity: ease(f - delay, 18),
-    transform: `translateY(${(1 - ease(f - delay, 18)) * 24}px)`,
+    opacity: ease(entrance - delay, 18),
+    transform: `translateY(${(1 - ease(entrance - delay, 18)) * 24}px)`,
   });
   const stage =
     f < 24
@@ -485,14 +486,32 @@ function GuideFrame({ times }: { times: number[]; frames: number }) {
   return (
     <AbsoluteFill style={{ ...typography, background: "#0c3036" }}>
       <Night />
-      <div style={{ position: "absolute", top: 28, left: 192, right: 192,
-        fontSize: 36, display: "flex", justifyContent: "space-between" }}>
-        <span>萤火虫输入法　<span style={{ color: muted }}>上手指南</span></span>
-        <span style={{ color: mint }}>0{index + 1} / 0{guide.length}　{title}</span>
+      <div style={{
+        position: "absolute", top: 0, height: 108, left: 192, right: 192,
+        display: "flex", alignItems: "center", justifyContent: "space-between",
+        fontFamily: '"PingFang SC", sans-serif', letterSpacing: 1,
+      }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 24 }}>
+          <span style={{ fontFamily: song, fontSize: 39, letterSpacing: 2 }}>萤火虫输入法</span>
+          <span style={{ color: muted, fontSize: 26, letterSpacing: 4 }}>上手指南</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+          <span style={{ fontFamily: mono, fontSize: 24, color: mint }}>
+            0{index + 1} / 0{guide.length}
+          </span>
+          <span style={{ fontSize: 38, fontWeight: 500 }}>{title}</span>
+        </div>
       </div>
-      <div style={{ position: "absolute", bottom: 19, width: "100%",
-        display: "flex", alignItems: "center", justifyContent: "center", gap: 38, fontSize: 36, textShadow: "0 2px 10px #051420" }}>
-        <Shortcut shortcut={shortcut} /><span>{hint}</span>
+      <div style={{
+        position: "absolute", bottom: 0, height: 108, width: "100%",
+        display: "flex", alignItems: "center", justifyContent: "center", gap: 32,
+        background: "linear-gradient(transparent, #03182299)",
+        textShadow: "0 2px 6px #031822",
+      }}>
+        <Shortcut shortcut={shortcut} />
+        <span style={{ width: 1, height: 34, background: "#c4dbd466" }} />
+        <span style={{ fontFamily: '"PingFang SC", sans-serif', fontSize: 34,
+          letterSpacing: 1, lineHeight: 1.45, color: "#f1f7f4" }}>{hint}</span>
       </div>
     </AbsoluteFill>
   );
