@@ -2,9 +2,9 @@
 
 <img src="assets/icons/yinghuo-official-macos.png" width="160" alt="萤火虫官方标识：飞行萤火虫">
 
-> 一款**跨平台、开源可审计、默认离线**的中文输入法：核心输入 + 本地「学·练·用」闭环（ADR-324）。
->
-> **状态：macOS 已发布 1.4.3（build 51，2026-12-03）；Windows / Linux / Android / iOS 尚未开始，本地语音暂不排期。** 当前状态见 [HANDOFF](HANDOFF.md)，下一步见 [待办与积压](docs/待办与积压.md)。日常隔离调试运行 `make macos-dev`。
+默认离线、开源可审计的中文输入法。五笔优先，拼音兜底，边用边学。
+
+[品牌短片 · 19 秒](https://input.jokerhub.cn/#brand-film)　｜　[实机指南 · 57 秒](https://input.jokerhub.cn/#guide-film)
 
 ## 安装（macOS）
 
@@ -75,7 +75,7 @@
 - 下载最新版：<https://github.com/EasyIndie/EasyInputMethod/releases/latest> —— 同一 Release 含二进制包与**对应源码包**（GPL-3.0 §6(d)）。
 - 项目主页（GitHub Pages）：由 `site/` 部署，见仓库 Settings → Pages。
 
-> 仓库**已公开**（GPL-3.0-or-later）；发布由 tag `v*` 触发（**不自动发布**），当前已发布到 `v1.4.3`。
+> 仓库**已公开**（GPL-3.0-or-later）；发布由 tag `v*` 触发（**不自动发布**），版本见[最新发布](https://github.com/EasyIndie/EasyInputMethod/releases/latest)。日常隔离调试运行 `make macos-dev`。
 
 ## 目录
 
@@ -130,7 +130,7 @@ fuzz/              # 解析器 fuzz 目标
 
 | 平台 / 方向 | 状态 |
 |---|---|
-| **macOS** | **已发布 1.4.3**：混合输入、拼音兜底、本地「学·练·用」闭环、签名+公证 DMG |
+| **macOS** | **已发布**：混合输入、拼音兜底、本地「学·练·用」闭环、签名+公证 DMG |
 | Windows（Rust TSF） | 未开始 |
 | Linux（Fcitx5） | 未开始 |
 | Android / iOS | 未开始 |

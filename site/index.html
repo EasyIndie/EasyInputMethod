@@ -128,9 +128,26 @@
     .scene, .practice { padding: 4%; border-radius: 18px }
     .meta, figcaption { font-size: 13px }
   }
+  .films { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 18px }
+  .films a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 15px }
+  .films small { color: var(--muted); font: 13px ui-monospace, monospace }
+  .player { width: min(94vw, 1000px); max-width: none; padding: 0; border: 0; border-radius: 18px;
+    color: var(--text); background: var(--surface); box-shadow: 0 24px 100px #00171455 }
+  .player::backdrop { background: #021410ba; backdrop-filter: blur(6px) }
+  .player form { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 6px 20px }
+  .player h2 { font-size: 17px; letter-spacing: 0 }
+  .player button { width: 44px; height: 44px; background: none; color: inherit; border: 0; cursor: pointer; border-radius: 50% }
+  .player button:hover { background: var(--surface-soft) }
+  .player video { display: block; width: 100%; aspect-ratio: 16/9; max-height: calc(90dvh - 56px); background: #061d29 }
+  @media (max-width: 400px) {
+    .films { column-gap: 12px }
+    .films a { font-size: 14px; gap: 5px }
+    .films small { font-size: 12px }
+  }
 </style>
 <link rel="stylesheet" href="assets/common.css">
 <script defer src="assets/copy.js"></script>
+<script defer src="assets/films.js"></script>
 </head>
 <body>
 <header class="site-bar">
@@ -158,6 +175,10 @@
         <a href="#install">安装帮助 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
       </div>
       <p class="meta">支持 macOS 13 及以上版本，已签名并公证</p>
+      <div class="films">
+        <a id="brand-film" href="media/Lampyris-Brand.mp4"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></svg><span>品牌短片</span><small>0:19</small></a>
+        <a id="guide-film" href="media/Lampyris-Guide.mp4"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></svg><span>实机指南</span><small>0:57</small></a>
+      </div>
     </div>
     <figure>
       <div class="scene">
@@ -272,6 +293,13 @@
     </details>
   </section>
 </main>
+<dialog class="player" aria-labelledby="film-title">
+  <form method="dialog">
+    <h2 id="film-title">萤火虫输入法</h2>
+    <button aria-label="关闭视频"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+  </form>
+  <video controls playsinline preload="none" aria-labelledby="film-title"></video>
+</dialog>
 <footer class="site-bar">
   <div><strong>萤火虫 Lampyris</strong><small>GPL-3.0-or-later</small></div>
   <nav aria-label="页脚导航">

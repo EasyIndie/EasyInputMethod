@@ -60,3 +60,5 @@ make video-all      # 全部
 1. 媒体版本只改 release.json 的 media 字段，依次使用 media-v1、media-v2 等。发布前核对产品版本、画面隐私、字幕、音轨及配乐使用权。
 2. 运行 `make video-media` 仅在本地 out/媒体标签 备齐 Lampyris-Brand.mp4 和 Lampyris-Guide.mp4。禁止上传整个目录、原片、个人练习记录、配乐源文件或缓存。视频不进入 Git 或 LFS。
 3. 仅在获准公开后，从仓库根目录运行 `(cd video && python3 media.py --publish)`。创建独立 Release，标签指向远端 main，不替换已有标签，不标记为 Latest。下载路径为 `https://github.com/EasyIndie/EasyInputMethod/releases/download/<媒体标签>/<文件名>`。发布后复核两个附件摘要及产品 Latest 和 appcast 入口。
+
+官网部署时从 media 指定的 Release 读取两部 MP4，只放进 Pages 临时产物。更新发行后在 main 上手动运行 Pages，核对官网 #brand-film 和 #guide-film 两个入口。README 复用这两个地址。调整片长后同步两处时长提示。
