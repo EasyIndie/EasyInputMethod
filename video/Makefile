@@ -30,3 +30,8 @@ guide-record:
 	bash record-live.sh guide
 guide:
 	python3 guide.py
+
+.PHONY: guide-preview
+guide-preview: types
+	mkdir -p out
+	sh render.sh GuideFrame out/GuidePreview.mp4 --overwrite --props='{"times":[0,3,6,9,12,15,18,21],"frames":720}'

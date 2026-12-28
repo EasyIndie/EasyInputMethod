@@ -92,10 +92,12 @@ function Keys({ keys }: { keys: [string, number][] }) {
 function Scene({
   kind,
   title,
+  detail,
   frames,
 }: {
   kind: string;
   title: string;
+  detail?: string;
   frames: number;
 }) {
   const f = useCurrentFrame(),
@@ -103,11 +105,14 @@ function Scene({
   const mixed = kind === "mixed",
     learn = kind === "learn",
     practice = kind === "practice",
-    end = kind === "end",
+    end = kind === "end" || kind === "signature",
     intro = kind === "intro";
   const label = (
     {
       brand: "萤火虫输入法",
+      study: "学 · 练 · 用",
+      local: "隐私保护",
+      signature: "LAMPYRIS",
       intro: "萤火虫输入法",
       mixed: "忘了「你」的五笔编码？",
       learn: "学习区已开启",
@@ -132,7 +137,7 @@ function Scene({
           : f < 191
             ? "done"
             : "sentence";
-  const narrative = kind === "brand" || intro || kind === "privacy";
+  const narrative = (!end && !!detail) || intro || kind === "privacy";
   const heading = (
     <div
       style={{
@@ -354,10 +359,10 @@ function Scene({
                 ...enter(23),
               }}
             >
-              {kind === "brand" ? "五笔优先，想不起编码时直接用拼音。" : end ? <Slogan /> : "无需账号　·　无广告　·　零遥测"}
+              {detail ?? (end ? <Slogan /> : "无需账号　·　无广告　·　零遥测")}
             </div>
           )}
-          {end && (
+          {kind === "end" && (
             <div style={{ color: muted, fontSize: 36, ...enter(44) }}>
               下载 macOS 版　
               <span style={{ color: ink, fontWeight: 500 }}>
@@ -381,12 +386,12 @@ function Film({ name }: { name: keyof typeof story }) {
       }}
     >
       <Night />
-      {story[name].map(([seconds, kind, title]) => {
+      {story[name].map(([seconds, kind, title, detail]) => {
         const frames = Number(seconds) * 30;
         from += frames;
         return (
           <Sequence key={kind} from={from - frames} durationInFrames={frames}>
-            <Scene kind={String(kind)} title={String(title)} frames={frames} />
+            <Scene kind={String(kind)} title={String(title)} detail={detail ? String(detail) : undefined} frames={frames} />
           </Sequence>
         );
       })}
@@ -448,6 +453,31 @@ function LiveFrame() {
   );
 }
 
+function Shortcut({ shortcut }: { shortcut: string }) {
+  const shift = shortcut === "⇧ Shift";
+  const cap = {
+    position: "relative" as const, height: 74, boxSizing: "border-box" as const,
+    color: "#f8fafb", background: "linear-gradient(160deg,#42474b,#25292d 68%)",
+    border: "2px solid #687177", borderRadius: 13, textShadow: "0 1px 2px #000",
+    boxShadow: "inset 0 1px 1px #ffffff28, 0 4px 0 #11171b, 0 5px 0 #718187, 0 8px 12px #0007",
+    fontFamily: sans, fontWeight: 500, lineHeight: 1,
+  };
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+      <div style={{ ...cap, width: shift ? 174 : 112 }}>
+        <span style={{ position: "absolute", top: 5, right: 10, fontSize: 30 }}>{shift ? "⇧" : "⌥"}</span>
+        <span style={{ position: "absolute", bottom: 7, left: 10, fontSize: 24 }}>{shift ? "shift" : "option"}</span>
+      </div>
+      {!shift && <>
+        <span style={{ color: muted, fontSize: 32 }}>+</span>
+        <div style={{ ...cap, width: 76, display: "grid", placeItems: "center", fontSize: 38 }}>
+          {shortcut.split(" ")[1]}
+        </div>
+      </>}
+    </div>
+  );
+}
+
 function GuideFrame({ times }: { times: number[]; frames: number }) {
   const frame = useCurrentFrame();
   const index = Math.max(0, times.filter((t) => t * 30 <= frame).length - 1);
@@ -460,9 +490,9 @@ function GuideFrame({ times }: { times: number[]; frames: number }) {
         <span>萤火虫输入法　<span style={{ color: muted }}>上手指南</span></span>
         <span style={{ color: mint }}>0{index + 1} / 0{guide.length}　{title}</span>
       </div>
-      <div style={{ position: "absolute", bottom: 28, width: "100%",
-        textAlign: "center", fontSize: 36, textShadow: "0 2px 10px #051420" }}>
-        <span style={{ ...keyText, color: mint }}>{shortcut}</span>　{hint}
+      <div style={{ position: "absolute", bottom: 19, width: "100%",
+        display: "flex", alignItems: "center", justifyContent: "center", gap: 38, fontSize: 36, textShadow: "0 2px 10px #051420" }}>
+        <Shortcut shortcut={shortcut} /><span>{hint}</span>
       </div>
     </AbsoluteFill>
   );
