@@ -44,7 +44,8 @@ struct LiveTake {
         let folder = URL(fileURLWithPath: args[1])
         let example = try Example.read()
         let file = folder.appendingPathComponent("致谢.rtf")
-        let preset = example.prefix
+        let guide = args.last == "guide"
+        let preset = guide ? "输入练习　" : example.prefix
         let style = NSMutableParagraphStyle()
         style.firstLineHeadIndent = 44
         style.paragraphSpacingBefore = 28
@@ -100,8 +101,15 @@ struct LiveTake {
             _ = try tool("bin/keytopid", [String(pid), token, "45", "20"])
         }
         check()
-        position(window, kAXPositionAttribute, .cgPoint, CGPoint(x: 120, y: 95))
-        position(window, kAXSizeAttribute, .cgSize, CGSize(width: 960, height: 540))
+        let size = guide ? CGSize(width: 1280, height: 720) : CGSize(width: 960, height: 540)
+        var origin = CGPoint(x: 120, y: 95)
+        if guide, let screen = NSScreen.screens.first {
+            guard screen.frame.contains(NSEvent.mouseLocation) else { stop("请将鼠标放在主屏") }
+            origin = CGPoint(x: round(screen.visibleFrame.midX - size.width / 2),
+                             y: round(screen.frame.height - screen.visibleFrame.midY - size.height / 2))
+        }
+        position(window, kAXPositionAttribute, .cgPoint, origin)
+        position(window, kAXSizeAttribute, .cgSize, size)
         try await pause(450)
         guard try tool("bin/axtext", ["read", String(pid)]) == preset else { stop("文稿初始内容不符") }
         try key("cmd+down")
@@ -109,13 +117,16 @@ struct LiveTake {
         let available = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
         guard let display = available.displays.first(where: { $0.displayID == CGMainDisplayID() }),
               let target = available.windows.first(where: { $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.isOnScreen }),
-              target.frame.size == CGSize(width: 960, height: 540), display.frame.contains(target.frame),
+              target.frame.size == size, display.frame.contains(target.frame),
               let client = target.owningApplication,
               let ime = available.applications.first(where: { $0.processID == Int32(args[2]) && $0.bundleIdentifier == "cn.jokerhub.inputmethod.Lampyris" })
-        else { stop("无法锁定显示器、960×540 文稿或输入法进程") }
+        else { stop("无法锁定显示器、指定尺寸文稿或输入法进程") }
         let others = available.windows.filter {
             ($0.owningApplication?.processID == pid && $0.windowID != target.windowID) ||
             ($0.isOnScreen && $0.owningApplication?.processID == ime.processID)
+        }
+        if guide && others.contains(where: { $0.title?.contains("练习") == true || $0.title?.contains("符号与表情") == true }) {
+            stop("请先关闭已有练习或符号窗口")
         }
         let filter = SCContentFilter(display: display, including: [client, ime], exceptingWindows: others)
         let settings = SCStreamConfiguration()
@@ -133,21 +144,50 @@ struct LiveTake {
         let output = SCRecordingOutput(configuration: recording, delegate: recorder)
         try stream.addRecordingOutput(output)
         try await stream.startCapture()
-        try await pause(1700)
-        try key("n")
-        try await pause(670)
-        try key("i")
-        try await pause(2750)
-        try key("6")
-        try await pause(730)
-        try key(".")
-        try await pause(2800)
-        check()
+        if guide {
+            let start = ProcessInfo.processInfo.systemUptime
+            let data = try Data(contentsOf: URL(fileURLWithPath: "video/src/guide.json"))
+            let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]]
+            guard let rows, rows.count == 8 else { stop("指南脚本无效") }
+            var times = [Double]()
+            for row in rows {
+                times.append(ProcessInfo.processInfo.systemUptime - start)
+                try await pause(650)
+                guard let steps = row.last as? [[Any]] else { stop("步骤无效") }
+                for step in steps {
+                    guard let token = step.first as? String, let delay = step.last as? Int else { stop("按键无效") }
+                    try key(token)
+                    try await pause(delay)
+                }
+            }
+            try JSONEncoder().encode(times).write(to: folder.appendingPathComponent("times.json"))
+            let host = AXUIElementCreateApplication(ime.processID)
+            if let windows = attribute(host, kAXWindowsAttribute) as? [AXUIElement],
+               let practice = windows.first(where: { attribute($0, kAXTitleAttribute) as? String == "萤火虫 · 练习" }),
+               let button = attribute(practice, kAXCloseButtonAttribute) {
+                AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString)
+            }
+        } else {
+            try await pause(1700)
+            try key("n")
+            try await pause(670)
+            try key("i")
+            try await pause(2750)
+            try key("6")
+            try await pause(730)
+            try key(".")
+            try await pause(2800)
+            check()
+        }
         try await stream.stopCapture()
         for _ in 0..<100 where !recorder.finished { try await pause(50) }
         guard recorder.finished else { stop("写入超时") }
         let text = try tool("bin/axtext", ["read", String(pid)])
-        guard text == example.sentence else { stop("实际选词结果不符，请核对本机候选顺序") }
+        if guide {
+            guard text.contains("abc你"), text.contains("１２12"), text.contains("學習学习.。") else {
+                stop("指南输入结果不符，请检查当前状态和候选顺序")
+            }
+        } else if text != example.sentence { stop("实际选词结果不符，请核对本机候选顺序") }
         print("实机上屏核对通过：", text)
     }
 }

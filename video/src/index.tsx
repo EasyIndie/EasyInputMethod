@@ -10,6 +10,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import example from "./example.json";
+import guide from "./guide.json";
 import story from "./story.json";
 
 // Dark theme from site/index.html, with a lighter secondary ink for the lake.
@@ -106,6 +107,7 @@ function Scene({
     intro = kind === "intro";
   const label = (
     {
+      brand: "萤火虫输入法",
       intro: "萤火虫输入法",
       mixed: "忘了「你」的五笔编码？",
       learn: "学习区已开启",
@@ -130,7 +132,7 @@ function Scene({
           : f < 191
             ? "done"
             : "sentence";
-  const narrative = intro || kind === "privacy";
+  const narrative = kind === "brand" || intro || kind === "privacy";
   const heading = (
     <div
       style={{
@@ -352,7 +354,7 @@ function Scene({
                 ...enter(23),
               }}
             >
-              {end ? <Slogan /> : "无需账号　·　无广告　·　零遥测"}
+              {kind === "brand" ? "五笔优先，想不起编码时直接用拼音。" : end ? <Slogan /> : "无需账号　·　无广告　·　零遥测"}
             </div>
           )}
           {end && (
@@ -446,8 +448,38 @@ function LiveFrame() {
   );
 }
 
+function GuideFrame({ times }: { times: number[]; frames: number }) {
+  const frame = useCurrentFrame();
+  const index = Math.max(0, times.filter((t) => t * 30 <= frame).length - 1);
+  const [title, shortcut, hint] = guide[index].map(String);
+  return (
+    <AbsoluteFill style={{ ...typography, background: "#0c3036" }}>
+      <Night />
+      <div style={{ position: "absolute", top: 28, left: 192, right: 192,
+        fontSize: 36, display: "flex", justifyContent: "space-between" }}>
+        <span>萤火虫输入法　<span style={{ color: muted }}>上手指南</span></span>
+        <span style={{ color: mint }}>0{index + 1} / 0{guide.length}　{title}</span>
+      </div>
+      <div style={{ position: "absolute", bottom: 28, width: "100%",
+        textAlign: "center", fontSize: 36, textShadow: "0 2px 10px #051420" }}>
+        <span style={{ ...keyText, color: mint }}>{shortcut}</span>　{hint}
+      </div>
+    </AbsoluteFill>
+  );
+}
+
 const Root = () => (
   <>
+    <Composition
+      id="GuideFrame"
+      component={GuideFrame}
+      defaultProps={{ times: [0], frames: 150 }}
+      calculateMetadata={({ props }) => ({ durationInFrames: props.frames })}
+      width={1920}
+      height={1080}
+      fps={30}
+      durationInFrames={150}
+    />
     <Composition
       id="LiveFrame"
       component={LiveFrame}

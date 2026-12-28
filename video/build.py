@@ -86,7 +86,7 @@ def package(name):
     seconds = 0
     subtitles = []
     for i, (length, kind, title) in enumerate(rows, 1):
-        extra = {"mixed": "输入 ni，按 6 选「你」，无需切换输入法。",
+        extra = {"brand": "五笔优先，想不起编码时直接用拼音。", "mixed": "输入 ni，按 6 选「你」，无需切换输入法。",
                  "learn": "悄的完整码是 NIEG。", "practice": "「禾」对应 T 键。",
                  "privacy": "无需账号，无广告，零遥测。",
                  "end": "五笔优先，拼音兜底。下载 macOS 版 input.jokerhub.cn"}
