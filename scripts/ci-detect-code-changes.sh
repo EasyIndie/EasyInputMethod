@@ -1,46 +1,59 @@
 #!/usr/bin/env bash
-# CI 辅助：判断本次变更属于哪条泳道（ADR-293），决定重型检查的档位。
-#
-# 输出一行 `lane=full|tooling|docs`（供 $GITHUB_OUTPUT 使用），并额外输出
-# `code=true|false` 以兼容旧调用（full/tooling 视为 true）。
-#
-#   full     产品码：crates/ platforms/ data/ Cargo.* rust-toolchain.toml deny.toml
-#   tooling  工具与打包：tools/ scripts/ packaging/ .github/ Makefile
-#   docs     文档与站点：docs/ *.md site/ 及其它未列出的路径
-#
-# 非 pull_request 事件（push 到 main 等）或缺少 base：一律 full，宁可多跑。
+# ADR-433：lane 决定 macOS 任务，fuzz 独立累积。兼容旧 code 输出。
 set -euo pipefail
-
-if [ "${GITHUB_EVENT_NAME:-}" != "pull_request" ] || [ -z "${GITHUB_BASE_SHA:-}" ]; then
-  echo "lane=full"
-  echo "code=true"
-  exit 0
-fi
-
-files="$(git diff --name-only "${GITHUB_BASE_SHA}" HEAD 2>/dev/null || true)"
 lane=docs
-
-# platforms/<平台>/tests/** 与 crates/*/tests/** 是测试代码，不进入产物字节 → 归 tooling 泳道。
-product='^(crates/|platforms/|data/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$)'
-test_only='^(platforms/[^/]+/tests/|crates/[^/]+/tests/|crates/[^/]+/benches/)'
-tooling='^(tools/|scripts/|packaging/|\.github/|Makefile$)'
-
-product_hit=false
-while IFS= read -r path; do
-  [ -n "${path}" ] || continue
-  if printf '%s\n' "${path}" | grep -qE "${product}" && ! printf '%s\n' "${path}" | grep -qE "${test_only}"; then
-    product_hit=true
-    break
-  fi
-done <<EOF
-${files}
-EOF
-
-if [ "${product_hit}" = "true" ]; then
+fuzz=false
+emit() {
+  echo "lane=$lane"
+  echo "fuzz=$fuzz"
+  if [[ $lane == docs && $fuzz == false ]]; then echo code=false; else echo code=true; fi
+}
+fallback() {
   lane=full
-elif printf '%s\n' "${files}" | grep -qE "${product}|${tooling}"; then
-  lane=tooling
-fi
+  fuzz=true
+  emit
+  exit 0
+}
+case ${GITHUB_EVENT_NAME:-} in
+  pull_request|push) base=${GITHUB_BASE_SHA:-} ;;
+  *) fallback ;;
+esac
+[[ $base =~ ^[0-9a-f]{40}$ ]] || fallback
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+# 同时检查重命名前后的路径，保留非 ASCII 字符、换行等文件名。
+git diff --no-renames --name-only -z "$base" HEAD -- > "$tmp/files" || fallback
+[[ -s $tmp/files ]] || fallback
 
-echo "lane=${lane}"
-if [ "${lane}" = "docs" ]; then echo "code=false"; else echo "code=true"; fi
+pages_only() {
+  local rev
+  for rev in "$base" HEAD; do
+    git show "$rev:$path" > "$tmp/source" || return 1
+    # 仅允许末尾独立的 pages job，若后面还有其他 job 则保守处理。
+    awk '/^  pages:$/ { if (pages) exit 1; pages=1; next }
+         pages && NF && !/^    / { exit 1 }
+         !pages { print }' "$tmp/source" > "$tmp/$rev" || return 1
+  done
+  # 新增 job 时允许分隔空行。
+  diff -B "$tmp/$base" "$tmp/HEAD" >/dev/null
+}
+
+while IFS= read -r -d '' path; do
+  if [[ $path =~ ^(platforms/[^/]+/tests/|crates/[^/]+/(tests|benches)/) ]]; then
+    if [[ $lane == docs ]]; then lane=tooling; fi
+    continue
+  fi
+  case "$path" in
+    docs/*|site/*|tools/stamp-site.py|packaging/macos/tests/test-site-version.py|.github/workflows/pages.yml) continue ;;
+    .github/workflows/release.yml) if pages_only; then continue; fi ;;
+    fuzz/*) fuzz=true; continue ;;
+    crates/ime-core/*|crates/ime-dict/*|crates/ime-pinyin/*|crates/ime-table/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|.cargo/*) fallback ;;
+    platforms/*|crates/*|data/*|deny.toml) lane=full; continue ;;
+    tools/*|scripts/*|packaging/*|.github/*|Makefile) ;;
+    */*) fallback ;;
+    *.md) continue ;;
+    *) fallback ;;
+  esac
+  if [[ $lane == docs ]]; then lane=tooling; fi
+done < "$tmp/files"
+emit

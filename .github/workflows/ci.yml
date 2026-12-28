@@ -21,10 +21,30 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      lane: ${{ steps.changes.outputs.lane }}
+      fuzz: ${{ steps.changes.outputs.fuzz }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: changes
+        env:
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: ./scripts/ci-detect-code-changes.sh | tee -a "$GITHUB_OUTPUT"
+        shell: bash
+
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Site and CI routing regressions
+        run: |
+          python3 packaging/macos/tests/test-site-version.py
+          python3 platforms/macos/tests/test-acceptance-evidence.py CiLanes
 
       # 文档阶段尚无 Cargo workspace：跳过编译类检查，仅做结构校验。
       - name: Detect workspace
@@ -82,31 +102,31 @@ jobs:
         run: ./scripts/verify-no-network.sh --require-artifacts
 
   fuzz:
+    needs: detect
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-      - name: Detect code changes
-        id: changes
+      - name: Validate routing
         env:
-          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          DETECT: ${{ needs.detect.result }}
+          ROUTE: ${{ needs.detect.outputs.fuzz }}
         run: |
-          # ADR-293：三条泳道 full（产品码）/ tooling（工具与打包）/ docs。
-          ./scripts/ci-detect-code-changes.sh >> "$GITHUB_OUTPUT"
-          cat "$GITHUB_OUTPUT"
+          [[ $DETECT == success && $ROUTE =~ ^(true|false)$ ]] || exit 1
+          echo "fuzz=$ROUTE" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: needs.detect.outputs.fuzz != 'false'
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master
-        if: steps.changes.outputs.code == 'true'
+        if: needs.detect.outputs.fuzz == 'true'
         with:
           toolchain: nightly
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-        if: steps.changes.outputs.code == 'true'
+        if: needs.detect.outputs.fuzz == 'true'
       - name: Install cargo-fuzz
-        if: steps.changes.outputs.code == 'true'
+        if: needs.detect.outputs.fuzz == 'true'
         run: cargo install cargo-fuzz --version 0.13.2 --locked
       - name: Fuzz the parsers (bounded, short)
-        if: steps.changes.outputs.code == 'true'
+        if: needs.detect.outputs.fuzz == 'true'
         run: |
           for target in dict_parser table_parser pinyin_parser; do
             echo "::group::fuzz ${target}"
@@ -115,46 +135,46 @@ jobs:
           done
 
   macos:
-    runs-on: macos-latest
+    needs: detect
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.detect.outputs.lane == 'docs' && 'ubuntu-latest' || 'macos-latest' }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-      - name: Detect code changes
-        id: changes
+      - name: Validate routing
         env:
-          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          DETECT: ${{ needs.detect.result }}
+          ROUTE: ${{ needs.detect.outputs.lane }}
         run: |
-          # ADR-293：三条泳道 full（产品码）/ tooling（工具与打包）/ docs。
-          ./scripts/ci-detect-code-changes.sh >> "$GITHUB_OUTPUT"
-          cat "$GITHUB_OUTPUT"
+          [[ $DETECT == success && $ROUTE =~ ^(docs|tooling|full)$ ]] || exit 1
+          echo "lane=$ROUTE" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: needs.detect.outputs.lane != 'docs'
       - name: Read pinned Rust toolchain
         id: rust
-        if: steps.changes.outputs.lane != 'docs'
+        if: needs.detect.outputs.lane != 'docs'
         run: |
           channel="$(sed -n 's/^channel = "\([^" ]*\)"$/\1/p' rust-toolchain.toml)"
           test -n "$channel"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master
-        if: steps.changes.outputs.lane != 'docs'
+        if: needs.detect.outputs.lane != 'docs'
         with:
           toolchain: ${{ steps.rust.outputs.channel }}
           components: rustfmt, clippy
           targets: aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
       - name: Install cargo-deny (retry + crates.io 回退)
         run: ./scripts/install-cargo-deny.sh
-        if: steps.changes.outputs.lane != 'docs'
+        if: needs.detect.outputs.lane != 'docs'
       - name: Verify Rust and privacy
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         run: make verify
       - name: Build universal IMK application (arm64 + x86_64)
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         run: ./platforms/macos/build.sh --strict --universal
       - name: Reproduce licensed pinyin data
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         run: |
           ./data/sources/fetch-pinyin-data.sh
           ./data/sources/fetch-phrase-pinyin.sh
@@ -163,28 +183,28 @@ jobs:
           python3 tools/prepare-pinyin-core.py
           git diff --exit-code -- data/generated/pinyin-chars.tsv data/generated/pinyin-core.tsv data/generated/pinyin-core-report.json
       - name: Fetch Wubi decomposition data for structure tests
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         run: ./data/sources/fetch-wubi-chaizi.sh
 
       - name: Build and smoke-test independent preview
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         run: ./platforms/macos/dev-preview.sh --smoke-test
       - name: Validate app metadata and icons
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         run: |
           plutil -lint platforms/macos/build/Lampyris.app/Contents/Info.plist
           plutil -lint platforms/macos/build/preview/LampyrisPreview.app/Contents/Info.plist
           cmp assets/icons/yinghuo-official-app.icns platforms/macos/build/Lampyris.app/Contents/Resources/Lampyris.icns
           cmp assets/icons/yinghuo-official-app.icns platforms/macos/build/preview/LampyrisPreview.app/Contents/Resources/Lampyris.icns
       - name: Verify all offline macOS and packaging regressions
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         run: |
           make macos-offline-tests
       - name: Verify isolated updater source and offline safety
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         run: make macos-updater-tests macos-updater-build
       - name: Prepare and reproduce local release candidate
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         run: |
           ./packaging/macos/prepare.sh
           for archive in packaging/out/candidate-*/*.zip; do
@@ -192,17 +212,17 @@ jobs:
             ./platforms/macos/tests/run-repro.sh "$archive"
           done
       - name: Tooling lane - verify and offline regressions
-        if: steps.changes.outputs.lane == 'tooling'
+        if: needs.detect.outputs.lane == 'tooling'
         run: |
           make verify
           make macos-offline-tests
 
       - name: Tooling lane - compile the macOS probes
-        if: steps.changes.outputs.lane == 'tooling'
+        if: needs.detect.outputs.lane == 'tooling'
         run: make macos-probe-build
 
       - name: Upload unsigned review archive
-        if: steps.changes.outputs.lane == 'full'
+        if: needs.detect.outputs.lane == 'full'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Lampyris-macos-review-${{ github.sha }}
