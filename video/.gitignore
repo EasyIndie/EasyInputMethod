@@ -2,3 +2,16 @@ node_modules/
 out/
 public/
 .cache/
+__pycache__/
+*.mp4
+*.mov
+*.webm
+*.m4a
+*.wav
+*.mp3
+*.zip
+*.png
+*.jpg
+*.srt
+*.ttf
+*.otf

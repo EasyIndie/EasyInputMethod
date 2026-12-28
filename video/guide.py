@@ -1,4 +1,5 @@
 """Package a reviewed, unretimed guide take with its measured chapter cues."""
+from guide_audio import mix
 import hashlib
 import json
 from pathlib import Path
@@ -57,5 +58,6 @@ subprocess.run([
     "-colorspace", "bt709", "-movflags", "+faststart", movie
 ], check=True)
 movie.with_suffix(".srt").write_text("\n\n".join(captions) + "\n")
-movie.with_suffix(".json").write_text(json.dumps({**receipt, "sha256": digest(movie)}, indent=2) + "\n")
+movie.with_suffix(".json").write_text(json.dumps({**receipt, "sound": False, "sha256": digest(movie)}, indent=2) + "\n")
+mix(movie, release)
 print(movie)
