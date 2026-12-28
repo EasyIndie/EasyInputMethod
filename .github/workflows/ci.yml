@@ -44,6 +44,7 @@ jobs:
       - name: Site and CI routing regressions
         run: |
           python3 packaging/macos/tests/test-site-version.py
+          make benchmark-test
           python3 platforms/macos/tests/test-acceptance-evidence.py CiLanes
 
       # 文档阶段尚无 Cargo workspace：跳过编译类检查，仅做结构校验。

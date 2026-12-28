@@ -1,0 +1,7 @@
+{
+  "lampyris": {"name":"萤火虫","app":"Lampyris.app","release":"EasyIndie/EasyInputMethod","version":"v1.6.6","file":"Lampyris-1.6.6-universal.dmg"},
+  "squirrel": {"name":"鼠须管","app":"Squirrel.app","release":"rime/squirrel","version":"1.1.2","file":"Squirrel-1.1.2.pkg"},
+  "glimmer": {"name":"微明","app":"Glimmer.app","release":"OpenFabrica/glimmer","version":"macos-v0.1.13","file":"Glimmer-0.1.13-arm64.pkg"},
+  "qingg": {"name":"清歌","app":"Qingg.app","version":"2.15","url":"https://qingg.im/download/Qingg-2.15.dmg"},
+  "apple": {"name":"系统简体五笔","app":"SCIM.app","system":true}
+}
