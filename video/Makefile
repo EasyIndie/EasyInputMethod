@@ -35,3 +35,9 @@ guide:
 guide-preview: types
 	mkdir -p out
 	sh render.sh GuideFrame out/GuidePreview.mp4 --overwrite --props='{"times":[0,3,6,9,12,15,18,21],"frames":720}'
+
+.PHONY: guide-audio media
+guide-audio:
+	python3 guide_audio.py
+media:
+	python3 media.py
