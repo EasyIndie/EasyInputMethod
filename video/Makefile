@@ -1,4 +1,4 @@
-.PHONY: types setup check preview render demo short all clean
+.PHONY: types setup check preview render demo short all clean record live
 setup:
 	npm ci --ignore-scripts
 types:
@@ -17,3 +17,8 @@ all: types
 	python3 build.py Demo Promo Short
 clean:
 	rm -rf out public
+record:
+	bash record-live.sh
+live: types
+	sh render.sh LiveFrame out/LiveFrame.mp4 --overwrite
+	python3 live-cut.py

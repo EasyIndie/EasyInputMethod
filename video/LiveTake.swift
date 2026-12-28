@@ -1,0 +1,152 @@
+// Local macOS capture only. Never ship this helper in an input method bundle.
+import AppKit
+import ScreenCaptureKit
+
+func stop(_ message: String) -> Never {
+    FileHandle.standardError.write(Data(("实录停止：" + message + "\n").utf8))
+    exit(1)
+}
+
+func attribute(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(e, name as CFString, &value) == .success else { return nil }
+    return value
+}
+
+func position<T>(_ window: AXUIElement, _ name: String, _ type: AXValueType, _ input: T) {
+    var value = input
+    guard let wrapped = withUnsafePointer(to: &value, { AXValueCreate(type, $0) }),
+          AXUIElementSetAttributeValue(window, name as CFString, wrapped) == .success
+    else { stop("无法设置文稿窗口") }
+}
+
+@available(macOS 15, *)
+final class Recorder: NSObject, SCRecordingOutputDelegate {
+    var finished = false
+    func recordingOutputDidFinishRecording(_ output: SCRecordingOutput) {
+        DispatchQueue.main.async { self.finished = true }
+    }
+    func recordingOutput(_ output: SCRecordingOutput, didFailWithError error: Error) {
+        stop(error.localizedDescription)
+    }
+}
+
+@main
+struct LiveTake {
+    static func pause(_ milliseconds: Int) async throws {
+        try await Task.sleep(nanoseconds: UInt64(milliseconds) * 1_000_000)
+    }
+
+    @MainActor static func main() async throws {
+        guard #available(macOS 15, *), CGPreflightScreenCaptureAccess(), AXIsProcessTrusted(),
+              CGPreflightPostEventAccess() else { stop("需要 macOS 15、辅助功能和屏幕录制权限") }
+        let args = CommandLine.arguments
+        let folder = URL(fileURLWithPath: args[1])
+        let file = folder.appendingPathComponent("夏夜.rtf")
+        let preset = "今天在河边，看到了今年第一只萤火虫。\n今晚，想见"
+        let style = NSMutableParagraphStyle()
+        style.firstLineHeadIndent = 44
+        style.paragraphSpacingBefore = 28
+        let note = NSAttributedString(string: preset, attributes: [
+            .font: NSFont.systemFont(ofSize: 26), .paragraphStyle: style
+        ])
+        try note.data(from: NSRange(location: 0, length: note.length),
+                      documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]).write(to: file)
+        let editor = "com.apple.TextEdit"
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: editor).isEmpty,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: editor)
+        else { stop("文本编辑已在运行或不可用，保留现有会话") }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        let app = try await NSWorkspace.shared.open([file], withApplicationAt: url, configuration: configuration)
+        let pid = app.processIdentifier
+        try String(pid).write(to: folder.appendingPathComponent("pid"), atomically: true, encoding: .utf8)
+        let ax = AXUIElementCreateApplication(pid)
+        for _ in 0..<50 {
+            if let windows = attribute(ax, kAXWindowsAttribute) as? [AXUIElement],
+               windows.contains(where: { (attribute($0, kAXDocumentAttribute) as? String)?.contains(folder.lastPathComponent) == true }) { break }
+            try await pause(150)
+        }
+        try await pause(400)
+        _ = app.activate(options: [])
+        try await pause(800)
+        guard let windows = attribute(ax, kAXWindowsAttribute) as? [AXUIElement], windows.count == 1,
+              let window = windows.first else { stop("需要单独的测试文稿") }
+        func check() {
+            guard let focused = attribute(ax, kAXFocusedWindowAttribute),
+                  CFEqual(window, focused), let doc = attribute(window, kAXDocumentAttribute) as? String,
+                  URL(string: doc)?.resolvingSymlinksInPath() == file.resolvingSymlinksInPath()
+            else { stop("测试文稿失焦或路径不匹配") }
+        }
+        func tool(_ name: String, _ arguments: [String]) throws -> String {
+            let task = Process(), pipe = Pipe()
+            task.executableURL = URL(fileURLWithPath: "tools/macos-probe/" + name)
+            task.arguments = arguments
+            task.standardOutput = pipe
+            try task.run()
+            task.waitUntilExit()
+            guard task.terminationStatus == 0 else { stop("检查失败 " + name) }
+            return String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                .trimmingCharacters(in: .newlines)
+        }
+        func key(_ token: String) throws {
+            print("焦点检查", token)
+            check()
+            _ = try tool("guard-focus.sh", [String(pid)])
+            guard try tool("bin/tissrc", ["list"]).contains("current cn.jokerhub.inputmethod.Lampyris.default")
+            else { stop("当前输入源不是萤火虫") }
+            check()
+            _ = try tool("bin/keytopid", [String(pid), token, "45", "20"])
+        }
+        check()
+        position(window, kAXPositionAttribute, .cgPoint, CGPoint(x: 120, y: 95))
+        position(window, kAXSizeAttribute, .cgSize, CGSize(width: 960, height: 540))
+        try await pause(450)
+        guard try tool("bin/axtext", ["read", String(pid)]) == preset else { stop("文稿初始内容不符") }
+        try key("cmd+down")
+        try await pause(400)
+        let available = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
+        guard let display = available.displays.first(where: { $0.displayID == CGMainDisplayID() }),
+              let target = available.windows.first(where: { $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.isOnScreen }),
+              target.frame.size == CGSize(width: 960, height: 540), display.frame.contains(target.frame),
+              let client = target.owningApplication,
+              let ime = available.applications.first(where: { $0.processID == Int32(args[2]) && $0.bundleIdentifier == "cn.jokerhub.inputmethod.Lampyris" })
+        else { stop("无法锁定显示器、960×540 文稿或输入法进程") }
+        let others = available.windows.filter {
+            ($0.owningApplication?.processID == pid && $0.windowID != target.windowID) ||
+            ($0.isOnScreen && $0.owningApplication?.processID == ime.processID)
+        }
+        let filter = SCContentFilter(display: display, including: [client, ime], exceptingWindows: others)
+        let settings = SCStreamConfiguration()
+        settings.width = 1920
+        settings.height = 1080
+        settings.sourceRect = target.frame
+        settings.minimumFrameInterval = CMTime(value: 1, timescale: 30)
+        settings.showsCursor = false
+        settings.capturesAudio = false
+        settings.captureMicrophone = false
+        let stream = SCStream(filter: filter, configuration: settings, delegate: nil)
+        let recorder = Recorder()
+        let recording = SCRecordingOutputConfiguration()
+        recording.outputURL = folder.appendingPathComponent("take.mp4")
+        let output = SCRecordingOutput(configuration: recording, delegate: recorder)
+        try stream.addRecordingOutput(output)
+        try await stream.startCapture()
+        try await pause(1700)
+        try key("n")
+        try await pause(670)
+        try key("i")
+        try await pause(2750)
+        try key("6")
+        try await pause(730)
+        try key(".")
+        try await pause(2800)
+        check()
+        try await stream.stopCapture()
+        for _ in 0..<100 where !recorder.finished { try await pause(50) }
+        guard recorder.finished else { stop("写入超时") }
+        let text = try tool("bin/axtext", ["read", String(pid)])
+        guard text == preset + "你。" else { stop("实际选词结果不符，请核对本机候选顺序") }
+        print("实机上屏核对通过：", text)
+    }
+}
