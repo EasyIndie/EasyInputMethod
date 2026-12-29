@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-30 / pi（对比页 favicon：PR #418 已合入 main `fd4dbbd`，Pages 52559870899 已部署并回读图标与三页链接）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-30 / pi（对比页图表化与圆角 favicon：PR #419 已合入 main `88b72a2`，Pages 52562673571 已部署并回读页面图表与 RGBA 图标）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make benchmark-test`（54 例）、`make macos-offline-tests`（427 例）通过；PR #416 四项通过，macOS 无运行器，暂缓关闭，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
@@ -18,7 +18,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 [长期竞品对比](benchmark/comparison.md) ADR-462：`benchmark/comparison.json` 单一源生成 Markdown 与 `site/benchmark.html`，首页/标准页导航与页脚已接入；生成器校验 schema/证据/生成物一致，Pages 工作流部署前运行 `--check`，站点回归新增对比页自包含与同步检查。
 
-站点 favicon：首页、标准页、对比页统一声明 `favicon.ico`、64×64 `assets/favicon.png` 与 `apple-touch-icon`；图标源自现有 `assets/lampyris-icon.png`，站点回归断言 ICO/PNG 魔数与三页链接。
+站点对比页与图标（ADR-463）：`site/benchmark.html` 改为关键数字卡片、横向条形图、真实应用通过矩阵与简化建议，详细表格留在 Markdown 报告；`comparison.json` 的 `site` 配置引用已有行并经生成器校验。favicon 由 `tools/make-favicon.swift` 以 22% 圆角生成 64×64 PNG/ICO 与 180×180 apple-touch-icon（RGBA 透明角），三页统一引用；站点回归断言透明通道、链接、图表结构与无大表。
 
 [空格提交路径](benchmark/commit.md) panel.Oy0tWA 回调拆分与隔离探针：快速档空格首次回调 7.02 ms，其中候选窗刷新排队；词库可写较只读多约 1.65 ms，另有一次清预编辑 IPC 1.7–2.4 ms。未改产品。
 
@@ -69,7 +69,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 3. 未决
 
-- [ ] 对比页与 favicon 已上线（Pages 52559870899，`/benchmark.html`、`/favicon.ico`、`/assets/favicon.png`、三页 icon 声明均回读 200/正确类型）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
+- [ ] 对比页与圆角 favicon 已上线（Pages 52562673571，`/benchmark.html` 图表结构、`/favicon.ico`、`/assets/favicon.png`、`/assets/apple-touch-icon.png` 均回读 200 且 PNG 为 RGBA）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
 
 - [ ] 模拟系统快捷键与真实菜单切换尚未逐项对照；跨应用微明仍先启用 Shift 切中文（ADR-457），不视为默认体验通过。
 
@@ -122,6 +122,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-29 / pi：ADR-462 长期竞品对比基线生成 Markdown 与站点对比页；PR #417 合入 main `c0db3fb`，Pages 52559185283 部署成功，回读 `/benchmark.html`、首页/标准页入口和 CSS 均 200，离线回归 427 例与 `make verify` 通过。
 
 - 2026-12-30 / pi：站点全部页面补齐本地 favicon（ICO 与 64×64 PNG），生成器/站点回归更新；PR #418 合入 main `fd4dbbd`，Pages 52559870899 部署成功，三页 icon 声明与两份图标均回读 200。
+
+- 2026-12-30 / pi：对比页改为用户向图表摘要（数字卡片/条形图/兼容矩阵/简化建议），详细技术表格留在 Markdown；增加圆角 favicon 生成工具与透明图标；PR #419 合入 main `88b72a2`，Pages 52562673571 成功，回归与 `make verify` 通过。
 
 - 2026-12-29 / pi：ADR-459–461 定位空格提交路径；Xcode/搜索框/表格 140/140，Squirrel Xcode 默认 ASCII 阻塞；五款 400 键持续输入完成并还原，进程能量记账 2.297 J/3.13 MiB 写入最高。
 
