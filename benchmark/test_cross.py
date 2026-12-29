@@ -15,6 +15,30 @@ class CrossTests(unittest.TestCase):
         self.study = dict(status="COMPLETE", restored=True, baseline=dict(boot="same"),
                           orders=orders, cases=[list(c) for c in CASES], rows=rows)
 
+    def test_reject_missing_language_restore(self):
+        self.study.update(language_check=True,languages=[
+            dict(round=i,app=k,initial="g f d ",final="g f d ")
+            for i in range(2) for k in (APPS if not i else APPS[::-1])])
+        self.assertFalse(report(self.study)["errors"])
+        del self.study["languages"][0]["final"]
+        with self.assertRaises(ValueError):
+            report(self.study)
+
+    def test_source_trail(self):
+        trails = [[n,a,p,[SOURCES[p]]] for n,a,p,label,_ in self.study["rows"] if label=="warm"]
+        self.study.update(selector="system",trails=trails)
+        self.assertFalse(report(self.study)["errors"])
+        trails[-1][-1]=["wrong"]
+        with self.assertRaises(ValueError):
+            report(self.study)
+
+    def test_cycle(self):
+        from cross import cycle
+        state = iter(["a","b","c"])
+        self.assertEqual(cycle("c",lambda:next(state),lambda:None),["a","b","c"])
+        with self.assertRaises(RuntimeError):
+            cycle("c",lambda:"a",lambda:None)
+
     def test_exact(self):
         self.study["rows"][1][-1] += " "
         result = report(self.study)
@@ -41,3 +65,19 @@ class CrossTests(unittest.TestCase):
         self.study["restored"] = False
         with self.assertRaises(ValueError):
             report(self.study)
+
+
+class LanguageCheckTests(unittest.TestCase):
+    def test_restore_on_exception(self):
+        from unittest.mock import patch
+        from cross import language_check
+        study = dict(language_check=True,languages=[])
+        sent = []
+        values = iter(["","g f d ",""]*2)
+        with patch("cross.CONFIG") as config, patch("cross.time.sleep"):
+            config.read_bytes.return_value = b'mode_switch = "shift"'
+            with self.assertRaisesRegex(RuntimeError,"stop"):
+                with language_check(study,0,"text","glimmer",sent.append,lambda:next(values)):
+                    raise RuntimeError("stop")
+        self.assertEqual(sent.count("shiftc"),2)
+        self.assertEqual(study["languages"][0]["final"],"g f d ")

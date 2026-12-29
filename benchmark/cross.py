@@ -1,4 +1,5 @@
 """Run only via cross.sh --foreground, with the user's desktop reserved."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,58 @@ CASES = [("warm","g f d ","一地在"), ("word","wq vb ","你好"),
          ("correct","wx;delete;q vb ","你好"), ("cancel","gf;esc;wq vb ","你好"),
          ("select","g1f1d1","一地在"), ("punct","wq vb ,ip nu .","你好，学习。")]
 APPS = ["editable","textarea","text"]
+
+
+def cycle(target, get_source, advance):
+    trail = [get_source()]
+    for _ in range(12):
+        if trail[-1] == target:
+            return trail
+        if os.stat("/dev/console").st_uid != os.getuid():
+            raise RuntimeError("前台账户变化")
+        advance()
+        trail.append(get_source())
+        if len(trail) >= 3 and trail[-3:] == [trail[-1]] * 3:
+            break
+    if trail[-1]!=target:
+        raise RuntimeError("系统快捷键未到达目标源 "+str(trail))
+    return trail
+
+
+@contextmanager
+def language_check(study,n,kind,product,send,read):
+    if product!="glimmer" or not study.get("language_check"):
+        yield
+        return
+
+    def probe():
+        if read()!="":
+            raise RuntimeError("语言检查前非空")
+        send("g f d ")
+        time.sleep(.5)
+        text = read()
+        send("esc;tab" if kind=="editable" else "esc;cmd+a;delete")
+        time.sleep(.2)
+        if read()!="":
+            raise RuntimeError("语言检查未清空")
+        return text
+
+    initial = probe()
+    row = dict(round=n,app=kind,initial=initial)
+    study["languages"].append(row)
+    if initial not in ("g f d ","g f d\xa0") or b'mode_switch = "shift"' not in CONFIG.read_bytes():
+        yield
+        return
+    send("shiftc")
+    try:
+        time.sleep(.5)
+        yield
+    finally:
+        send("shiftc")
+        time.sleep(.5)
+        row["final"] = probe()
+        if row["final"]!=initial:
+            raise RuntimeError("微明原始语言输出未恢复")
 
 
 def text_pids():
@@ -92,14 +145,24 @@ def window(out, kind, n, study):
                 return exercise(out,kind,pid,read,study)
             for product in study["orders"][0 if study.get("entry") else n]:
                 source = SOURCES[product]
-                if not study.get("fixed") or study.get("entry"):
+                if study.get("selector")=="system":
+                    def advance():
+                        command(focus,pid,token,"next")
+                        time.sleep(.4)
+                    trail = cycle(source,current,advance)
+                    study["trails"].append([n,kind,product,trail])
+                elif not study.get("fixed") or study.get("entry"):
                     command(TS,"select","com.apple.keylayout.ABC")
                     time.sleep(.4)
                     command(TS,"select",source)
                 time.sleep(1)
                 check(environment(focus),study["baseline"],source)
-                if os.getloadavg()[0] > os.cpu_count():
-                    raise RuntimeError("负载超限")
+                while os.getloadavg()[0] > os.cpu_count():
+                    if study.get("waited",0)>=60:
+                        raise RuntimeError("负载超限")
+                    time.sleep(5)
+                    study["waited"] = study.get("waited",0)+5
+                    check(environment(focus),study["baseline"],source)
                 def send(keys):
                     if current()!=source or os.stat("/dev/console").st_uid!=os.getuid():
                         raise RuntimeError("账户或输入源变化")
@@ -107,31 +170,32 @@ def window(out, kind, n, study):
                     command(PROBE/"bin/keytopid",pid,keys,"30","60","--hid")
                 send("ctrl")
                 time.sleep(.35)
-                for label,keys,target in CASES:
-                    if read()!="":
-                        raise RuntimeError("测试区非空")
-                    send(keys)
-                    time.sleep(.35)
-                    value = read()
-                    time.sleep(.15)
-                    if read()!=value or current()!=source:
-                        raise RuntimeError("回读不稳定")
-                    print(n,kind,product,label,value==target,flush=True)
-                    if study.get("entry"):
-                        study["rows"].append([kind,study["before"],initial_text,value])
+                with language_check(study,n,kind,product,send,read):
+                    for label,keys,target in CASES:
+                        if read()!="":
+                            raise RuntimeError("测试区非空")
+                        send(keys)
+                        time.sleep(.35)
+                        value = read()
+                        time.sleep(.15)
+                        if read()!=value or current()!=source:
+                            raise RuntimeError("回读不稳定")
+                        print(n,kind,product,label,value==target,flush=True)
+                        if study.get("entry"):
+                            study["rows"].append([kind,study["before"],initial_text,value])
+                            send("esc;tab" if kind=="editable" else "esc;cmd+a;delete")
+                            time.sleep(.2)
+                            if read()!="" or resource(product)["pid"]!=study["hosts"][product]["pid"]:
+                                raise RuntimeError("窗口清场或进程身份异常")
+                            write(out/"study.json",study)
+                            return
+                        study["rows"].append([n,kind,product,label,value])
                         send("esc;tab" if kind=="editable" else "esc;cmd+a;delete")
-                        time.sleep(.2)
-                        if read()!="" or resource(product)["pid"]!=study["hosts"][product]["pid"]:
-                            raise RuntimeError("窗口清场或进程身份异常")
-                        write(out/"study.json",study)
-                        return
-                    study["rows"].append([n,kind,product,label,value])
-                    send("esc;tab" if kind=="editable" else "esc;cmd+a;delete")
-                    time.sleep(.15)
-                    if read()!="":
-                        raise RuntimeError("未清空")
-                    if label=="warm" and value!=target:
-                        break
+                        time.sleep(.15)
+                        if read()!="":
+                            raise RuntimeError("未清空")
+                        if label=="warm" and value!=target:
+                            break
                 check(environment(focus),study["baseline"],source)
                 if resource(product)["pid"]!=study["hosts"][product]["pid"]:
                     raise RuntimeError("宿主变化")
@@ -146,7 +210,7 @@ def window(out, kind, n, study):
                 time.sleep(.6)
 
 
-def run(out, fixed=False, switching=False, entry=False):
+def run(out, fixed=False, switching=False, entry=False, glimmer=False):
     original = current()
     base = environment(out/"focus")
     check(base,base,original)
@@ -180,6 +244,14 @@ def run(out, fixed=False, switching=False, entry=False):
                     window(out,kind,0,study)
             study.update(status="COMPLETE",finished=time.time())
             return
+        import plistlib
+        hotkeys = plistlib.loads(command("defaults","export","com.apple.symbolichotkeys","-").encode())
+        shortcut = hotkeys["AppleSymbolicHotKeys"]["61"]
+        if not shortcut["enabled"] or shortcut["value"]["parameters"]!=[32,49,786432]:
+            raise RuntimeError("需启用 Control + Option + 空格选择下一个输入源")
+        study.update(selector="system",trails=[],language_check=True,languages=[])
+        if glimmer:
+            study.update(single_glimmer=True,orders=[["glimmer"],["glimmer"]])
         CONFIG.write_bytes(temp)
         time.sleep(4)
         for n in range(2):
@@ -199,4 +271,4 @@ def run(out, fixed=False, switching=False, entry=False):
 
 if __name__=="__main__":
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(78))
-    run(Path(sys.argv[1]),sys.argv[2:] in (["--fixed"],["--switch"],["--entry"]),sys.argv[2:]==["--switch"],sys.argv[2:]==["--entry"])
+    run(Path(sys.argv[1]),sys.argv[2:] in (["--fixed"],["--switch"],["--entry"]),sys.argv[2:]==["--switch"],sys.argv[2:]==["--entry"],sys.argv[2:]==["--glimmer"])

@@ -152,6 +152,23 @@ def speed_tasks(n):
     return [warm] + [(label,keys*2,text*2) for label in labels]
 
 
+def latin_warm(record):
+    return (record["text"]=="g f d " and not record["marked_at_end"]
+            and record["keys_seen"]==6 and record["current_source"]==SOURCES["glimmer"])
+
+
+def language_probe(toggle):
+    source = SOURCES["glimmer"]
+    if os.stat("/dev/console").st_uid != os.getuid() or current()!=source:
+        raise RuntimeError("语言探针目标变化")
+    keys = ("shiftc;" if toggle else "")+"g f d "
+    record = json.loads(command(PROBE/"type-session.sh",keys,"--source",source,"--settle","2",
+                                env=dict(os.environ,KEY_HOLD="45",KEY_INTERVAL="95")))
+    if record["keys_seen"]!=6 or record["current_source"]!=source or record["thermal_state"]!=0:
+        raise RuntimeError("语言探针回读异常")
+    return record
+
+
 def run(out, words=False, recovery=False, choices=False, resources=False, speed=False):
     if os.stat("/dev/console").st_uid != os.getuid():
         raise RuntimeError("当前账户不在前台")
@@ -257,6 +274,14 @@ def run(out, words=False, recovery=False, choices=False, resources=False, speed=
                         item["stable"]=(steps[-1]["text"]==data["text"] and steps[-1]["marked"]==data["marked_at_end"])
                     if data.get("current_source")!=source or data.get("keys_seen")!=count:
                         raise RuntimeError("输入源或按键数量不符")
+                    if ((resources or speed) and product=="glimmer" and label=="warm"
+                            and latin_warm(data) and b'mode_switch = "shift"' in config
+                            and "language_initial" not in study):
+                        study["language_initial"] = data
+                        write(out/"study.json",study)
+                        study["language_switch"] = language_probe(True)
+                        data = language_probe(False)
+                        check(environment(),base,source)
                     item.update(record=data, host=resource(product), elapsed=time.time()-item["start"])
                     write(out/f"{n}-{product}-{label}.json",item)
                     if data.get("thermal_state") != 0:
@@ -271,11 +296,24 @@ def run(out, words=False, recovery=False, choices=False, resources=False, speed=
                         raise RuntimeError("宿主进程变化")
         study.update(status="COMPLETE",finished=time.time(),end_heat=command("pmset","-g","therm"))
     finally:
-        if CONFIG.read_bytes()==temp:
-            CONFIG.write_bytes(config)
-        command(TS,"select",original)
-        study.update(restored=current()==original and CONFIG.read_bytes()==config)
-        write(out/"study.json",study)
+        try:
+            if "language_initial" in study:
+                command(TS,"select",SOURCES["glimmer"])
+                time.sleep(1)
+                last = language_probe(False)
+                study["language_end"] = last
+                if not latin_warm(last):
+                    study["language_return"] = language_probe(True)
+                    last = language_probe(False)
+                study["language_final"] = last
+        finally:
+            if CONFIG.read_bytes()==temp:
+                CONFIG.write_bytes(config)
+            command(TS,"select",original)
+            verified = ("language_initial" not in study or
+                        ("language_final" in study and latin_warm(study["language_final"])))
+            study.update(restored=current()==original and CONFIG.read_bytes()==config and verified)
+            write(out/"study.json",study)
 
 
 if __name__ == "__main__":

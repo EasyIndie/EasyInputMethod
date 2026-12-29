@@ -23,3 +23,13 @@ class ResourceTests(TestCase):
     def test_workload(self):
         _, keys, target = resource_tasks()[1]
         self.assertEqual((len(keys), len(target)), (50,25))
+
+
+class LanguageTests(TestCase):
+    def test_exact_language_probe(self):
+        from batch import latin_warm, SOURCES
+        sample = dict(text="g f d ", keys_seen=6, current_source=SOURCES["glimmer"], marked_at_end=False)
+        self.assertTrue(latin_warm(sample))
+        for key, value in (("text","g f d"),("keys_seen",5),("marked_at_end",True),
+                           ("current_source",SOURCES["apple"])):
+            self.assertFalse(latin_warm(dict(sample,**{key:value})))

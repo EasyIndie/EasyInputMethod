@@ -106,3 +106,11 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 ## 前台客户端与外部选源诊断
 
 [回调对照报告](context.md)。先确认当前账户、接电、负载、辅助功能权限和已启用 ABC、萤火虫、鼠须管。选中萤火虫并确认 Control + 空格为选择上一输入源。每批提前提醒用户，独占键鼠约两分钟，真实选词可更新个人词库。运行 `bash benchmark/context.sh --foreground` 及 `bash benchmark/context.sh --foreground --control`，对各自目录执行 `python3 benchmark/context_report.py benchmark/out/context.随机串`。系统可能打印 IMK 唤醒提示，须结合回调分析。仅使用临时客户端，不安装调试输入法。
+
+## 选源与就绪校验更新（ADR-455–457）
+
+跨应用默认双轮要求 macOS 已启用 Control + Option + 空格选择下一个输入源。只在已认领且焦点为空的编辑区内模拟完整快捷键，记录真实源 ID 路径。若已选中目标，沿用当前输入源。只有正文“一地在”匹配后才执行后续任务。历史外部选源记录保留为诊断数据，勿跨协议汇总。
+
+专用客户端在前台进程内部选源。运行资源及双速对照时，微明若按 6 键原样提交 `g f d ` 且已配置单击 Shift 切换语言，则单独按 Shift 尝试切换并重新预热。结束前在原五笔方案下回测相同键序，必要时切回并再次回读。语言检查单独保存，不计入负载。配置、原输入源或原输出未还原均不出具完整报告。应提前告知用户会尝试切换中英文状态。
+
+微明语言补测（ADR-457）使用 `bash benchmark/cross.sh --foreground --glimmer`，独立预留约 3 分钟。主流程与微明补测均先在每个窗口验证微明语言，精确匹配原始字母（允许富文本末尾不换行空格）并配置 Shift 时，临时切换再预热，窗口结束前切回并比对。报告入口沿用 cross_report.py。单独批次不填入其他批次的空位。

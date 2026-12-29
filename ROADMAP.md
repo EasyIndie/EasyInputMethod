@@ -17,9 +17,12 @@
 - [x] 独立标准账户安装同版本输入法、方案与评测探针。
 - [x] [日常账户静置五款、输入四款资源与响应双轮对照](benchmark/resources.md)。
 - [x] [双速连续输入和 P99 对照](benchmark/speed.md)，四款完成，微明预热异常。
+- [x] [五款完整热态资源与响应复测](benchmark/resources.md)（ADR-456）。
+- [x] [五款双速连续输入和 P99 复测](benchmark/speed.md)（ADR-458）。
 - [x] [文本编辑与 Chrome 两种控件双轮回放及固定萤火虫对照](benchmark/cross.md)。
 - [x] [输入源同窗切换与新窗口起始源对照](benchmark/switching.md)。
 - [x] [外部与前台选源、客户端预编辑及提交回调对照](benchmark/context.md)。
+- [x] [系统快捷键跨应用复测与微明中文补测](benchmark/cross.md)（ADR-455、457）。
 - [ ] 独立测试账户完成同机竞品回放、冷启动和受控资源对照。
 
 ## 宣传片（2026-12-28）
