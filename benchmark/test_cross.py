@@ -33,11 +33,16 @@ class CrossTests(unittest.TestCase):
             report(self.study)
 
     def test_cycle(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
         from cross import cycle
-        state = iter(["a","b","c"])
-        self.assertEqual(cycle("c",lambda:next(state),lambda:None),["a","b","c"])
-        with self.assertRaises(RuntimeError):
-            cycle("c",lambda:"a",lambda:None)
+        import os
+        console = SimpleNamespace(st_uid=os.getuid())
+        with patch("cross.os.stat", return_value=console):
+            state = iter(["a","b","c"])
+            self.assertEqual(cycle("c",lambda:next(state),lambda:None),["a","b","c"])
+            with self.assertRaises(RuntimeError):
+                cycle("c",lambda:"a",lambda:None)
 
     def test_exact(self):
         self.study["rows"][1][-1] += " "
