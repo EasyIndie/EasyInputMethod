@@ -1,0 +1,987 @@
+{
+  "schema": 1,
+  "updated": "2026-12-29",
+  "title": "五款 macOS 中文输入法横向对比",
+  "site_title": "五款输入法，同机实测。",
+  "description": "萤火虫 Lampyris 与清歌、系统简体五笔、微明、鼠须管的同机基准评测：包体、输入质量、延迟、资源、进程能量记账与真实应用兼容性。",
+  "intro": "把当前 Benchmark 的全部可核验结果收拢成一张长期维护的对比基线：先看差异，再看证据与边界。没有加权总分，任何单项都不能单独代表日常体验；每轮更新只沿用同一协议、同一批次的数字。",
+  "scope": [
+    "设备：MacBookAir10,1（arm64），macOS 27.2.1（26B131），交流电，低电量模式关闭，日常账户；同会话批次固定启动会话，原有词库、缓存与学习历史未重置。",
+    "测量：按键从专用客户端收到事件计至首次文本或提交回调，不含物理键盘、屏幕刷新和阅读决策；各批次分别注明窗口数、按键数和采样方式，不跨批补齐。",
+    "边界：本页不计算总分或加权排名；固定键序、自编留出题和短时采样只证明本轮行为，不直接推断长期稳定性、自然输入成功率或整机瓦数。",
+    "更新：数值来源与批次号写在每个小节下方；源数据固定在 benchmark/comparison.json，修改后运行 tools/render-benchmark.py 重新生成本页与 Markdown。"
+  ],
+  "product_order": [
+    "lampyris",
+    "qingg",
+    "apple",
+    "glimmer",
+    "squirrel"
+  ],
+  "products": {
+    "lampyris": {
+      "name": "萤火虫",
+      "version": "1.6.6",
+      "mode": "混输（五笔优先，拼音兜底）",
+      "download": "18.2 MB · Universal DMG",
+      "app_size": "19.06 MiB",
+      "link": "https://github.com/EasyIndie/EasyInputMethod/releases/tag/v1.6.6",
+      "own": true
+    },
+    "qingg": {
+      "name": "清歌",
+      "version": "2.15",
+      "mode": "默认设置",
+      "download": "9.2 MB · DMG",
+      "app_size": "16.38 MiB",
+      "link": "https://qingg.im/mac/"
+    },
+    "apple": {
+      "name": "系统五笔",
+      "version": "macOS 27.2.1",
+      "mode": "系统简体五笔 WBX",
+      "download": "系统组件",
+      "app_size": "共享组件",
+      "link": "https://support.apple.com/en-cn/guide/chinese-input-method/cimkeys36647/mac"
+    },
+    "glimmer": {
+      "name": "微明",
+      "version": "0.1.13",
+      "mode": "测试时纯五笔 86（默认全拼）",
+      "download": "135.4 MB · arm64 PKG",
+      "app_size": "284.37 MiB",
+      "link": "https://github.com/OpenFabrica/glimmer/releases/tag/macos-v0.1.13"
+    },
+    "squirrel": {
+      "name": "鼠须管",
+      "version": "1.1.2",
+      "mode": "五笔 86 方案",
+      "download": "25.5 MB · PKG",
+      "app_size": "45.60 MiB",
+      "link": "https://github.com/rime/squirrel/releases/tag/1.1.2"
+    }
+  },
+  "evidence": [
+    {
+      "id": "baseline",
+      "title": "首轮包体与引擎基线",
+      "file": "baseline.md",
+      "batch": "2026-12-28 至 29 日"
+    },
+    {
+      "id": "panel",
+      "title": "五款同机对照",
+      "file": "panel.md",
+      "batch": "benchmark/out/panel.FeeA0m"
+    },
+    {
+      "id": "words",
+      "title": "词组输入与按键策略",
+      "file": "words.md",
+      "batch": "benchmark/out/panel.pLAd97"
+    },
+    {
+      "id": "recovery",
+      "title": "失败恢复与直接逐字",
+      "file": "recovery.md",
+      "batch": "benchmark/out/panel.4kmek1"
+    },
+    {
+      "id": "choices",
+      "title": "同码候选与翻页",
+      "file": "choices.md",
+      "batch": "benchmark/out/panel.lvM4gm"
+    },
+    {
+      "id": "speed",
+      "title": "连续输入双速对照",
+      "file": "speed.md",
+      "batch": "benchmark/out/panel.Oy0tWA"
+    },
+    {
+      "id": "resources",
+      "title": "热态宿主资源与响应",
+      "file": "resources.md",
+      "batch": "benchmark/out/panel.uk3iV9"
+    },
+    {
+      "id": "cross",
+      "title": "真实应用跨场景兼容性",
+      "file": "cross.md",
+      "batch": "benchmark/out/cross.QOBrdy + cross.eS8CmA"
+    },
+    {
+      "id": "commit",
+      "title": "空格提交路径定位",
+      "file": "commit.md",
+      "batch": "benchmark/out/panel.Oy0tWA + 隔离探针"
+    },
+    {
+      "id": "endurance",
+      "title": "持续输入与进程能量记账",
+      "file": "endurance.md",
+      "batch": "benchmark/out/panel.lfoQOD"
+    },
+    {
+      "id": "switching",
+      "title": "输入源切换与字母回显",
+      "file": "switching.md",
+      "batch": "benchmark/out/cross.KNrmot"
+    },
+    {
+      "id": "context",
+      "title": "选源路径回调对照",
+      "file": "context.md",
+      "batch": "benchmark/out/context.85gqiX"
+    }
+  ],
+  "summary": [
+    {
+      "title": "响应速度",
+      "value": "字母快，空格提交偏慢",
+      "text": "热态首次回调 P95 为 6.45 ms，五款第二低；空格提交中位 7.61 ms，五款最高。快速输入下空格提交从 6.000 ms 升至 8.615 ms（约 +44%），定位为候选窗刷新排队、同步词库重写和额外清预编辑 IPC 叠加。"
+    },
+    {
+      "title": "资源与能耗记账",
+      "value": "体积小，CPU 与写入偏高",
+      "text": "应用 19.06 MiB，在取得磁盘大小的产品中第二小；持续输入约 63 秒，CPU 13.545 秒、进程能量记账 2.297 J、磁盘写入 3.13 MiB/200 次提交，均为五款最高或并列最高；footprint 仅增加 0.62 MiB。"
+    },
+    {
+      "title": "输入质量与恢复",
+      "value": "兼容基线稳，词组与工作场景待补",
+      "text": "基础与扩展场景已测 60/60（萤火虫）；但留出词固定键序严格匹配 7/72、工作场景 3/18、整词直接完成 2/12，均低于主要竞品；清空重输 10/12、逐字成功 12/12，说明能力存在但默认整词策略需要改进。"
+    },
+    {
+      "title": "兼容性与边界",
+      "value": "扩展场景 140/140 通过",
+      "text": "Xcode 源编辑器、Chrome 搜索框和表格单元格两轮共 140 项已测任务全部正确；鼠须管因默认对 Xcode 启用 ASCII 而未测代码场景，微明需在每窗初始按 Shift 切中文。旧的外部选源回显已定位为评测脚本路径问题，不计入产品兼容性排名。"
+    }
+  ],
+  "sections": [
+    {
+      "id": "package",
+      "title": "包体与部署成本",
+      "lead": "下载与安装体积描述获取成本，不等于运行内存或输入质量；不同架构、压缩格式与预置方案不能直接互换。",
+      "kind": "comparison",
+      "rows": [
+        {
+          "label": "官方下载包",
+          "values": {
+            "lampyris": "18.2 MB · Universal DMG",
+            "qingg": "9.2 MB · DMG",
+            "apple": "系统组件",
+            "glimmer": "135.4 MB · arm64 PKG",
+            "squirrel": "25.5 MB · PKG"
+          }
+        },
+        {
+          "label": "应用包逻辑体积",
+          "values": {
+            "lampyris": "19.06 MiB",
+            "qingg": "16.38 MiB",
+            "apple": "共享组件",
+            "glimmer": "284.37 MiB",
+            "squirrel": "45.60 MiB"
+          }
+        },
+        {
+          "label": "应用包主要构成 MiB",
+          "values": {
+            "lampyris": "资源 12.21，程序 6.68",
+            "qingg": "框架 9.69，资源 5.74",
+            "apple": "仅统计 SCIM_Extension",
+            "glimmer": "资源 266.89，程序 17.47",
+            "squirrel": "共享资源 27.24，框架 14.97"
+          }
+        },
+        {
+          "label": "用户目录附加占用",
+          "values": {
+            "lampyris": "配置/个人词库另计",
+            "qingg": "用户数据另计",
+            "apple": "系统共享服务",
+            "glimmer": "本地日志/学习文件另计",
+            "squirrel": "Rime/build 约 28.3 MiB，含多个方案"
+          }
+        }
+      ],
+      "notes": [
+        "萤火虫体积为已安装包与官方向量包复核值，其他三款为公证安装包解包逻辑大小；系统五笔是共享系统组件，不拆分。",
+        "鼠须管需要额外部署五笔与拼音依赖；微明测试时临时改用纯五笔 86，默认全拼配置不同。"
+      ],
+      "evidence": [
+        "baseline",
+        "panel"
+      ]
+    },
+    {
+      "id": "quality",
+      "title": "输入质量与固定任务",
+      "lead": "固定按键序列检验兼容性和已知行为，不代表自然输入成功率；留出词共 72 条，由项目自编，仍不是独立自然语料。",
+      "kind": "comparison",
+      "rows": [
+        {
+          "label": "同会话固定任务严格通过 /22",
+          "values": {
+            "lampyris": "20/22",
+            "qingg": "18/22",
+            "apple": "22/22",
+            "glimmer": "18/22",
+            "squirrel": "22/22"
+          }
+        },
+        {
+          "label": "留出词固定键序文字匹配 /72",
+          "values": {
+            "lampyris": "27/72",
+            "qingg": "52/72",
+            "apple": "47/72",
+            "glimmer": "42/72",
+            "squirrel": "43/72"
+          }
+        },
+        {
+          "label": "留出词固定键序严格匹配 /72",
+          "values": {
+            "lampyris": "7/72",
+            "qingg": "14/72",
+            "apple": "47/72",
+            "glimmer": "0/72",
+            "squirrel": "43/72"
+          }
+        },
+        {
+          "label": "省键轮严格匹配 /72",
+          "values": {
+            "lampyris": "27/72",
+            "qingg": "52/72",
+            "apple": "47/72",
+            "glimmer": "32/72",
+            "squirrel": "43/72"
+          }
+        },
+        {
+          "label": "省键轮实发键（固定轮 360 键）",
+          "values": {
+            "lampyris": "336",
+            "qingg": "318",
+            "apple": "360",
+            "glimmer": "291",
+            "squirrel": "360"
+          }
+        },
+        {
+          "label": "完整正确窗口 /8",
+          "values": {
+            "lampyris": "0/8",
+            "qingg": "2/8",
+            "apple": "2/8",
+            "glimmer": "1/8",
+            "squirrel": "2/8"
+          }
+        },
+        {
+          "label": "结束时仍有预编辑窗口 /8",
+          "values": {
+            "lampyris": "0/8",
+            "qingg": "0/8",
+            "apple": "0/8",
+            "glimmer": "4/8",
+            "squirrel": "0/8"
+          }
+        }
+      ],
+      "notes": [
+        "固定任务差异均为额外空格；固定按键序列不能当作候选准确率、真实按键成本或日常成功率。",
+        "萤火虫工作场景固定键序仅 3/18 匹配，聊天场景 15/18；跨词残留、候选顺序和学习历史都会影响连续窗口结果。",
+        "第二轮省键只按首轮第四键是否已提交决定省略空格，不能识别提交后是否仍在合成；微明少按 69 键但匹配数下降，不能把少按键当成效率提升。"
+      ],
+      "evidence": [
+        "panel",
+        "words"
+      ]
+    },
+    {
+      "id": "recovery",
+      "title": "失败恢复、逐字与同码策略",
+      "lead": "从词组测试挑出 12 个诊断词，独立窗口比较整词优先、清空重输和直接逐字；仅对最终正文完全正确且无合成残留计完成。",
+      "kind": "comparison",
+      "rows": [
+        {
+          "label": "整词直接完成 /12",
+          "values": {
+            "lampyris": "2/12",
+            "qingg": "8/12",
+            "apple": "6/12",
+            "glimmer": "8/12",
+            "squirrel": "8/12"
+          }
+        },
+        {
+          "label": "清空重输完成 /12",
+          "values": {
+            "lampyris": "10/12",
+            "qingg": "4/12",
+            "apple": "6/12",
+            "glimmer": "4/12",
+            "squirrel": "4/12"
+          }
+        },
+        {
+          "label": "逐字成功 /12",
+          "values": {
+            "lampyris": "12/12",
+            "qingg": "12/12",
+            "apple": "11/12",
+            "glimmer": "12/12",
+            "squirrel": "12/12"
+          }
+        },
+        {
+          "label": "共同 11 题整词优先键数",
+          "values": {
+            "lampyris": "178",
+            "qingg": "93",
+            "apple": "132",
+            "glimmer": "94",
+            "squirrel": "103"
+          }
+        },
+        {
+          "label": "共同 11 题逐字键数",
+          "values": {
+            "lampyris": "99",
+            "qingg": "99",
+            "apple": "101",
+            "glimmer": "97",
+            "squirrel": "101"
+          }
+        },
+        {
+          "label": "整词优先 - 逐字按键差",
+          "values": {
+            "lampyris": "+79",
+            "qingg": "-6",
+            "apple": "+31",
+            "glimmer": "-3",
+            "squirrel": "+2"
+          }
+        },
+        {
+          "label": "同码固定键序两轮结果变化 /7",
+          "values": {
+            "lampyris": "3/7",
+            "qingg": "0/7",
+            "apple": "6/7",
+            "glimmer": "0/7",
+            "squirrel": "3/7"
+          }
+        },
+        {
+          "label": "数字选词 ytfy2 两轮结果",
+          "values": {
+            "lampyris": "义务教育 ×2",
+            "qingg": "义务教育 ×2",
+            "apple": "义务教育 / 高等教育",
+            "glimmer": "许这 ×2",
+            "squirrel": "ytfy 合成 ×2"
+          }
+        }
+      ],
+      "notes": [
+        "系统五笔逐字输入“环境保护”得到“环境保护发”，共同题键数统一剔除该题，只比较其余 11 题 28 字；萤火虫整词优先在该题 4 对 16 键。",
+        "同码结果受历史学习、任务顺序和选词反馈影响；两轮变化不等于功能缺失，固定键位不能直接推断候选绝对名次。"
+      ],
+      "evidence": [
+        "recovery",
+        "choices"
+      ]
+    },
+    {
+      "id": "latency",
+      "title": "响应延迟与连续输入",
+      "lead": "单位毫秒。专用客户端从按键到达计至首次回调或空格提交；慢速档按住 25/间隔 50 ms，快速档按住 12/间隔 23 ms，均不包含屏幕绘制。",
+      "kind": "comparison",
+      "rows": [
+        {
+          "label": "慢速档字母首次中位",
+          "values": {
+            "lampyris": "3.740",
+            "qingg": "3.365",
+            "apple": "8.570",
+            "glimmer": "4.975",
+            "squirrel": "2.685"
+          }
+        },
+        {
+          "label": "慢速档空格提交中位",
+          "values": {
+            "lampyris": "6.000",
+            "qingg": "1.980",
+            "apple": "2.570",
+            "glimmer": "2.050",
+            "squirrel": "2.380"
+          }
+        },
+        {
+          "label": "慢速档空格提交 P95",
+          "values": {
+            "lampyris": "8.25",
+            "qingg": "2.70",
+            "apple": "10.65",
+            "glimmer": "2.69",
+            "squirrel": "2.93"
+          }
+        },
+        {
+          "label": "快速档字母首次中位",
+          "values": {
+            "lampyris": "3.825",
+            "qingg": "3.790",
+            "apple": "6.045",
+            "glimmer": "5.885",
+            "squirrel": "2.490"
+          }
+        },
+        {
+          "label": "快速档空格提交中位",
+          "values": {
+            "lampyris": "8.615",
+            "qingg": "1.510",
+            "apple": "5.075",
+            "glimmer": "1.825",
+            "squirrel": "1.830"
+          }
+        },
+        {
+          "label": "快速档空格提交 P95",
+          "values": {
+            "lampyris": "12.72",
+            "qingg": "2.94",
+            "apple": "8.20",
+            "glimmer": "7.78",
+            "squirrel": "6.91"
+          }
+        },
+        {
+          "label": "慢速档到快速档提交中位变化",
+          "values": {
+            "lampyris": "+44%",
+            "qingg": "-24%",
+            "apple": "+97%",
+            "glimmer": "-11%",
+            "squirrel": "-23%"
+          }
+        },
+        {
+          "label": "热态首次回调 P95",
+          "values": {
+            "lampyris": "6.45",
+            "qingg": "9.41",
+            "apple": "23.98",
+            "glimmer": "21.06",
+            "squirrel": "5.76"
+          }
+        },
+        {
+          "label": "持续输入 400 键字母首次中位",
+          "values": {
+            "lampyris": "5.100",
+            "qingg": "6.290",
+            "apple": "11.470",
+            "glimmer": "9.530",
+            "squirrel": "3.770"
+          }
+        },
+        {
+          "label": "持续输入 400 键空格提交中位",
+          "values": {
+            "lampyris": "8.165",
+            "qingg": "2.290",
+            "apple": "2.025",
+            "glimmer": "2.110",
+            "squirrel": "2.130"
+          }
+        }
+      ],
+      "notes": [
+        "热态延迟与双速批次均来自各自完整双轮；持续输入为固定顺序单轮，数值只作同批比较。",
+        "萤火虫空格提交含两次客户端回调：慢速档首次清预编辑回调 3.625 ms、到提交再加 2.375 ms；快速档为 7.020 ms、再加 1.700 ms。其他四款只记录一次提交回调。",
+        "定位实验：候选窗刷新在主线程排队、提交时同步重写用户词库（可写比只读多约 1.65 ms）和额外清预编辑 IPC 分别贡献了空格路径。P95 为小样本，不用于估计故障率。"
+      ],
+      "evidence": [
+        "speed",
+        "resources",
+        "commit",
+        "endurance"
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "内存、CPU、磁盘与进程能量记账",
+      "lead": "内存为宿主单个进程的 physical footprint；持续输入为每款约 63 秒、400 键；能量为 proc_pid_rusage 的进程记账，不是整机瓦数。",
+      "kind": "comparison",
+      "rows": [
+        {
+          "label": "静置宿主内存中位 MiB",
+          "values": {
+            "lampyris": "48.7",
+            "qingg": "54.1",
+            "apple": "32.6",
+            "glimmer": "182.9",
+            "squirrel": "25.5"
+          }
+        },
+        {
+          "label": "输入时宿主采样峰值 MiB",
+          "values": {
+            "lampyris": "49.7",
+            "qingg": "55.5",
+            "apple": "33.5",
+            "glimmer": "202.9",
+            "squirrel": "26.0"
+          }
+        },
+        {
+          "label": "热态 CPU 毫秒 / 100 键（两轮）",
+          "values": {
+            "lampyris": "1630 / 1580（均值 1605）",
+            "qingg": "670 / 660（均值 665）",
+            "apple": "1700 / 1550（均值 1625）",
+            "glimmer": "830 / 1000（均值 915）",
+            "squirrel": "860 / 810（均值 835）"
+          }
+        },
+        {
+          "label": "持续输入 CPU 秒 / 400 键",
+          "values": {
+            "lampyris": "13.545",
+            "qingg": "5.332",
+            "apple": "12.660",
+            "glimmer": "7.786",
+            "squirrel": "6.493"
+          }
+        },
+        {
+          "label": "持续输入能量 J / 400 键",
+          "values": {
+            "lampyris": "2.297",
+            "qingg": "0.508",
+            "apple": "2.108",
+            "glimmer": "0.731",
+            "squirrel": "0.694"
+          }
+        },
+        {
+          "label": "持续输入磁盘写入 MiB / 200 次提交",
+          "values": {
+            "lampyris": "3.13",
+            "qingg": "0.00",
+            "apple": "0.00",
+            "glimmer": "0.07",
+            "squirrel": "0.00"
+          }
+        },
+        {
+          "label": "持续输入 footprint 起至止 MiB",
+          "values": {
+            "lampyris": "49.64 至 50.27",
+            "qingg": "54.69 至 54.88",
+            "apple": "32.36 至 32.77",
+            "glimmer": "193.70 至 195.17",
+            "squirrel": "25.88 至 25.86"
+          }
+        },
+        {
+          "label": "持续输入 footprint 峰值 MiB",
+          "values": {
+            "lampyris": "50.66",
+            "qingg": "55.86",
+            "apple": "33.13",
+            "glimmer": "202.89",
+            "squirrel": "26.24"
+          }
+        },
+        {
+          "label": "持续输入唤醒 idle / interrupt",
+          "values": {
+            "lampyris": "17 / 784",
+            "qingg": "1 / 227",
+            "apple": "9 / 858",
+            "glimmer": "14 / 673",
+            "squirrel": "10 / 407"
+          }
+        }
+      ],
+      "notes": [
+        "静置内存与热态 CPU 来自资源双轮；持续输入来自 400 键固定顺序单轮，两个批次不交叉补数。",
+        "微明静置时尚未切入五笔，不能用静置到输入的差值估计五笔本身增量；系统五笔只统计 SCIM_Extension。",
+        "能量只覆盖宿主进程的 CPU/SoC 记账；powermetrics 需要 root，当前 macOS 的 xctrace Power Profiler 不支持 macOS；另有多轮 30 分钟产品私有根久用记录，但不是同口径五款对照。"
+      ],
+      "evidence": [
+        "resources",
+        "endurance",
+        "commit"
+      ]
+    },
+    {
+      "id": "compatibility",
+      "title": "真实应用兼容性",
+      "lead": "两轮反转场景与产品顺序；每项先预热再完成连续简码、退格纠错、Esc 取消重输、数字选词和中文标点。表中为正式任务通过数/已测数。",
+      "kind": "comparison",
+      "rows": [
+        {
+          "label": "基础三编辑区（系统选源）",
+          "values": {
+            "lampyris": "30/30",
+            "qingg": "30/30",
+            "apple": "30/30",
+            "glimmer": "30/30※",
+            "squirrel": "30/30"
+          }
+        },
+        {
+          "label": "Xcode 源编辑器（扩展）",
+          "values": {
+            "lampyris": "10/10",
+            "qingg": "10/10",
+            "apple": "10/10",
+            "glimmer": "10/10※",
+            "squirrel": "0/0（预热 0/2）"
+          }
+        },
+        {
+          "label": "Chrome 搜索框（扩展）",
+          "values": {
+            "lampyris": "10/10",
+            "qingg": "10/10",
+            "apple": "10/10",
+            "glimmer": "10/10※",
+            "squirrel": "10/10"
+          }
+        },
+        {
+          "label": "Chrome 表格单元格（扩展）",
+          "values": {
+            "lampyris": "10/10",
+            "qingg": "10/10",
+            "apple": "10/10",
+            "glimmer": "10/10※",
+            "squirrel": "10/10"
+          }
+        },
+        {
+          "label": "已测正式任务合计",
+          "values": {
+            "lampyris": "60/60",
+            "qingg": "60/60",
+            "apple": "60/60",
+            "glimmer": "60/60※",
+            "squirrel": "50/50"
+          }
+        }
+      ],
+      "notes": [
+        "※ 微明基础三编辑区首次预热回显字母，按一次 Shift 切中文后补测 30/30；扩展批每个窗口初始也按 Shift 切中文，不能当作默认体验全部通过。",
+        "基础场景为 Chrome 富文本、Chrome 多行输入框、TextEdit 临时文稿，使用系统快捷键循环选源；扩展场景为 Xcode 27.3 临时 Swift 源编辑器、Chrome 本地搜索框、Chrome 表格单元格。Xcode 会拦截 Control+Option+空格，改为每个产品打开新文稿前选源并校验实际正文。",
+        "鼠须管默认配置 squirrel.yaml 对 com.apple.dt.Xcode 设置 ascii_mode: true，Xcode 两轮预热均回显 g f d，正式任务未执行，记为阻塞而不是失败。",
+        "没有安装 Numbers/Excel，本报告“表格”是 Chrome 网页表格控件，不等同真实电子表格应用；外部选源与手点菜单的历史诊断见切换与上下文报告，旧批次不用于排名。"
+      ],
+      "evidence": [
+        "cross",
+        "switching",
+        "context"
+      ]
+    },
+    {
+      "id": "engine",
+      "title": "萤火虫离线引擎基线",
+      "lead": "只有萤火虫具备本仓库的离线引擎回放；其他四款未取得同协议引擎数据，因此不填表、不跨口径比较。",
+      "kind": "custom",
+      "columns": [
+        "样本 / 模式",
+        "样本数",
+        "首选",
+        "前七",
+        "全页可达",
+        "MRR@7",
+        "命中估算 KSPC"
+      ],
+      "rows": [
+        {
+          "label": "full / wubi",
+          "cells": [
+            "3755",
+            "3401",
+            "3753",
+            "3755",
+            "0.9493",
+            "4.344"
+          ]
+        },
+        {
+          "label": "full / mixed",
+          "cells": [
+            "3755",
+            "3401",
+            "3751",
+            "3755",
+            "0.94923",
+            "4.4756"
+          ]
+        },
+        {
+          "label": "fallback / mixed",
+          "cells": [
+            "3755",
+            "140",
+            "1302",
+            "3755",
+            "0.11618",
+            "4.5077"
+          ]
+        },
+        {
+          "label": "fallback / pinyin",
+          "cells": [
+            "3755",
+            "325",
+            "1734",
+            "3755",
+            "0.1936",
+            "4.2641"
+          ]
+        },
+        {
+          "label": "frequent / mixed",
+          "cells": [
+            "1000",
+            "955",
+            "998",
+            "998",
+            "0.97467",
+            "3.5934"
+          ]
+        },
+        {
+          "label": "frequent / pinyin",
+          "cells": [
+            "1000",
+            "964",
+            "998",
+            "998",
+            "0.98008",
+            "3.5934"
+          ]
+        },
+        {
+          "label": "word2 / wubi",
+          "cells": [
+            "25",
+            "25",
+            "25",
+            "25",
+            "1.0",
+            "2.08"
+          ]
+        },
+        {
+          "label": "word2 / mixed",
+          "cells": [
+            "25",
+            "25",
+            "25",
+            "25",
+            "1.0",
+            "2.12"
+          ]
+        },
+        {
+          "label": "word34 / wubi",
+          "cells": [
+            "23",
+            "20",
+            "23",
+            "23",
+            "0.92754",
+            "1.1687"
+          ]
+        },
+        {
+          "label": "word34 / mixed",
+          "cells": [
+            "23",
+            "20",
+            "23",
+            "23",
+            "0.92754",
+            "1.1928"
+          ]
+        },
+        {
+          "label": "word2v / wubi",
+          "cells": [
+            "30",
+            "28",
+            "30",
+            "30",
+            "0.96667",
+            "2.1667"
+          ]
+        },
+        {
+          "label": "word2v / mixed",
+          "cells": [
+            "30",
+            "28",
+            "30",
+            "30",
+            "0.96667",
+            "2.2333"
+          ]
+        }
+      ],
+      "notes": [
+        "五轮各 17,176 题、65,850 次按键调用，位次与自动上屏标志全部一致；独立进程初始化 54.39 ms，组合首键 P95 400.38 微秒，后续 P95/P99 478.33/690.12 微秒。",
+        "纯拼音转混输后 432 个字从前七掉出、无反向新增；五笔首选被挤占 0/3474。该引擎数据不能替代五款宿主实机结果。"
+      ],
+      "evidence": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "dictionary",
+      "title": "静态码表与留出词收录",
+      "lead": "只比较可检查的公开文本表；同码项按不同文本去重，不展开动态造词、前缀、联想和调频。其他三款未取得同口径码表。",
+      "kind": "custom",
+      "columns": [
+        "指标",
+        "萤火虫",
+        "Rime 五笔 86"
+      ],
+      "rows": [
+        {
+          "label": "编码数 / 编码与文本组合数",
+          "cells": [
+            "42,060 / 51,997",
+            "99,080 / 136,916"
+          ]
+        },
+        {
+          "label": "GB2312 一级字指定码收录",
+          "cells": [
+            "3,755 / 3,755",
+            "3,755 / 3,755"
+          ]
+        },
+        {
+          "label": "其中该编码只对应一个文本",
+          "cells": [
+            "2,230",
+            "1,512"
+          ]
+        },
+        {
+          "label": "其中该编码对应超过七个文本",
+          "cells": [
+            "2",
+            "58"
+          ]
+        },
+        {
+          "label": "一级、二级简码指定项",
+          "cells": [
+            "25/25、40/40",
+            "25/25、40/40"
+          ]
+        },
+        {
+          "label": "两组双字词指定码",
+          "cells": [
+            "25/25、30/30",
+            "24/25、29/30"
+          ]
+        },
+        {
+          "label": "三四字词指定码",
+          "cells": [
+            "23/23",
+            "10/23"
+          ]
+        },
+        {
+          "label": "72 条留出题整词收录",
+          "cells": [
+            "29",
+            "44"
+          ]
+        }
+      ],
+      "notes": [
+        "题集与编码对萤火虫项目有选择偏差；Rime 使用本机安装的五笔 86 表，不代表框架支持的全部方案。",
+        "更多条目伴随更多同码项，不能仅凭表规模或整词收录直接推断首选准确率；输入质量以固定任务、留出词和失败恢复分项读取。"
+      ],
+      "evidence": [
+        "panel",
+        "words"
+      ]
+    }
+  ],
+  "recommendations": [
+    {
+      "priority": "P0",
+      "title": "把空格提交从按键同步路径里拆出来",
+      "action": "按 ADR-459 的三段证据推进：候选窗刷新移出按键同步路径或合并/空闲刷新；学习持久化改为防抖批量写入并保留退出/异常恢复语义；评估提交前清预编辑能否由 insertText 直接替换并覆盖真实客户端。",
+      "target": "慢速档空格提交中位降到 3.0 ms 以内，快速档不再超过慢速档 20%，快速档提交 P95 不超过 8 ms；持续输入 400 键 CPU 不超过 7 秒、磁盘写入不超过 0.2 MiB。",
+      "evidence": [
+        "speed",
+        "resources",
+        "commit",
+        "endurance"
+      ]
+    },
+    {
+      "priority": "P0",
+      "title": "优先补齐工作场景词组与整词成功路径",
+      "action": "围绕工作场景 3/18、整词直接完成 2/12 但逐字 12/12 的差异，增加独立自然语料、单词独立窗口、失败后取消重输和按实际候选翻页的对照；优化词组候选/自动上屏与学习反馈，不用自编留出题训练排序。",
+      "target": "在独立语料上提高整词直接完成率且不牺牲逐字成功 12/12；固定键序严格匹配和工作场景命中不再低于本轮基线，新增用例必须单独留出验证。",
+      "evidence": [
+        "panel",
+        "words",
+        "recovery",
+        "baseline"
+      ]
+    },
+    {
+      "priority": "P1",
+      "title": "守住真实应用兼容性并扩展应用矩阵",
+      "action": "保持现有 6 个编辑场景（TextEdit、Chrome 富文本/多行/搜索框/表格、Xcode 源编辑器）每轮回归；后续补 Numbers/Excel 等表格应用、Electron 输入框和代码补全冲突场景，继续区分初始语言状态、系统选源与产品缺陷。",
+      "target": "萤火虫已测正式任务保持 100% 通过；新增场景先写清应用/控件/输入源/初始语言，再进入对比表；阻塞项保留证据，不用通过率掩盖未测。",
+      "evidence": [
+        "cross",
+        "switching",
+        "context"
+      ]
+    },
+    {
+      "priority": "P1",
+      "title": "补独立账户与长时/整机能耗证据",
+      "action": "在独立测试账户固定词库初态、运行时长和后台负载，重跑五款；延长持续输入到小时级，必要时用有权限的 powermetrics 或整机电源采样补充瓦特级读数；记录冷启动、断网和重启恢复。",
+      "target": "每项数据绑定执行 SHA、批次目录、设备和权限；报告明确区分宿主进程记账与整机瓦数，不用 63 秒批次推断长期泄漏或续航。",
+      "evidence": [
+        "resources",
+        "endurance",
+        "cross"
+      ]
+    }
+  ],
+  "gaps": [
+    "五款使用日常账户已有词库、缓存和学习历史；独立标准账户的受控同初态五款对照仍待完成。",
+    "能量是 proc_pid_rusage 的宿主进程记账（纳焦），不是整机瓦数；powermetrics 需要 root，macOS 27 的 xctrace Power Profiler 不支持 macOS。",
+    "持续输入批次每款约 63 秒、固定顺序单轮，不是小时级久用；历史 30 分钟私有根久用记录不能替代同口径五款长时对比。",
+    "没有安装 Numbers/Excel 等真实电子表格应用，表格场景是 Chrome 网页表格控件；代码场景是 Xcode 源编辑器，未覆盖代码补全/插件冲突。",
+    "固定键序、自编 72 条留出题和一级简码不能代表自然输入、熟练用户选键、长句或生僻字。",
+    "其他四款未取得同口径离线引擎/码表数据；隐私、联网和本地日志只做了边界说明，没有做五款运行时抓包对照。",
+    "微明默认语言状态、鼠须管本地默认 Xcode ASCII、Xcode 拦截系统选源快捷键，都会影响自动化预热；这些必须随批次保留说明。"
+  ]
+}

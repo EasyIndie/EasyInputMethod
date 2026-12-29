@@ -38,9 +38,18 @@ final class TimedTextView: NSTextView {
     var latencies: [Double] = []
     /// 报告233：按"哪个键 + 哪类回调"记录，才能归因长尾（提交 vs 合成刷新 vs 空回调）。
     var events: [[String: Any]] = []
+    var callbacks: [[String: Any]] = []
+    var commitEnds: [[Int]] = []
+    var sequence = 0
+    var keyStart: DispatchTime?
     private func record(_ kind: String) {
+        let now = DispatchTime.now()
+        if let start = keyStart {
+            let elapsed = Double(now.uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
+            callbacks.append(["index": sequence, "kind": kind, "ms": (elapsed * 100).rounded() / 100])
+        }
         guard let start = pendingKeyAt else { return }
-        let ms = Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
+        let ms = Double(now.uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
         latencies.append(ms)
         events.append(["key": pendingKey, "kind": kind, "ms": (ms * 100).rounded() / 100])
         pendingKeyAt = nil
@@ -52,6 +61,7 @@ final class TimedTextView: NSTextView {
     override func insertText(_ string: Any, replacementRange: NSRange) {
         record("commit")
         super.insertText(string, replacementRange: replacementRange)
+        if keyStart != nil { commitEnds.append([sequence, self.string.count]) }
     }
     override func doCommand(by selector: Selector) {
         // 未走 IME 的按键（方向键/功能键）也算一次"没进合成"的事件，便于区分。
@@ -64,9 +74,11 @@ final class Harness: NSObject, NSApplicationDelegate {
     private let source = argument("--source", default: "com.apple.keylayout.ABC")
     private let text = argument("--keys", default: "wq")
     private let settle = Double(argument("--settle", default: "1.2")) ?? 1.2
+    private let maxWait = Double(argument("--max-wait", default: "30")) ?? 30
     private let out = argument("--out", default: "")
     private let delay = Double(argument("--delay", default: "1.0")) ?? 1.0
     private let tap = argument("--tap", default: "session")
+    private let feedback = argument("--feedback", default: "")
     private let selfPost = CommandLine.arguments.contains("--self-post")
     private let window = NSWindow(contentRect: NSRect(x: 240, y: 240, width: 420, height: 140),
                                   styleMask: [.titled], backing: .buffered, defer: false)
@@ -90,6 +102,7 @@ final class Harness: NSObject, NSApplicationDelegate {
         let emit: () -> Void = {
             let latencies = self.view.latencies
             let output = self.view.string
+            report["thermal_state"] = ProcessInfo.processInfo.thermalState.rawValue
             report["text"] = output
             report["has_non_ascii"] = output.unicodeScalars.contains { $0.value > 0x7E }
             report["length"] = output.count
@@ -101,6 +114,9 @@ final class Harness: NSObject, NSApplicationDelegate {
                 report["latencies_ms"] = sorted.map { ($0 * 100).rounded() / 100 }
                 report["latency_ms"] = ["p50": pct(50), "p95": pct(95), "max": pct(100), "count": sorted.count] as [String: Any]
                 report["events"] = self.view.events
+                report["callbacks"] = self.view.callbacks
+                report["commit_ends"] = self.view.commitEnds
+                report["marked_at_end"] = self.view.hasMarkedText()
             }
             let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
             let json = String(data: data ?? Data(), encoding: .utf8) ?? "{}"
@@ -118,7 +134,7 @@ final class Harness: NSObject, NSApplicationDelegate {
                 guard !emitted else { timer.invalidate(); return }
                 let idle = Date().timeIntervalSince(lastKeyAt)
                 let total = Date().timeIntervalSince(started)
-                guard idle >= self.settle || total >= self.settle + 30 else { return }
+                guard idle >= self.settle || total >= self.settle + self.maxWait else { return }
                 emitted = true
                 timer.invalidate()
                 emit()
@@ -129,10 +145,23 @@ final class Harness: NSObject, NSApplicationDelegate {
             seen += 1
             report["keys_seen"] = seen
             lastKeyAt = Date()
+            if !self.feedback.isEmpty {
+                let index = seen
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.085) {
+                    guard index == seen, self.window.isKeyWindow else { return }
+                    let state: [String: Any] = ["seen": index, "text": self.view.string,
+                                                 "marked": self.view.hasMarkedText()]
+                    if let data = try? JSONSerialization.data(withJSONObject: state) {
+                        try? data.write(to: URL(fileURLWithPath: self.feedback), options: .atomic)
+                    }
+                }
+            }
             // 只给"会产生文本"的按键计时：激活窗口用的 ⌃ 之类不计（报告229）。
             let blocked: NSEvent.ModifierFlags = [.command, .control, .option]
             if event.modifierFlags.intersection(blocked).isEmpty && !(event.characters ?? "").isEmpty {
                 self.view.pendingKeyAt = DispatchTime.now()
+                self.view.sequence = seen
+                self.view.keyStart = self.view.pendingKeyAt
                 self.view.pendingKey = event.characters ?? "?"
             }
             return event

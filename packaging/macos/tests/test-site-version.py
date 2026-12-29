@@ -16,10 +16,17 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 SITE = ROOT / "site/index.html"
 STANDARDS = ROOT / "site/standards.html"
+BENCHMARK = ROOT / "site/benchmark.html"
+COMPARISON = ROOT / "benchmark/comparison.json"
+COMPARISON_MD = ROOT / "benchmark/comparison.md"
 
 spec = importlib.util.spec_from_file_location("stamp_site", ROOT / "tools/stamp-site.py")
 stamp_site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stamp_site)
+
+bench_spec = importlib.util.spec_from_file_location("render_benchmark", ROOT / "tools/render-benchmark.py")
+render_benchmark = importlib.util.module_from_spec(bench_spec)
+bench_spec.loader.exec_module(render_benchmark)
 
 VERSION_LINE = re.compile(r"v(\d+)\.(\d+)\.(\d+)，构建 ([1-9][0-9]{0,3})")
 DOWNLOAD_LINK = re.compile(r"/download/v[0-9.]+/(Lampyris-[^\"]+\.dmg)")
@@ -118,6 +125,51 @@ class SiteSourceTests(unittest.TestCase):
             self.assertIn('class="snippet"', page)
             self.assertIn('src="assets/copy.js"', page)
         self.assertNotRegex((SITE.parent / "assets/copy.js").read_text(), r"readText|fetch\(")
+
+
+class BenchmarkReportTests(unittest.TestCase):
+    """对比报告由 JSON 生成，站点页与 Markdown 必须同步且自包含。"""
+
+    def test_comparison_page_exists_and_is_linked(self):
+        self.assertTrue(BENCHMARK.is_file(), "缺少 site/benchmark.html")
+        for page in (SITE, STANDARDS):
+            self.assertIn('href="benchmark.html"', page.read_text(encoding="utf-8"),
+                          f"{page.name} 必须链到对比页")
+
+    def test_comparison_page_is_self_contained(self):
+        html = BENCHMARK.read_text(encoding="utf-8")
+        self.assertNotRegex(html, r'src="https?://', "对比页不得加载第三方资源")
+        self.assertNotRegex(html, r'<link[^>]+href="https?://', "对比页样式必须本地")
+        self.assertIn('href="assets/common.css"', html)
+        self.assertIn('href="assets/benchmark.css"', html)
+        self.assertNotRegex(html, r"<script")
+        for text in ("五款输入法，同机实测", "响应速度", "迭代建议", "尚未覆盖的证据", "证据"):
+            self.assertIn(text, html)
+        css = (ROOT / "site/assets/benchmark.css").read_text(encoding="utf-8")
+        self.assertNotIn("url(http", css)
+        self.assertNotIn("@import", css)
+
+    def test_pages_workflow_checks_snapshot_before_deploy(self):
+        workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+        self.assertIn("python3 tools/render-benchmark.py --check", workflow)
+
+    def test_generated_outputs_are_current(self):
+        data = render_benchmark.load(COMPARISON)
+        render_benchmark.validate(data, ROOT)
+        self.assertEqual(COMPARISON_MD.read_text(encoding="utf-8"), render_benchmark.render_markdown(data))
+        self.assertEqual(BENCHMARK.read_text(encoding="utf-8"), render_benchmark.render_html(data))
+
+    def test_validation_rejects_missing_product_or_evidence(self):
+        data = render_benchmark.load(COMPARISON)
+        broken = dict(data)
+        broken["sections"] = [dict(section) for section in data["sections"]]
+        comparison = next(section for section in broken["sections"] if section["kind"] == "comparison")
+        comparison = dict(comparison)
+        comparison["rows"] = [dict(row, values=dict(row["values"])) for row in comparison["rows"]]
+        del comparison["rows"][0]["values"][data["product_order"][0]]
+        broken["sections"] = [comparison]
+        with self.assertRaises(ValueError):
+            render_benchmark.validate(broken)
 
 
 class ReleaseIdentityTests(unittest.TestCase):

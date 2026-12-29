@@ -106,11 +106,11 @@ class CiLanes(unittest.TestCase):
             return dict(line.split('=', 1) for line in result.stdout.split())
 
     def test_docs_and_site_merges(self):
-        docs = ['HANDOFF.md', 'ROADMAP.md', 'docs/README.md', 'docs/releases/1.6.6.md']
+        docs = ['HANDOFF.md', 'ROADMAP.md', 'docs/README.md', 'docs/releases/1.6.6.md', 'benchmark/comparison.json', 'benchmark/comparison.md']
         site = ['HANDOFF.md', 'ROADMAP.md', 'docs/design/产品页视觉规范.md', 'docs/决策记录.md',
                 'docs/更新与发布流程.md', '.github/workflows/pages.yml', '.github/workflows/release.yml',
-                'tools/stamp-site.py', 'packaging/macos/tests/test-site-version.py', 'site/index.html',
-                'site/standards.html', 'site/assets/common.css', 'site/assets/copy.js',
+                'tools/stamp-site.py', 'tools/render-benchmark.py', 'packaging/macos/tests/test-site-version.py', 'site/index.html',
+                'site/standards.html', 'site/benchmark.html', 'site/assets/common.css', 'site/assets/benchmark.css', 'site/assets/copy.js',
                 'site/assets/dusk.svg', 'site/assets/candidate.png', 'site/assets/practice.png']
         for event in ('push', 'pull_request'):
             for files in (docs, site):

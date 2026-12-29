@@ -5,6 +5,30 @@
 > 2026-11-06 对账过一轮：把已完成但未勾的行补齐（IT-15 / IT-22 / IT-23 / IT-25 / UI04-05 等），
 > 仍未勾的只剩「确实没做」或「待裁定」两类。发布流程里的勾选对账见 §发布对账。
 
+- [x] 一期 [macOS 输入法评测工程](benchmark/README.md)及首轮包体、引擎基线。
+- [x] 当前账户完成系统五笔与萤火虫两轮一级简码实机回放。
+- [x] 清歌、微明五笔 86、鼠须管五笔 86 完成一级简码回放，保留首次异常。
+- [x] [同一启动会话五款对照](benchmark/panel.md)，双序回放、分阶段回调、码表与宿主资源。
+- [x] [全部 72 个留出词的双轮实机回放](benchmark/words.md)，固定确认、反馈省键和跨词影响。
+- [x] [单窗反馈测试工程及首批失败轨迹复核](benchmark/recovery.md)。
+- [x] 五款完整恢复与逐字配对，验证数字 2 选择。
+- [x] [五款同码候选与翻页键序双轮回放](benchmark/choices.md)。
+- [x] [萤火虫隔离学习与进程重启实验](benchmark/README.md)。
+- [x] 独立标准账户安装同版本输入法、方案与评测探针。
+- [x] [日常账户静置五款、输入四款资源与响应双轮对照](benchmark/resources.md)。
+- [x] [双速连续输入和 P99 对照](benchmark/speed.md)，四款完成，微明预热异常。
+- [x] [五款完整热态资源与响应复测](benchmark/resources.md)（ADR-456）。
+- [x] [五款双速连续输入和 P99 复测](benchmark/speed.md)（ADR-458）。
+- [x] [文本编辑与 Chrome 两种控件双轮回放及固定萤火虫对照](benchmark/cross.md)。
+- [x] [输入源同窗切换与新窗口起始源对照](benchmark/switching.md)。
+- [x] [外部与前台选源、客户端预编辑及提交回调对照](benchmark/context.md)。
+- [x] [系统快捷键跨应用复测与微明中文补测](benchmark/cross.md)（ADR-455、457）。
+- [x] [空格提交路径分段定位](benchmark/commit.md)（ADR-459）。
+- [x] [Xcode、搜索框与表格扩展场景](benchmark/cross.md)（ADR-460）。
+- [x] [五款持续输入、占用与进程能量记账](benchmark/endurance.md)（ADR-461）。
+- [x] [长期竞品对比基线及站点对比页](benchmark/comparison.md)（ADR-462）。
+- [ ] 独立测试账户完成同机竞品回放、冷启动和受控资源对照。
+
 ## 宣传片（2026-12-28）
 
 - [x] ADR-442，官网按需播放与 README 双片直达入口。

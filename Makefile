@@ -175,3 +175,20 @@ VIDEO_TARGETS := video-setup video-preview video-check video-render video-demo v
 .PHONY: $(VIDEO_TARGETS)
 $(VIDEO_TARGETS):
 	$(MAKE) -C video $(@:video-%=%)
+
+.PHONY: benchmark benchmark-packages benchmark-build benchmark-test benchmark-report
+benchmark-report:
+	python3 tools/render-benchmark.py
+	python3 tools/render-benchmark.py --check
+
+benchmark-build:
+	cargo build --release --locked -p ime-ffi
+	cargo build --release --locked -p ime-cli --bin ime-eval
+	mkdir -p benchmark/out
+	swiftc -O -warnings-as-errors -I crates/ime-ffi/include benchmark/main.swift target/release/libime_ffi.a -o benchmark/out/engine
+benchmark: benchmark-build
+	python3 benchmark/suite.py
+benchmark-packages: benchmark-build
+	python3 benchmark/suite.py --packages
+benchmark-test:
+	python3 -m unittest discover -s benchmark

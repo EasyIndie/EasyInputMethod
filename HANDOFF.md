@@ -1,27 +1,64 @@
 ## 0. 元信息
 
-- 2026-12-28 / Codex（媒体发行与指南配乐 #414 已合入 main c2e25d9，dev 快进后承接交接）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
-- **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
-- `make verify`、`make macos-offline-tests`（78 文件 / 421 例）通过；PR #414 五项检查通过，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
+- 2026-12-29 / pi（Benchmark 对比报告与 Pages 对比页 ADR-462，dev `169c224` 待交接提交，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
+- `make verify`、`make benchmark-test`（54 例）、`make macos-offline-tests`（427 例）通过；PR #416 四项通过，macOS 无运行器，暂缓关闭，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-28） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 715 行 `9a82c2a91ae8`，`practice.tsv` 10 行 `c0a6c22e9d73`，ABC | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 912 行 `366914522cbf`，`practice.tsv` 2 行 `620d25a0adb0`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
 
 ## 2. 本轮完成
 
+[长期竞品对比](benchmark/comparison.md) ADR-462：`benchmark/comparison.json` 单一源生成 Markdown 与 `site/benchmark.html`，首页/标准页导航与页脚已接入；生成器校验 schema/证据/生成物一致，Pages 工作流部署前运行 `--check`，站点回归新增对比页自包含与同步检查。
+
+[空格提交路径](benchmark/commit.md) panel.Oy0tWA 回调拆分与隔离探针：快速档空格首次回调 7.02 ms，其中候选窗刷新排队；词库可写较只读多约 1.65 ms，另有一次清预编辑 IPC 1.7–2.4 ms。未改产品。
+
+[扩展跨应用](benchmark/cross.md) cross.eS8CmA：Xcode 源编辑器四款 10/10、Squirrel 因默认 Xcode ASCII 阻塞；Chrome 搜索框与表格单元格五款均 10/10，合计 140/140，输入源与微明配置已还原。
+
+[持续输入与能量记账](benchmark/endurance.md) panel.lfoQOD：五款固定顺序各 400 键约 63 s；萤火虫 CPU 13.545 s、能量 2.297 J、磁盘写入 3.13 MiB，均为五款最高或并列最高；正文全部正确，已还原。
+
+[系统选源跨应用复测](benchmark/cross.md) cross.QOBrdy 双轮完成，四款预热与正式任务 120/120，微明 6 次回显字母后按 Shift 补测 cross.DCBaHe 30/30，切换轨迹、语言检查与配置均还原。
+
+[五款资源复测](benchmark/resources.md) panel.uk3iV9 两轮各 100 键 50 字，正文与回调对齐；微明初始字母、切换中文与末尾恢复均已回读。萤火虫 CPU 为清歌约 2.41 倍，空格提交中位 7.61 ms 最高。
+
+[双速复测](benchmark/speed.md) panel.Oy0tWA 五款各 800 键 400 字；萤火虫空格提交中位 6.000→8.615 ms（+44%），方向与上批 +61% 一致，微明中文档纳入。
+
+[客户端选源对照](benchmark/context.md) context.85gqiX 与 context.6GoH74 两批恢复。外部选源 ID 不足以判断新客户端已就绪。
+
+[输入源切换](benchmark/switching.md) cross.KNrmot 18 窗已还原。cross.CyxqqK 数据完整，外层 shell 退出 126，仅作诊断。
+
+[跨应用](benchmark/cross.md) cross.X7A18Z 双轮预热 12/30，已测 60/60。cross.xZHlDI 固定萤火虫 15/15，两批均恢复。
+
+[双速实测](benchmark/speed.md) panel.jZq8Yv 已恢复，四款正式输入共 1600 键，微明两轮预热仍提交字母。
+
+[热态资源](benchmark/resources.md) panel.mCghO3 已还原，微明预热仅返回字母，其余四款完成。
+
+独立账户已安装四款签名应用、鼠须管五笔方案及评测工程，四个探针已编译。尚未投键或采样。
+
+[隔离学习实验](benchmark/README.md) 8 组 40 次提交，重启后排名可重复。
+
+[候选选择与翻页](benchmark/choices.md) 双轮完成，panel.lvM4gm 已恢复，35 对中 12 对输出变化。
+
+[单窗恢复完整配对](benchmark/recovery.md) 已完成，独立批次 panel.4kmek1 共 140 窗，未混入中断数据。
+
+[词组配对](benchmark/words.md) 同一会话 90 窗，正式 3465 键，输入源微明已恢复。原始证据在本机 benchmark/out/panel.pLAd97。
+
+[同会话横评](benchmark/panel.md) 已完成，120 窗 1830 键，旧批次不合算。原始材料在本机 benchmark/out/panel.FeeA0m。
+
 | 项目 | 结果 |
 |---|---|
+| [一期评测](benchmark/baseline.md) | 五轮及复测候选与自动上屏一致，6 项工具测试通过。三款竞品包已核验，位于本机下载目录 IME-Benchmark.8gSS4N，已安装至当前用户输入法目录，系统五笔与萤火虫完成两轮实机回放。30 分钟日常负载物理内存中位 118.8 MiB，首末四分段均值差 +4.61 MiB，仅限该进程。 |
 | [宣传片](video/README.md) | [media-v1](https://github.com/EasyIndie/EasyInputMethod/releases/tag/media-v1) 已发布，1.6.6 Brand 19 秒，Guide.mp4 八章原速实录 56.8 秒，含章节与配套 SRT，原 Live 含「谢谢你。」实录；音频及产物不入库 |
 | CI 分流 | ADR-433，#405、#406 文件组合回归通过，未改产品和已装包 |
 | [官网](https://input.jokerhub.cn/) | ADR-429–432，#406 合入 main `7365571`；[Pages 52187849868](https://github.com/EasyIndie/EasyInputMethod/actions/runs/52187849868) 成功，首页、标准页及 6 个资源回读一致 |
-| [1.6.6 发布](docs/releases/1.6.6.md) | ADR-410–428 收拢；Acceptance `52117107728`、Release `52118365737`、Pages `52120137743`；1.6.6 练习焦点真机 PASS |
+| [1.6.6 发布](docs/releases/1.6.6.md) | ADR-410–428 收拢；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`；1.6.6 练习焦点真机 PASS |
 | [练习焦点修复](docs/reviews/345-practice-focus.md) | ADR-428，#403 合入 main `9c03ba3`；真机打开/错答/重答/空格/关闭归还焦点 PASS，质量 33/33；System Events 假阴性改用 `frontcheck` |
 | [UI 评审](docs/reviews/343-macos-ui.md) | ADR-427，报告含六组对照。air 本地额外亮暗对照 `platforms/macos/build/UI-343.html`，清理构建目录会删除 |
 | [久用实测](docs/reviews/342-soak-stability.md) | ADR-423–426。1,804 秒、175 轮、2,133 键。私有词库重启内容一致，1,661 次采样未见外联。原始记录在 air 临时目录 `/tmp/lampyris-soak342.T9xw0o/test5` |
@@ -29,6 +66,19 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 | [IT-22](docs/tasks/T-ITER-22-coverage.md) | 双档回放、脚本反例和亮暗 30 张对比度通过。N2 第 17、18 项旧包失败，签名候选 33/33 通过。原始记录在 air 的 `/tmp/lampyris-340.mpzKBs/{live7,candidate1}`，临时文件可能被系统回收 |
 
 ## 3. 未决
+
+- [ ] 对比页 `benchmark.html` 已接入站点源并通过离线回归；正式展示需将 dev 合入 main 后触发 Pages 并回读 `https://input.jokerhub.cn/benchmark.html`。
+
+- [ ] 模拟系统快捷键与真实菜单切换尚未逐项对照；跨应用微明仍先启用 Shift 切中文（ADR-457），不视为默认体验通过。
+
+- [ ] 扩展场景 Xcode 选源使用打开前预选（Xcode 拦截 Control+Option+空格），Squirrel 本地默认 `com.apple.dt.Xcode ascii_mode: true` 未修改；整机瓦特级能耗仍缺 root 权限，ADR-461 仅进程能量记账。
+
+- [ ] 独立标准账户 imebench 已部署，已登录后台，待核对输入源，在系统设置添加五款输入源并检查辅助功能权限。仅在该账户桌面运行 ~/IME-Benchmark，投键前提醒。
+
+
+- [ ] 三款第三方输入源已启用并回放，独立账户受控对照待测。
+
+- [ ] #416 恢复点 dev `1816328065f52050bd296b95393c1a88d507e324`。Actions 52313380579 两轮 macOS arm64 排队 15 分钟无机器，重试 job 161798874394。其余四项通过。未合入 main。
 
 - [ ] 重录配置一致。首轮配置 SHA 从 201366735c06 变为 58083b8620c4，混输、半角、简体、中文标点、学习区开启均一致，完整差异未知，未覆盖。
 
@@ -42,6 +92,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - [ ] 一级外 27 字、GB2312 二级按 [T-ROOT86](docs/tasks/T-ROOT86.md) 的证据条件阻塞。MAS 仍封档，已撤销镜像，域名按 1.6.4 记录已恢复。
 
 ## 4. 下一步
+
+- 对比报告与站点页已完成（ADR-462，dev `169c224`）：按需把 dev 这批 Benchmark/报告改动通过 `dev → main` PR 收尾，合并后 dispatch Pages 并回读 `/benchmark.html`。产品代码未改；下一步由用户决定是否按 ADR-459 修复空格提交/候选窗刷新/词库写入，或继续独立账户与更多应用对照；投键前提醒。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -65,18 +117,24 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
-- 2026-12-28 / Codex：ADR-441，media-v1 指向 8b020f6，配乐与发布工程 #414 合入 c2e25d9。指南 −24.3 LUFS，视频流与章节不变，两片公开回读一致，Latest v1.6.6 与 appcast 不变。
+- 2026-12-29 / pi：ADR-462 长期竞品对比基线 `benchmark/comparison.json` 生成 Markdown 与站点对比页并接入导航；页面/生成器/站点测试通过；待 dev→main 后部署 Pages 回读。
 
-- 2026-12-28 / Codex：#413 合入 8b020f6。符号选择、插入、关闭和练习窗口重录通过，八章 1704 帧，核对解码与章节。配置逐字节一致，重录后词库 708 行。421 例通过，远端 macOS 排队取消后重试通过。
+- 2026-12-29 / pi：ADR-459–461 定位空格提交路径；Xcode/搜索框/表格 140/140，Squirrel Xcode 默认 ASCII 阻塞；五款 400 键持续输入完成并还原，进程能量记账 2.297 J/3.13 MiB 写入最高。
 
-- 2026-12-28 / Codex：0232b28，首轮原片在 video/.cache/take.zkJPBD，未通过校验。仅前六章预览解码、章节与抽帧通过。make verify 通过，后两章待实测。
+- 2026-12-29 / pi：ADR-455–458 系统选源跨应用、微明 Shift 补测、五款资源与双速复测完成并还原；make verify/benchmark-test/offline tests 通过。词库与练习记录被实机回放更新。
 
-- 2026-12-28 / Codex：dev c886ab8，品牌片首帧及夜景平铺修复，指南字体调整。按原时间点重渲染缺块，最终 Brand 570 帧、GuidePreview 720 帧连续性检查通过，make verify 通过。未录屏。
+- 2026-12-29 / Codex：ADR-454 外部选源回显，前台或模拟快捷键恢复 6/6，未改产品。
 
-- 2026-12-28 / Codex：ADR-440，dev b1583a0。品牌片三项价值、无平台与网址，核对四镜头、字幕和八章键帽，make verify 通过。实录仍待用户安排。
+- 2026-12-29 / Codex：ADR-453 新窗口回显与起始源相关，尚未确认输入宿主收到按键。
 
-- 2026-12-28 / Codex：ADR-439，dev 69501bc。Brand 16 秒含配乐，指南八章版式、临时纯色合成及元数据校验通过，make verify 通过。未操作键鼠，未录屏。
+- 2026-12-29 / Codex：ADR-452 文本编辑及 Chrome 两控件实测，预热字母回显待定位，暂不排名。
 
-- 2026-12-28 / Codex：#412 合入 233cfd1，统一「谢谢你。」例句，重录 ni6 和句号，四版已更新。Live 解码与音轨核对通过，词库从 601 到 604 行，配置和输入源不变。
+- 2026-12-29 / Codex：ADR-451 双速评测完成。萤火虫快速档空格提交中位耗时增加约 61%，待分阶段定位。
 
-- 2026-12-28 / Codex：#411 合入 53e0542，四版宣传片重渲染，实录原片和音轨校验值未变。质量样例超时后单独通过，三并发离线回归 421 例全过。
+- 2026-12-29 / Codex：ADR-450 日常账户同 UID 双轮采样完成，微明预热未通过，未跨批合算。
+
+- 2026-12-29 / Codex：独立账户环境部署完成，五款安装检测通过，待登录启用输入源。
+
+- 2026-12-29 / Codex：ADR-449 隔离引擎复现踌躇和中路换位，未投键。独立账户五款对照待安排。
+
+- 2026-12-29 / Codex：ADR-448 同码与翻页双轮实机完成，80 窗 440 键，已恢复。后续隔离学习历史。

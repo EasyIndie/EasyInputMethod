@@ -8,13 +8,17 @@ BIN="$PROBE/bin"
 SOURCE="cn.jokerhub.inputmethod.Lampyris.default"
 SETTLE=10
 KEYS=""
+RECOVERY=""
 # 报告229：按键节奏可配。默认 200ms 按住 / 700ms 间隔是"最稳"的值；
 # 久用（soak）需要更大音量时可以调小，但一轮的 keys_seen 必须仍是全量，否则就是截尾。
 HOLD="${KEY_HOLD:-200}"
 INTERVAL="${KEY_INTERVAL:-700}"
+WAIT_ROUNDS="${KEY_WAIT_ROUNDS:-60}"
+MAX_WAIT="${KEY_MAX_WAIT:-30}"
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --recovery) RECOVERY="$2"; shift 2 ;;
         --settle) SETTLE="$2"; shift 2 ;;
         --source) SOURCE="$2"; shift 2 ;;
         *) KEYS="$1"; shift ;;
@@ -30,7 +34,11 @@ KPID=""
 trap '[ -n "$KPID" ] && kill "$KPID" 2>/dev/null; "$PROBE/cleanup-windows.sh" --processes-only >/dev/null 2>&1' EXIT INT TERM
 sleep 0.5
 OUT="$(mktemp -t imetype-out)"; rm -f "$OUT"
-open -n /tmp/lampyris-imetype.app --args --source "$SOURCE" --keys "" --settle "$SETTLE" --delay 1.0 --out "$OUT"
+set --
+if [ -n "$RECOVERY" ]; then
+    set -- --feedback "$RECOVERY/state.json"
+fi
+open -n /tmp/lampyris-imetype.app --args --source "$SOURCE" --keys "" --settle "$SETTLE" --max-wait "$MAX_WAIT" --delay 1.0 --out "$OUT" "$@"
 PID=""
 i=0
 while [ $i -lt 20 ]; do
@@ -54,6 +62,12 @@ done
 [ $i -lt 15 ] || { echo "BLOCKED 测试窗口未取得前台（激活键未投递）"; exit 1; }
 sleep 0.6
 
+if [ -n "$RECOVERY" ]; then
+    python3 "$PROBE/../../benchmark/recover.py" "$PID" "$RECOVERY" "$SOURCE" "$OUT" &
+    KPID=$!
+    wait "$KPID" || exit 78
+    KPID=""
+else
 i=0
 ok=0
 while [ $i -lt 15 ]; do
@@ -62,7 +76,7 @@ while [ $i -lt 15 ]; do
     # 报告199：测试窗口一旦写出回读结果，就立即停掉还在投递的按键，
     # 否则窗口先退、余下的键会落到当时的前台应用（报告099/189 同类事故）。
     j=0
-    while [ $j -lt 60 ] && kill -0 "$KPID" 2>/dev/null; do
+    while [ $j -lt "$WAIT_ROUNDS" ] && kill -0 "$KPID" 2>/dev/null; do
         [ -s "$OUT" ] && { kill "$KPID" 2>/dev/null; break; }
         j=$((j + 1)); sleep 0.5
     done
@@ -79,6 +93,7 @@ while [ $i -lt 15 ]; do
 done
 [ "$ok" = 1 ] || { echo "BLOCKED 测试窗口未取得前台（按键未投递）"; exit 1; }
 
+fi
 j=0
 while [ $j -lt 60 ]; do
     [ -s "$OUT" ] && break
@@ -96,6 +111,10 @@ print(json.dumps({"text": data.get("text"), "keys_seen": data.get("keys_seen"),
                   # 报告229：HID 投递下的真实 IME 往返延迟（按键到达 → 首次文本变化）
                   "latencies_ms": data.get("latencies_ms"),
                   "events": data.get("events"),
+                  "thermal_state": data.get("thermal_state"),
+                  "callbacks": data.get("callbacks"),
+                  "commit_ends": data.get("commit_ends"),
+                  "marked_at_end": data.get("marked_at_end"),
                   "latency_ms": data.get("latency_ms")}, ensure_ascii=False))
 PY
 rc=$?
