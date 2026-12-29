@@ -7,7 +7,17 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 let args = CommandLine.arguments
-guard args.count == 3, ime_config_init(args[1]) == IME_OK else { fail("隔离配置失败") }
+let training = args.count == 4 && args[3] == "--train"
+if training {
+    let config = URL(fileURLWithPath: args[1]).resolvingSymlinksInPath()
+    let folder = config.deletingLastPathComponent()
+    let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+    guard folder.deletingLastPathComponent().path == root.path,
+          folder.lastPathComponent.hasPrefix("ime-learning-"),
+          !FileManager.default.fileExists(atPath: folder.appendingPathComponent("user-dictionary.tsv").path)
+    else { fail("训练仅允许使用新建的隔离目录") }
+}
+guard (args.count == 3 || training), ime_config_init(args[1]) == IME_OK else { fail("隔离配置失败") }
 let dir = args[2]
 let start = DispatchTime.now()
 guard let session = ime_session_new_with_data(dir + "/wubi86-core.tsv",
@@ -54,6 +64,14 @@ while let line = readLine() {
             }
             if rank > 0 { break }
         }
+    }
+    if training {
+        guard !committed, rank > 0, ime_session_select(session, Int32((rank - 1) % 7)) == IME_OK
+        else { fail("目标词未能选中") }
+        let value = ime_session_commit(session)
+        defer { ime_string_free(value) }
+        guard let text = value.data, String(cString: text) == fields[2],
+              ime_session_dictionary_error(session) == 0 else { fail("选词回读或词库异常") }
     }
     print("\(rank)\t\(committed ? 1 : 0)\t" + times.joined(separator: ","))
 }

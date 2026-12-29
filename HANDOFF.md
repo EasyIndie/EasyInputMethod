@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-29 / Codex（一期 Benchmark 在 dev d39de72 后追加候选评测，#416 暂缓，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-29 / Codex（一期 Benchmark 在 dev d9bd285 后追加隔离学习评测，#416 暂缓，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make macos-offline-tests`（CI 离线回归）通过；PR #416 四项通过，macOS 无运行器，暂缓关闭，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
@@ -9,12 +9,14 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 906 行 `1ddd86a26e57`，`practice.tsv` 10 行 `c0a6c22e9d73`，微明 Glimmer | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 906 行 `1ddd86a26e57`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
 
 ## 2. 本轮完成
+
+[隔离学习实验](benchmark/README.md) 8 组 40 次提交，重启后排名可重复。
 
 [候选选择与翻页](benchmark/choices.md) 双轮完成，panel.lvM4gm 已恢复，35 对中 12 对输出变化。
 
@@ -38,6 +40,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 | [IT-22](docs/tasks/T-ITER-22-coverage.md) | 双档回放、脚本反例和亮暗 30 张对比度通过。N2 第 17、18 项旧包失败，签名候选 33/33 通过。原始记录在 air 的 `/tmp/lampyris-340.mpzKBs/{live7,candidate1}`，临时文件可能被系统回收 |
 
 ## 3. 未决
+
+- [ ] 当前仅有日常账户，独立账户创建及登录待用户安排。
 
 
 - [ ] 三款第三方输入源已启用并回放，独立账户受控对照待测。
@@ -81,6 +85,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-29 / Codex：ADR-449 隔离引擎复现踌躇和中路换位，未投键。独立账户五款对照待安排。
+
 - 2026-12-29 / Codex：ADR-448 同码与翻页双轮实机完成，80 窗 440 键，已恢复。后续隔离学习历史。
 
 - 2026-12-29 / Codex：五款恢复配对完成，共同通过 11 题。萤火虫 ytfy2 两次正确，配置和输入源已恢复。
@@ -94,5 +100,3 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-29 / Codex：清歌、微明、鼠须管五笔简码均有完整通过轮次，鼠须管首轮直出另记。已切回萤火虫。
 
 - 2026-12-29 / Codex：系统五笔与萤火虫两轮一级简码正文全通过，恢复萤火虫。三款第三方输入源待重登核对。
-
-- 2026-12-28 / Codex：一期评测工程和基线在 dev 73c4824，包体已核验，实机另约。#416 因 macOS 运行器不足暂缓。
