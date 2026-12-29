@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-29 / Codex（一期 Benchmark 在 dev 73c4824，#416 暂缓，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-29 / Codex（一期 Benchmark 在 dev 1816328，#416 暂缓，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make macos-offline-tests`（CI 离线回归）通过；PR #416 四项通过，macOS 无运行器，暂缓关闭，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
@@ -9,14 +9,14 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 896 行 `ea142ce687d2`，`practice.tsv` 10 行 `c0a6c22e9d73`，锁屏时 ABC | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 901 行 `339929d2c1e5`，`practice.tsv` 10 行 `c0a6c22e9d73`，微明 Glimmer | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
 
 ## 2. 本轮完成
 
-[单窗恢复探针和已完成轨迹](benchmark/recovery.md) 已核对，负载超限的两批均恢复，未合算。
+[单窗恢复完整配对](benchmark/recovery.md) 已完成，独立批次 panel.4kmek1 共 140 窗，未混入中断数据。
 
 [词组配对](benchmark/words.md) 同一会话 90 窗，正式 3465 键，输入源微明已恢复。原始证据在本机 benchmark/out/panel.pLAd97。
 
@@ -37,11 +37,10 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 3. 未决
 
-- [ ] 恢复配对因负载中止，证据在 benchmark/out/panel.oKTTUh 与 panel.j9jbc8，重登解锁且负载稳定后提醒用户并从头执行 bash benchmark/batch.sh --foreground --recovery。
 
 - [ ] 三款第三方输入源已启用并回放，独立账户受控对照待测。
 
-- [ ] #416 恢复点 dev `73c4824065f52050bd296b95393c1a88d507e324`。Actions 52313380579 两轮 macOS arm64 排队 15 分钟无机器，重试 job 161798874394。其余四项通过。未合入 main。
+- [ ] #416 恢复点 dev `1816328065f52050bd296b95393c1a88d507e324`。Actions 52313380579 两轮 macOS arm64 排队 15 分钟无机器，重试 job 161798874394。其余四项通过。未合入 main。
 
 - [ ] 重录配置一致。首轮配置 SHA 从 201366735c06 变为 58083b8620c4，混输、半角、简体、中文标点、学习区开启均一致，完整差异未知，未覆盖。
 
@@ -56,7 +55,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 4. 下一步
 
-- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。重登后已测三款竞品，微明配置已还原，鼠须管保留五笔 86。已同会话预热和双序回放。已完成词组反馈省键，下一步补独立账户、单窗失败复核、候选补救和跨应用测试，投键前提醒。
+- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。重登后已测三款竞品，微明配置已还原，鼠须管保留五笔 86。已同会话预热和双序回放。已完成词组反馈省键，下一步补独立账户、多候选补救和跨应用测试，投键前提醒。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -80,6 +79,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-29 / Codex：五款恢复配对完成，共同通过 11 题。萤火虫 ytfy2 两次正确，配置和输入源已恢复。
+
 - 2026-12-29 / Codex：单窗失败恢复两批超限，现锁屏。已验证隔离引擎第二项提交，完整实机配对待测。
 
 - 2026-12-29 / Codex：全部留出词固定轮与反馈轮完成，记录跨词影响及选题偏差。恢复微明，未改产品。
@@ -93,5 +94,3 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-28 / Codex：一期评测工程和基线在 dev 73c4824，包体已核验，实机另约。#416 因 macOS 运行器不足暂缓。
 
 - 2026-12-28 / Codex：ADR-442，#415 合入 4154eb6。Pages 52299659359 部署两部影片，桌面和手机宽度线上播放、关闭及 README 入口回读通过，首屏不请求视频。
-
-- 2026-12-28 / Codex：ADR-441，media-v1 指向 8b020f6，配乐与发布工程 #414 合入 c2e25d9。指南 −24.3 LUFS，视频流与章节不变，两片公开回读一致，Latest v1.6.6 与 appcast 不变。
