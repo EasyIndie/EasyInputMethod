@@ -68,9 +68,31 @@ def window(out, kind, n, study):
                     pass
             else:
                 raise RuntimeError("未确认空白测试区 "+kind)
-            for product in study["orders"][n]:
+            if study.get("entry"):
+                check(environment(focus),study["baseline"],study["before"])
+                while os.getloadavg()[0]>os.cpu_count():
+                    if study.get("waited",0)>=60:
+                        raise RuntimeError("负载超限")
+                    time.sleep(5)
+                    study["waited"] = study.get("waited",0)+5
+                study.setdefault("loads",[]).append(os.getloadavg()[0])
+                if current()!=study["before"] or read()!="":
+                    raise RuntimeError("窗口或初始源变化")
+                command(PROBE/"bin/keytopid",pid,"g f d ","30","60","--hid")
+                time.sleep(.5)
+                initial_text = read()
+                if current()!=study["before"]:
+                    raise RuntimeError("初始源变化")
+                command(PROBE/"bin/keytopid",pid,"esc;tab" if kind=="editable" else "esc;cmd+a;delete","30","60","--hid")
+                time.sleep(.2)
+                if read()!="":
+                    raise RuntimeError("初始回读未清空")
+            if study.get("switch"):
+                from switching import exercise
+                return exercise(out,kind,pid,read,study)
+            for product in study["orders"][0 if study.get("entry") else n]:
                 source = SOURCES[product]
-                if not study.get("fixed"):
+                if not study.get("fixed") or study.get("entry"):
                     command(TS,"select","com.apple.keylayout.ABC")
                     time.sleep(.4)
                     command(TS,"select",source)
@@ -95,6 +117,14 @@ def window(out, kind, n, study):
                     if read()!=value or current()!=source:
                         raise RuntimeError("回读不稳定")
                     print(n,kind,product,label,value==target,flush=True)
+                    if study.get("entry"):
+                        study["rows"].append([kind,study["before"],initial_text,value])
+                        send("esc;tab" if kind=="editable" else "esc;cmd+a;delete")
+                        time.sleep(.2)
+                        if read()!="" or resource(product)["pid"]!=study["hosts"][product]["pid"]:
+                            raise RuntimeError("窗口清场或进程身份异常")
+                        write(out/"study.json",study)
+                        return
                     study["rows"].append([n,kind,product,label,value])
                     send("esc;tab" if kind=="editable" else "esc;cmd+a;delete")
                     time.sleep(.15)
@@ -116,7 +146,7 @@ def window(out, kind, n, study):
                 time.sleep(.6)
 
 
-def run(out, fixed=False):
+def run(out, fixed=False, switching=False, entry=False):
     original = current()
     base = environment(out/"focus")
     check(base,base,original)
@@ -134,9 +164,20 @@ def run(out, fixed=False):
         if fixed:
             if original!=SOURCES["lampyris"]:
                 raise RuntimeError("需已选萤火虫")
-            study.update(fixed=True,orders=[["lampyris"]])
-            for kind in APPS:
-                window(out,kind,0,study)
+            study.update(fixed=True,switch=switching,orders=[["lampyris"]])
+            if entry:
+                from entry import routes
+                study["entry"] = True
+                for i,source in enumerate(routes()):
+                    for kind in (APPS if i%2==0 else APPS[::-1]):
+                        command(TS,"select",source)
+                        time.sleep(.5)
+                        check(environment(out/"focus"),base,source)
+                        study["before"] = source
+                        window(out,kind,i,study)
+            else:
+                for kind in APPS:
+                    window(out,kind,0,study)
             study.update(status="COMPLETE",finished=time.time())
             return
         CONFIG.write_bytes(temp)
@@ -158,4 +199,4 @@ def run(out, fixed=False):
 
 if __name__=="__main__":
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(78))
-    run(Path(sys.argv[1]),sys.argv[2:]==["--fixed"])
+    run(Path(sys.argv[1]),sys.argv[2:] in (["--fixed"],["--switch"],["--entry"]),sys.argv[2:]==["--switch"],sys.argv[2:]==["--entry"])

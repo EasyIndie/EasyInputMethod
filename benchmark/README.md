@@ -95,3 +95,10 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 [双轮实测](cross.md)。沿用上文前台实机门槛，另需安装 Google Chrome，启用 ABC，五款宿主已运行。预留约 8–10 分钟并提前提醒。运行 `bash benchmark/cross.sh --foreground`，等待配置还原后执行 `python3 benchmark/cross_report.py benchmark/out/cross.随机串`。使用独立文本编辑进程及临时 Chrome 配置目录，测试中不要操作这些窗口。应用可能保留最近文稿记录，输入法可能更新学习记录。临时目录在退出后清理，若浏览器辅助进程延迟写入，检查本批 out 目录下的残留。报告仅比较正文，不合并中断批次。
 
 固定输入源对照需事先选中萤火虫，运行 `bash benchmark/cross.sh --foreground --fixed`。单轮按相同顺序打开三种编辑区，不切换输入源或写入微明配置。单独运行同一报告脚本，不拼入五款双轮。
+
+## 输入源切换诊断
+
+[同窗及新窗口对照](switching.md)。沿用跨应用前提，先选中萤火虫，确认系统“选择上一个输入源”为 Control + 空格。每批单独提前提醒，依次预留约 4 分钟、3 分钟。脚本投递快捷键，未经真人操作验证。仅在完整还原后分析，目录分别传入。
+
+- 同窗执行 `bash benchmark/cross.sh --foreground --switch`，随后运行 `python3 benchmark/switch_report.py benchmark/out/cross.随机串`。
+- 新窗口执行 `bash benchmark/cross.sh --foreground --entry`，随后运行 `python3 benchmark/entry.py benchmark/out/cross.随机串`。
