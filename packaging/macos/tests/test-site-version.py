@@ -131,15 +131,21 @@ class FaviconTests(unittest.TestCase):
     def test_all_site_pages_declare_local_favicon(self):
         icon_png = ROOT / "site/assets/favicon.png"
         icon_ico = ROOT / "site/favicon.ico"
+        touch = ROOT / "site/assets/apple-touch-icon.png"
         self.assertTrue(icon_png.is_file(), "缺少 assets/favicon.png")
         self.assertTrue(icon_ico.is_file(), "缺少 favicon.ico")
+        self.assertTrue(touch.is_file(), "缺少 assets/apple-touch-icon.png")
         self.assertEqual(icon_png.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
         self.assertEqual(icon_ico.read_bytes()[:4], b"\x00\x00\x01\x00")
+        self.assertEqual(touch.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+        # PNG color type 6 = RGBA: rounded corners must keep transparency.
+        self.assertEqual(icon_png.read_bytes()[25], 6)
+        self.assertEqual(touch.read_bytes()[25], 6)
         for page in (SITE, STANDARDS, BENCHMARK):
             html = page.read_text(encoding="utf-8")
             self.assertIn('rel="icon" href="favicon.ico"', html, f"{page.name} 缺少 ICO favicon")
             self.assertIn('href="assets/favicon.png"', html, f"{page.name} 缺少 PNG favicon")
-            self.assertIn('rel="apple-touch-icon"', html, f"{page.name} 缺少触屏图标")
+            self.assertIn('href="assets/apple-touch-icon.png"', html, f"{page.name} 缺少触屏图标")
 
 
 class BenchmarkReportTests(unittest.TestCase):
@@ -158,8 +164,12 @@ class BenchmarkReportTests(unittest.TestCase):
         self.assertIn('href="assets/common.css"', html)
         self.assertIn('href="assets/benchmark.css"', html)
         self.assertNotRegex(html, r"<script")
-        for text in ("五款输入法，同机实测", "响应速度", "迭代建议", "尚未覆盖的证据", "证据"):
+        for text in ("五款输入法，同机实测", "打字手感", "下一步优化", "完整技术报告"):
             self.assertIn(text, html)
+        self.assertIn('class="chart-card"', html)
+        self.assertIn('class="bar-row', html)
+        self.assertIn('class="compat-card"', html)
+        self.assertNotIn("<table", html)
         css = (ROOT / "site/assets/benchmark.css").read_text(encoding="utf-8")
         self.assertNotIn("url(http", css)
         self.assertNotIn("@import", css)

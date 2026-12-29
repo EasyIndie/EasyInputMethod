@@ -11,7 +11,7 @@
 3. 运行 `make benchmark-report`（等价于 `python3 tools/render-benchmark.py` 和 `--check`），提交生成物；
 4. 站点页与 Markdown 必须由同一份 JSON 生成；`packaging/macos/tests/test-site-version.py` 校验 schema、证据文件、页面自包含和生成物一致性，Pages 部署前运行 `--check`。不要手改生成物，也不要提交 `benchmark/out` 原始回放或私有输入数据。
 
-对比页不计算加权总分；每个维度标明证据批次、样本口径与未覆盖边界。更新后同时检查 `docs/README.md`、`ROADMAP.md` 与 `HANDOFF.md` 的链接与状态。
+对比页给普通用户看：只呈现关键数字、横向条形图、真实应用通过矩阵和简化建议，详细表格与口径留在本 Markdown 报告；页面图表从 JSON 的 `site` 配置引用已有对比行生成并校验引用，避免重复抄数。对比页不计算加权总分；更新后同时检查 `docs/README.md`、`ROADMAP.md` 与 `HANDOFF.md` 的链接与状态。
 
 ## 复现
 
