@@ -102,3 +102,7 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 
 - 同窗执行 `bash benchmark/cross.sh --foreground --switch`，随后运行 `python3 benchmark/switch_report.py benchmark/out/cross.随机串`。
 - 新窗口执行 `bash benchmark/cross.sh --foreground --entry`，随后运行 `python3 benchmark/entry.py benchmark/out/cross.随机串`。
+
+## 前台客户端与外部选源诊断
+
+[回调对照报告](context.md)。先确认当前账户、接电、负载、辅助功能权限和已启用 ABC、萤火虫、鼠须管。选中萤火虫并确认 Control + 空格为选择上一输入源。每批提前提醒用户，独占键鼠约两分钟，真实选词可更新个人词库。运行 `bash benchmark/context.sh --foreground` 及 `bash benchmark/context.sh --foreground --control`，对各自目录执行 `python3 benchmark/context_report.py benchmark/out/context.随机串`。系统可能打印 IMK 唤醒提示，须结合回调分析。仅使用临时客户端，不安装调试输入法。

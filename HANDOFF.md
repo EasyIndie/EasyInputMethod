@@ -9,12 +9,14 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 906 行 `35d6f5c5c530`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 906 行 `0d7cbabf8f15`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
 
 ## 2. 本轮完成
+
+[客户端选源对照](benchmark/context.md) context.85gqiX 与 context.6GoH74 两批恢复。外部选源 ID 不足以判断新客户端已就绪。
 
 [输入源切换](benchmark/switching.md) cross.KNrmot 18 窗已还原。cross.CyxqqK 数据完整，外层 shell 退出 126，仅作诊断。
 
@@ -71,7 +73,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 4. 下一步
 
-- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。重登后已测三款竞品，微明配置已还原，鼠须管保留五笔 86。已同会话预热和双序回放。已完成词组反馈省键，按用户要求继续在日常账户核对微明模式、复核菜单切换、重新获焦及宿主激活事件，测代码编辑器与久用，独立账户学习实验暂缓，投键前提醒。
+- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。重登后已测三款竞品，微明配置已还原，鼠须管保留五笔 86。已同会话预热和双序回放。已完成词组反馈省键，按用户要求继续在日常账户核对微明模式、优先用系统切换路径和中文预热复测，必要时追踪宿主激活事件，测代码编辑器与久用，独立账户学习实验暂缓，投键前提醒。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -95,6 +97,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-29 / Codex：ADR-454 外部选源回显，前台或模拟快捷键恢复 6/6，未改产品。
+
 - 2026-12-29 / Codex：ADR-453 新窗口回显与起始源相关，尚未确认输入宿主收到按键。
 
 - 2026-12-29 / Codex：ADR-452 文本编辑及 Chrome 两控件实测，预热字母回显待定位，暂不排名。
@@ -108,5 +112,3 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-29 / Codex：ADR-449 隔离引擎复现踌躇和中路换位，未投键。独立账户五款对照待安排。
 
 - 2026-12-29 / Codex：ADR-448 同码与翻页双轮实机完成，80 窗 440 键，已恢复。后续隔离学习历史。
-
-- 2026-12-29 / Codex：五款恢复配对完成，共同通过 11 题。萤火虫 ytfy2 两次正确，配置和输入源已恢复。

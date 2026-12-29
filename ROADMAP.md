@@ -19,6 +19,7 @@
 - [x] [双速连续输入和 P99 对照](benchmark/speed.md)，四款完成，微明预热异常。
 - [x] [文本编辑与 Chrome 两种控件双轮回放及固定萤火虫对照](benchmark/cross.md)。
 - [x] [输入源同窗切换与新窗口起始源对照](benchmark/switching.md)。
+- [x] [外部与前台选源、客户端预编辑及提交回调对照](benchmark/context.md)。
 - [ ] 独立测试账户完成同机竞品回放、冷启动和受控资源对照。
 
 ## 宣传片（2026-12-28）
