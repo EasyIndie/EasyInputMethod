@@ -26,6 +26,50 @@ def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _find_row(data: dict, section_id: str, row_label: str) -> dict:
+    section = next((item for item in data.get("sections", []) if item.get("id") == section_id), None)
+    if section is None or section.get("kind") != "comparison":
+        fail(f"对比表不存在：{section_id}")
+    row = next((item for item in section.get("rows", []) if item.get("label") == row_label), None)
+    if row is None:
+        fail(f"对比行不存在：{section_id}/{row_label}")
+    return row
+
+
+def metric_values(data: dict, section_id: str, row_label: str, parse: str = "number") -> dict:
+    row = _find_row(data, section_id, row_label)
+    result = {}
+    for product in data["product_order"]:
+        raw = str(row["values"][product]).strip()
+        if parse == "fraction":
+            match = re.match(r"(\d+)\s*/\s*(\d+)", raw)
+            if not match or int(match.group(2)) <= 0:
+                fail(f"比例格式不符：{row_label}/{product}={raw!r}")
+            num, den = int(match.group(1)), int(match.group(2))
+            result[product] = dict(raw=raw, value=num / den, display=f"{num} / {den}")
+        else:
+            match = re.search(r"-?\d+(?:\.\d+)?", raw.replace(",", ""))
+            if not match:
+                fail(f"数值格式不符：{row_label}/{product}={raw!r}")
+            result[product] = dict(raw=raw, value=float(match.group(0)), display=raw)
+    return result
+
+
+def compatibility_state(raw: str) -> str:
+    raw = str(raw).strip()
+    match = re.match(r"(\d+)\s*/\s*(\d+)", raw)
+    if not match:
+        return "blocked"
+    passed, tested = int(match.group(1)), int(match.group(2))
+    if tested == 0 or "预热 0" in raw:
+        return "blocked"
+    if passed == tested:
+        return "pass"
+    if passed > 0:
+        return "partial"
+    return "blocked"
+
+
 def validate(data: dict, root: Path | None = None) -> None:
     if data.get("schema") != 1:
         fail("schema 必须为 1")
@@ -110,6 +154,68 @@ def validate(data: dict, root: Path | None = None) -> None:
         refs = section.get("evidence", [])
         if not isinstance(refs, list) or not refs or any(ref not in evidence_ids for ref in refs):
             fail(f"section {sid} evidence 引用非法")
+    site = data.get("site")
+    if not isinstance(site, dict):
+        fail("缺少 site 展示配置")
+    for key in ("lead", "method", "report_url"):
+        if not isinstance(site.get(key), str) or not site[key].strip():
+            fail(f"site 缺少 {key}")
+    if root is not None and not (root / site["report_url"]).is_file():
+        fail(f"site.report_url 不存在：{site['report_url']}")
+    stats = site.get("stats")
+    if not isinstance(stats, list) or not stats:
+        fail("site.stats 非法")
+    for item in stats:
+        for key in ("value", "label", "note", "tone"):
+            if not isinstance(item.get(key), str) or not item[key].strip():
+                fail(f"site.stats 缺少 {key}")
+        if item["tone"] not in ("good", "warn"):
+            fail("site.stats tone 非法")
+    charts = site.get("charts")
+    if not isinstance(charts, list) or not charts:
+        fail("site.charts 非法")
+    chart_ids = set()
+    for chart in charts:
+        for key in ("id", "eyebrow", "title", "lead"):
+            if not isinstance(chart.get(key), str) or not chart[key].strip():
+                fail(f"site chart 缺少 {key}")
+        if chart["id"] in chart_ids:
+            fail(f"site chart id 重复：{chart['id']}")
+        chart_ids.add(chart["id"])
+        items = chart.get("items")
+        if not isinstance(items, list) or not items:
+            fail(f"site chart {chart['id']} 缺少 items")
+        for item in items:
+            for key in ("title", "hint", "section", "row", "better"):
+                if not isinstance(item.get(key), str) or not item[key].strip():
+                    fail(f"site chart {chart['id']} item 缺少 {key}")
+            parse = item.get("parse", "number")
+            if parse not in ("number", "fraction") or item["better"] not in ("lower", "higher"):
+                fail(f"site chart {chart['id']} item 配置非法")
+            metric_values(data, item["section"], item["row"], parse)
+            if parse == "number" and not isinstance(item.get("unit", ""), str):
+                fail("unit 非法")
+    compatibility = site.get("compatibility")
+    if not isinstance(compatibility, dict):
+        fail("site.compatibility 非法")
+    for key in ("eyebrow", "title", "lead", "note"):
+        if not isinstance(compatibility.get(key), str) or not compatibility[key].strip():
+            fail(f"site.compatibility 缺少 {key}")
+    compat_rows = compatibility.get("rows")
+    if not isinstance(compat_rows, list) or not compat_rows:
+        fail("site.compatibility.rows 非法")
+    for row in compat_rows:
+        for key in ("label", "row"):
+            if not isinstance(row.get(key), str) or not row[key].strip():
+                fail(f"site.compatibility 行缺少 {key}")
+        _find_row(data, "compatibility", row["row"])
+    site_recs = site.get("recommendations")
+    if not isinstance(site_recs, list) or not site_recs:
+        fail("site.recommendations 非法")
+    for item in site_recs:
+        for key in ("tag", "title", "text", "goal"):
+            if not isinstance(item.get(key), str) or not item[key].strip():
+                fail(f"site.recommendations 缺少 {key}")
     recommendations = data.get("recommendations")
     if not isinstance(recommendations, list) or not recommendations:
         fail("缺少 recommendations")
@@ -222,14 +328,79 @@ def render_html(data: dict) -> str:
     order = data["product_order"]
     names = {key: data["products"][key]["name"] for key in order}
     own = {key for key in order if data["products"][key].get("own")}
-    evidence_by_id = {item["id"]: item for item in data["evidence"]}
+    site = data["site"]
+    report_url = REPO + site["report_url"]
 
-    def evidence_links(refs: list[str]) -> str:
-        return "、".join(
-            f'<a href="{REPO}benchmark/{html.escape(evidence_by_id[r]["file"])}">{h(evidence_by_id[r]["title"])}</a>'
-            for r in refs)
+    def value_label(entry: dict, item: dict) -> str:
+        raw = entry["raw"]
+        unit = item.get("unit", "")
+        if item.get("parse", "number") == "fraction":
+            return raw.replace("/", " / ")
+        return f"{raw} {unit}" if unit and unit not in raw else raw
 
-    parts = [f'''<!DOCTYPE html>
+    stats_html = "\n".join(
+        f'''      <article class="stat stat-{html.escape(item["tone"])}">
+        <strong>{h(item["value"])}</strong><span>{h(item["label"])}</span><small>{h(item["note"])}</small>
+      </article>'''
+        for item in site["stats"])
+
+    chart_sections = []
+    for index, chart in enumerate(site["charts"], 1):
+        cards = []
+        for item in chart["items"]:
+            values = metric_values(data, item["section"], item["row"], item.get("parse", "number"))
+            maximum = max((entry["value"] for entry in values.values()), default=0)
+            ordered = sorted(order, key=lambda product: values[product]["value"],
+                             reverse=item["better"] == "higher")
+            rows_html = []
+            for product in ordered:
+                entry = values[product]
+                width = 0 if maximum <= 0 else max(4, round(100 * entry["value"] / maximum, 1))
+                rows_html.append(
+                    f'''          <div class="bar-row{' own' if product in own else ''}">
+            <span class="bar-label">{h(names[product])}</span>
+            <span class="bar-track"><span class="bar-fill" style="width:{width}%"></span></span>
+            <span class="bar-value">{h(value_label(entry, item))}</span>
+          </div>''')
+            aria = html.escape(item["title"] + "，按产品对比", quote=True)
+            cards.append(f'''      <article class="chart-card">
+        <div class="chart-head"><h3>{h(item["title"])}</h3><span>{h(item["hint"])}</span></div>
+        <div class="bars" role="img" aria-label="{aria}">
+{chr(10).join(rows_html)}
+        </div>
+      </article>''')
+        chart_sections.append(f'''  <section class="section" id="{html.escape(chart["id"])}">
+    <div class="section-head"><p class="section-label">{index:02d} · {h(chart["eyebrow"])}</p>
+      <h2>{h(chart["title"])}</h2><p>{h(chart["lead"])}</p></div>
+    <div class="chart-grid">
+{chr(10).join(cards)}
+    </div>
+  </section>''')
+
+    compat = site["compatibility"]
+    compat_header = "".join(f'<div class="compat-head">{h(row["label"])}</div>' for row in compat["rows"])
+    compat_rows = []
+    for product in order:
+        cells = []
+        for row in compat["rows"]:
+            raw = _find_row(data, "compatibility", row["row"])["values"][product]
+            state = compatibility_state(raw)
+            label = {"pass": "通过", "partial": "部分通过", "blocked": "未测"}[state]
+            title = html.escape(str(raw), quote=True)
+            cells.append(f'<div class="compat-cell compat-{state}" title="{title}"><span class="dot"></span>{label}</div>')
+        compat_rows.append(f'        <div class="compat-row{" own" if product in own else ""}">'
+                           f'<strong>{h(names[product])}</strong>{"".join(cells)}</div>')
+
+    recommendations_html = "\n".join(
+        f'''      <article class="next-card">
+        <span class="next-tag">{h(item["tag"])}</span>
+        <h3>{h(item["title"])}</h3>
+        <p>{h(item["text"])}</p>
+        <p class="goal"><strong>目标</strong> {h(item["goal"])}</p>
+      </article>'''
+        for item in site["recommendations"])
+
+    return f'''<!DOCTYPE html>
 <html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
@@ -238,7 +409,7 @@ def render_html(data: dict) -> str:
 <meta name="description" content="{html.escape(data["description"], quote=True)}">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
-<link rel="apple-touch-icon" href="assets/lampyris-icon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
 <link rel="stylesheet" href="assets/common.css">
 <link rel="stylesheet" href="assets/benchmark.css">
 </head>
@@ -249,102 +420,55 @@ def render_html(data: dict) -> str:
   <section class="hero">
     <p class="eyebrow">同机评测 · 更新于 {h(data["updated"])}</p>
     <h1>{h(data["site_title"])}</h1>
-    <p class="lead">{h(data["intro"])}</p>
+    <p class="lead">{h(site["lead"])}</p>
     <div class="actions">
-      <a class="btn primary" href="#latency">查看延迟与提交路径</a>
-      <a class="btn" href="#recommendations">查看迭代建议</a>
-      <a class="btn" href="{REPO}benchmark/comparison.md">GitHub 源报告</a>
+      <a class="btn primary" href="#speed">看对比图表</a>
+      <a class="btn" href="#next">下一步优化</a>
+      <a class="btn" href="{html.escape(report_url, quote=True)}">完整技术报告</a>
     </div>
-    <div class="trust"><span>5 款输入法</span><span>无加权总分</span><span>数据与批次可复核</span></div>
+    <div class="trust"><span>5 款输入法</span><span>同一台 Mac</span><span>无加权总分</span></div>
   </section>
-''']
-    parts.append('  <section class="section" id="summary">\n    <div class="section-head"><p class="section-label">速览</p><h2>先看差异，再看证据。</h2></div>\n    <div class="cards">')
-    for card in data["summary"]:
-        parts.append(f'      <article class="card"><h3>{h(card["title"])}</h3><p class="card-value">{h(card["value"])}</p><p>{h(card["text"])}</p></article>')
-    parts.append('    </div>\n  </section>\n')
 
-    parts.append('''  <section class="section" id="scope">
-    <div class="section-head"><p class="section-label">口径</p><h2>这些数字能说明什么</h2></div>
-    <ul class="scope-list">''')
-    for item in data["scope"]:
-        parts.append(f'      <li>{h(item)}</li>')
-    parts.append('    </ul>\n  </section>\n')
+  <section class="stats" aria-label="关键数字">
+{stats_html}
+  </section>
 
-    parts.append('''  <section class="section" id="products">
-    <div class="section-head"><p class="section-label">产品</p><h2>版本与测试配置</h2></div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>产品</th><th>版本</th><th>测试配置</th><th>下载包</th><th>应用包</th><th>来源</th></tr></thead>
-      <tbody>''')
-    for key in order:
-        p = data["products"][key]
-        cls = ' class="own"' if key in own else ""
-        parts.append(f'<tr{cls}><td><strong>{h(p["name"])}</strong></td><td>{h(p["version"])}</td><td>{h(p["mode"])}</td>'
-                     f'<td>{h(p["download"])}</td><td>{h(p["app_size"])}</td><td><a href="{html.escape(p["link"], quote=True)}">链接</a></td></tr>')
-    parts.append('      </tbody>\n    </table></div>\n  </section>\n')
+{chr(10).join(chart_sections)}
 
-    for index, section in enumerate(data["sections"], 1):
-        parts.append(f'  <section class="section" id="{section["id"]}">\n'
-                     f'    <div class="section-head"><p class="section-label">{index:02d} · 对比</p>'
-                     f'<h2>{h(section["title"])}</h2><p>{h(section["lead"])}</p></div>\n'
-                     '    <div class="table-wrap"><table>\n      <thead><tr>')
-        if section["kind"] == "comparison":
-            parts.append('<th>指标</th>' + "".join(
-                f'<th{" class=\"own\"" if key in own else ""}>{h(names[key])}</th>' for key in order))
-            parts.append('</tr></thead>\n      <tbody>')
-            for row in section["rows"]:
-                parts.append(f'<tr><th scope="row">{h(row["label"])}</th>' + "".join(
-                    f'<td{" class=\"own\"" if key in own else ""}>{h(row["values"][key])}</td>' for key in order) + '</tr>')
-        else:
-            parts.append("".join(f'<th>{h(col)}</th>' for col in section["columns"]))
-            parts.append('</tr></thead>\n      <tbody>')
-            for row in section["rows"]:
-                parts.append(f'<tr><th scope="row">{h(row["label"])}</th>' + "".join(
-                    f'<td>{h(cell)}</td>' for cell in row["cells"]) + '</tr>')
-        parts.append('      </tbody>\n    </table></div>\n')
-        if section.get("notes"):
-            parts.append('    <ul class="notes">')
-            for note in section["notes"]:
-                parts.append(f'<li>{h(note)}</li>')
-            parts.append('    </ul>')
-        parts.append(f'    <p class="source">来源：{evidence_links(section["evidence"])}</p>\n  </section>\n')
+  <section class="section" id="compatibility">
+    <div class="section-head"><p class="section-label">{h(compat["eyebrow"])}</p>
+      <h2>{h(compat["title"])}</h2><p>{h(compat["lead"])}</p></div>
+    <div class="compat-card">
+      <div class="compat-row compat-header"><strong>输入法</strong>{compat_header}</div>
+{chr(10).join(compat_rows)}
+    </div>
+    <p class="compat-note">{h(compat["note"])}</p>
+  </section>
 
-    parts.append('''  <section class="section" id="recommendations">
-    <div class="section-head"><p class="section-label">迭代建议</p><h2>下一步把力气花在哪里</h2><p>按证据排序；每项都应回到同一套 Benchmark 验证，不用总分掩盖单项退化。</p></div>
-    <div class="recommendations">''')
-    for item in data["recommendations"]:
-        parts.append(f'''      <article class="recommendation">
-        <div class="recommendation-head"><span class="badge priority-{html.escape(item["priority"].lower())}">{h(item["priority"])}</span><h3>{h(item["title"])}</h3></div>
-        <p>{h(item["action"])}</p>
-        <p class="target"><strong>目标：</strong>{h(item["target"])}</p>
-        <p class="source">证据：{evidence_links(item["evidence"])}</p>
-      </article>''')
-    parts.append('    </div>\n  </section>\n')
+  <section class="section" id="next">
+    <div class="section-head"><p class="section-label">下一步优化</p>
+      <h2>把力气花在用户能感受到的地方</h2>
+      <p>每个方向都能回到同一套测试验证，不靠总分掩盖单项退化。</p></div>
+    <div class="next-grid">
+{recommendations_html}
+    </div>
+  </section>
 
-    parts.append('''  <section class="section" id="gaps">
-    <div class="section-head"><p class="section-label">边界</p><h2>尚未覆盖的证据</h2></div>
-    <ul class="scope-list">''')
-    for gap in data["gaps"]:
-        parts.append(f'      <li>{h(gap)}</li>')
-    parts.append('    </ul>\n  </section>\n')
-
-    parts.append('''  <section class="section" id="evidence">
-    <div class="section-head"><p class="section-label">证据</p><h2>报告与批次索引</h2><p>数值均来自仓库内的报告；原始回放目录保留在本机 benchmark/out，不入库。</p></div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>报告</th><th>批次 / 日期</th></tr></thead>
-      <tbody>''')
-    for item in data["evidence"]:
-        parts.append(f'<tr><td><a href="{REPO}benchmark/{html.escape(item["file"])}">{h(item["title"])}</a></td><td>{h(item["batch"])}</td></tr>')
-    parts.append(f'''      </tbody>
-    </table></div>
-    <p class="source">本页由 <code>benchmark/comparison.json</code> 生成；更新后运行 <code>python3 tools/render-benchmark.py</code>，再跑站点与离线回归。最近更新：{h(data["updated"])}。</p>
+  <section class="method-card">
+    <p>{h(site["method"])}</p>
+    <p class="method-links">
+      <a href="{html.escape(report_url, quote=True)}">完整技术报告</a>
+      <span>·</span>
+      <a href="{REPO}benchmark/comparison.json">对比源数据</a>
+      <span>·</span>
+      <span>最近更新：{h(data["updated"])}</span>
+    </p>
   </section>
 </main>
 {FOOTER}
 </div>
 </body>
-</html>''')
-    return "\n".join(parts) + "\n"
-
+</html>'''
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)

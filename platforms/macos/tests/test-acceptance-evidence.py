@@ -110,7 +110,7 @@ class CiLanes(unittest.TestCase):
         site = ['HANDOFF.md', 'ROADMAP.md', 'docs/design/产品页视觉规范.md', 'docs/决策记录.md',
                 'docs/更新与发布流程.md', '.github/workflows/pages.yml', '.github/workflows/release.yml',
                 'tools/stamp-site.py', 'tools/render-benchmark.py', 'packaging/macos/tests/test-site-version.py', 'site/index.html',
-                'site/standards.html', 'site/benchmark.html', 'site/assets/common.css', 'site/assets/benchmark.css', 'site/assets/copy.js',
+                'site/standards.html', 'site/benchmark.html', 'site/assets/common.css', 'site/assets/benchmark.css', 'site/assets/copy.js', 'site/favicon.ico', 'site/assets/favicon.png', 'site/assets/apple-touch-icon.png', 'tools/make-favicon.swift',
                 'site/assets/dusk.svg', 'site/assets/candidate.png', 'site/assets/practice.png']
         for event in ('push', 'pull_request'):
             for files in (docs, site):
