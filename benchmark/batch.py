@@ -143,7 +143,18 @@ def sample_host(pid, stop):
             return samples
 
 
-def run(out, words=False, recovery=False, choices=False, resources=False):
+PACES = {"warm": (45,95), "steady": (25,50), "fast": (12,23)}
+
+
+def speed_tasks(n):
+    warm, (_,keys,text) = resource_tasks()
+    labels = ("fast","steady") if n else ("steady","fast")
+    return [warm] + [(label,keys*2,text*2) for label in labels]
+
+
+def run(out, words=False, recovery=False, choices=False, resources=False, speed=False):
+    if os.stat("/dev/console").st_uid != os.getuid():
+        raise RuntimeError("当前账户不在前台")
     original = current()
     if '"CGSSessionScreenIsLocked"=Yes' in command("ioreg","-n","Root","-d1"):
         raise RuntimeError("屏幕已锁定")
@@ -165,6 +176,8 @@ def run(out, words=False, recovery=False, choices=False, resources=False):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Event
         study.update(schema=6, tasks=resource_tasks())
+    if speed:
+        study.update(schema=7, tasks=speed_tasks(0), paces=PACES)
     if choices:
         study.update(schema=5,tasks=choice_tasks())
     if recovery:
@@ -189,10 +202,10 @@ def run(out, words=False, recovery=False, choices=False, resources=False):
                 source = SOURCES[product]
                 if product=="glimmer" and CONFIG.read_bytes()==config:
                     CONFIG.write_bytes(temp)
-                    time.sleep(8 if resources else 3)
+                    time.sleep(8 if resources or speed else 3)
                 command(TS,"select",source)
                 time.sleep(2)
-                for label, keys, expected in study["tasks"]:
+                for label, keys, expected in (speed_tasks(n) if speed else study["tasks"]):
                     if words and n and label!="warm":
                         prior = json.loads((out/f"0-{product}-{label}.json").read_text())
                         keys = adapted(keys,prior["record"])
@@ -211,6 +224,8 @@ def run(out, words=False, recovery=False, choices=False, resources=False):
                         raise RuntimeError("一分钟负载超过逻辑核数")
                     item = dict(keys=keys,waited=waited,start=time.time(), load=load, expected=expected, label=label,
                                 product=product, round=n, source=source)
+                    hold, gap = PACES[label] if speed else (45,95)
+                    item.update(hold=hold, gap=gap)
                     print(n,product,label,flush=True)
                     feedback = recovery and label.startswith("task")
                     options=[]
@@ -221,7 +236,7 @@ def run(out, words=False, recovery=False, choices=False, resources=False):
                         options=["--recovery",directory.resolve()]
                     def replay():
                         return json.loads(command(PROBE/"type-session.sh", "g" if feedback else keys,*options,"--source",source,
-                                      "--settle","2",env=dict(os.environ,KEY_HOLD="45",KEY_INTERVAL="95")))
+                                      "--settle","2",env=dict(os.environ,KEY_HOLD=str(hold),KEY_INTERVAL=str(gap))))
                     if resources and label=="load":
                         stop = Event()
                         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -246,7 +261,7 @@ def run(out, words=False, recovery=False, choices=False, resources=False):
                     write(out/f"{n}-{product}-{label}.json",item)
                     if data.get("thermal_state") != 0:
                         raise RuntimeError("温控状态不在正常范围")
-                    if resources and label=="warm" and (data.get("text")!=expected or data["marked_at_end"]):
+                    if (resources or speed) and label=="warm" and (data.get("text")!=expected or data["marked_at_end"]):
                         print("预热未通过，跳过本轮负载",product,flush=True)
                         break
                     if label=="warm" and data.get("text")!=expected:
@@ -264,7 +279,7 @@ def run(out, words=False, recovery=False, choices=False, resources=False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple","--recovery","--choices","--resources"):
+    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple","--recovery","--choices","--resources","--speed"):
         sys.exit("请使用 batch.sh --foreground")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(78))
-    run(Path(sys.argv[2]),sys.argv[3]=="--words",sys.argv[3]=="--recovery",sys.argv[3]=="--choices",sys.argv[3]=="--resources")
+    run(Path(sys.argv[2]),sys.argv[3]=="--words",sys.argv[3]=="--recovery",sys.argv[3]=="--choices",sys.argv[3]=="--resources",sys.argv[3]=="--speed")

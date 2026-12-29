@@ -85,3 +85,7 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 ## 热态宿主资源和按键回调
 
 [资源与响应实测](resources.md)。先满足上文实机环境和授权条件，五个宿主都应已运行。提前提醒并预留约 4 分钟，运行 `bash benchmark/batch.sh --foreground --resources`。结束后运行 `python3 benchmark/resources.py benchmark/out/panel.随机串`。只采集当前 UID 的进程。预热正文不符或仍在合成时跳过该轮负载，两轮未全部通过的产品不比较输入成本。保留异常窗口，不跨批补齐。
+
+## 连续输入双速对照
+
+[压力测试与 P99](speed.md)。沿用资源评测前提，确认五款宿主均在当前账户运行，提醒用户预留约 5 分钟。执行 `bash benchmark/batch.sh --foreground --speed` 后用 `python3 benchmark/speed.py benchmark/out/panel.随机串` 复核。每轮每款预热后按两档速度回放，可能写入学习记录。预热失败则跳过该轮并排除该产品，键数不符则整批中止。
