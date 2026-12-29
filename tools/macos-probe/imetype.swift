@@ -74,6 +74,7 @@ final class Harness: NSObject, NSApplicationDelegate {
     private let source = argument("--source", default: "com.apple.keylayout.ABC")
     private let text = argument("--keys", default: "wq")
     private let settle = Double(argument("--settle", default: "1.2")) ?? 1.2
+    private let maxWait = Double(argument("--max-wait", default: "30")) ?? 30
     private let out = argument("--out", default: "")
     private let delay = Double(argument("--delay", default: "1.0")) ?? 1.0
     private let tap = argument("--tap", default: "session")
@@ -133,7 +134,7 @@ final class Harness: NSObject, NSApplicationDelegate {
                 guard !emitted else { timer.invalidate(); return }
                 let idle = Date().timeIntervalSince(lastKeyAt)
                 let total = Date().timeIntervalSince(started)
-                guard idle >= self.settle || total >= self.settle + 30 else { return }
+                guard idle >= self.settle || total >= self.settle + self.maxWait else { return }
                 emitted = true
                 timer.invalidate()
                 emit()

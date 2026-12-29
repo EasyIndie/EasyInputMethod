@@ -96,6 +96,8 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 
 固定输入源对照需事先选中萤火虫，运行 `bash benchmark/cross.sh --foreground --fixed`。单轮按相同顺序打开三种编辑区，不切换输入源或写入微明配置。单独运行同一报告脚本，不拼入五款双轮。
 
+扩展场景（ADR-460）另行运行 `bash benchmark/cross.sh --foreground --extended`：Xcode 临时 Swift 文稿的源编辑器（`code`）、Chrome 本地页面单行搜索框（`search`）和表格单元格输入框（`table`）。需已安装 Xcode 与 Chrome，预留约 6–8 分钟；只打开临时文稿，退出时关闭本轮启动的 Xcode/Chrome 进程和临时目录。Xcode 文稿通过可访问性正文回读，统一去掉一个末尾换行后比较；清场与其余场景相同。没有 Numbers/Excel 时不冒充真实电子表格应用，报告明确标注为网页表格控件。该批与三种基础编辑区分开，不拼接。
+
 ## 输入源切换诊断
 
 [同窗及新窗口对照](switching.md)。沿用跨应用前提，先选中萤火虫，确认系统“选择上一个输入源”为 Control + 空格。每批单独提前提醒，依次预留约 4 分钟、3 分钟。脚本投递快捷键，未经真人操作验证。仅在完整还原后分析，目录分别传入。
@@ -114,3 +116,11 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 专用客户端在前台进程内部选源。运行资源及双速对照时，微明若按 6 键原样提交 `g f d ` 且已配置单击 Shift 切换语言，则单独按 Shift 尝试切换并重新预热。结束前在原五笔方案下回测相同键序，必要时切回并再次回读。语言检查单独保存，不计入负载。配置、原输入源或原输出未还原均不出具完整报告。应提前告知用户会尝试切换中英文状态。
 
 微明语言补测（ADR-457）使用 `bash benchmark/cross.sh --foreground --glimmer`，独立预留约 3 分钟。主流程与微明补测均先在每个窗口验证微明语言，精确匹配原始字母（允许富文本末尾不换行空格）并配置 Shift 时，临时切换再预热，窗口结束前切回并比对。报告入口沿用 cross_report.py。单独批次不填入其他批次的空位。
+
+## 持续输入、占用与进程能量记账（ADR-461）
+
+[持续输入报告](endurance.md)。先核对当前账户解锁、接电、五款宿主存在且辅助功能权限可用；提前提醒用户预留约 6 分钟。运行 `bash benchmark/batch.sh --foreground --endurance`，结束后执行 `python3 benchmark/endurance_report.py benchmark/out/panel.随机串`。每款 400 键、固定顺序单轮，微明语言切换与配置恢复沿用资源批次；`benchmark/rusage.swift` 由入口脚本编译到 `benchmark/out/rusage`，采样不挂起宿主。`ri_energy_nj` 是进程能量记账，不是整机瓦数；没有顺序反转，也不能与旧批拼接。
+
+## 空格提交路径定位
+
+[分段报告](commit.md)。先用 `python3 benchmark/commit.py benchmark/out/panel.随机串` 拆分双速回放里的首次回调与提交回调。隔离探针只在临时配置目录运行：按文件头命令编译 `benchmark/out/commit_engine`，再执行 `benchmark/out/commit_engine 临时目录/config.toml data/generated 35 100`；只读对照先把临时目录设为只读，结束后恢复并删除。该诊断不安装输入法、不切换输入源，输出不含输入内容。

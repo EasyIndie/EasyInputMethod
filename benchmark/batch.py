@@ -6,6 +6,8 @@ from pathlib import Path
 import signal
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 from live import PROBE, scenarios
 from suite import DATA, PRODUCTS, SAMPLES, command, installed, rows, sha, write
@@ -16,6 +18,7 @@ SOURCES = dict(lampyris="cn.jokerhub.inputmethod.Lampyris.default",
 APP = Path("/tmp/lampyris-imetype.app/Contents/MacOS/imetype")
 CONFIG = Path.home()/"Library/Application Support/Glimmer/config.toml"
 TS = PROBE/"bin/tissrc"
+RUSAGE = Path(__file__).resolve().with_name("out")/"rusage"
 
 
 def tasks():
@@ -143,6 +146,21 @@ def sample_host(pid, stop):
             return samples
 
 
+def endurance_tasks():
+    warm, (_, keys, text) = resource_tasks()
+    return [warm, ("soak", keys * 8, text * 8)]
+
+
+def sample_rusage(pid, stop):
+    samples = []
+    start = time.monotonic()
+    while True:
+        data = json.loads(command(RUSAGE, pid))
+        samples.append(dict(t=round(time.monotonic() - start, 3), rusage=data))
+        if stop.wait(.5):
+            return samples
+
+
 PACES = {"warm": (45,95), "steady": (25,50), "fast": (12,23)}
 
 
@@ -169,7 +187,7 @@ def language_probe(toggle):
     return record
 
 
-def run(out, words=False, recovery=False, choices=False, resources=False, speed=False):
+def run(out, words=False, recovery=False, choices=False, resources=False, speed=False, endurance=False):
     if os.stat("/dev/console").st_uid != os.getuid():
         raise RuntimeError("当前账户不在前台")
     original = current()
@@ -190,11 +208,11 @@ def run(out, words=False, recovery=False, choices=False, resources=False, speed=
                  script=sha(Path(__file__)), heat=command("pmset","-g","therm"),
                  rime=sha(Path.home()/"Library/Rime/wubi86.dict.yaml"))
     if resources:
-        from concurrent.futures import ThreadPoolExecutor
-        from threading import Event
         study.update(schema=6, tasks=resource_tasks())
     if speed:
         study.update(schema=7, tasks=speed_tasks(0), paces=PACES)
+    if endurance:
+        study.update(schema=8, tasks=endurance_tasks(), orders=[order])
     if choices:
         study.update(schema=5,tasks=choice_tasks())
     if recovery:
@@ -219,7 +237,7 @@ def run(out, words=False, recovery=False, choices=False, resources=False, speed=
                 source = SOURCES[product]
                 if product=="glimmer" and CONFIG.read_bytes()==config:
                     CONFIG.write_bytes(temp)
-                    time.sleep(8 if resources or speed else 3)
+                    time.sleep(8 if resources or speed or endurance else 3)
                 command(TS,"select",source)
                 time.sleep(2)
                 for label, keys, expected in (speed_tasks(n) if speed else study["tasks"]):
@@ -253,11 +271,14 @@ def run(out, words=False, recovery=False, choices=False, resources=False, speed=
                         options=["--recovery",directory.resolve()]
                     def replay():
                         return json.loads(command(PROBE/"type-session.sh", "g" if feedback else keys,*options,"--source",source,
-                                      "--settle","2",env=dict(os.environ,KEY_HOLD=str(hold),KEY_INTERVAL=str(gap))))
-                    if resources and label=="load":
+                                      "--settle","2",env=dict(os.environ,KEY_HOLD=str(hold),KEY_INTERVAL=str(gap),
+                                                              KEY_WAIT_ROUNDS="300" if endurance else "60",
+                                                              KEY_MAX_WAIT="120" if endurance and label=="soak" else "30")))
+                    if (resources and label=="load") or (endurance and label=="soak"):
                         stop = Event()
+                        sampler = sample_rusage if endurance else sample_host
                         with ThreadPoolExecutor(max_workers=1) as pool:
-                            job = pool.submit(sample_host,study["hosts"][product]["pid"],stop)
+                            job = pool.submit(sampler,study["hosts"][product]["pid"],stop)
                             try:
                                 data = replay()
                             finally:
@@ -274,7 +295,7 @@ def run(out, words=False, recovery=False, choices=False, resources=False, speed=
                         item["stable"]=(steps[-1]["text"]==data["text"] and steps[-1]["marked"]==data["marked_at_end"])
                     if data.get("current_source")!=source or data.get("keys_seen")!=count:
                         raise RuntimeError("输入源或按键数量不符")
-                    if ((resources or speed) and product=="glimmer" and label=="warm"
+                    if ((resources or speed or endurance) and product=="glimmer" and label=="warm"
                             and latin_warm(data) and b'mode_switch = "shift"' in config
                             and "language_initial" not in study):
                         study["language_initial"] = data
@@ -286,7 +307,7 @@ def run(out, words=False, recovery=False, choices=False, resources=False, speed=
                     write(out/f"{n}-{product}-{label}.json",item)
                     if data.get("thermal_state") != 0:
                         raise RuntimeError("温控状态不在正常范围")
-                    if (resources or speed) and label=="warm" and (data.get("text")!=expected or data["marked_at_end"]):
+                    if (resources or speed or endurance) and label=="warm" and (data.get("text")!=expected or data["marked_at_end"]):
                         print("预热未通过，跳过本轮负载",product,flush=True)
                         break
                     if label=="warm" and data.get("text")!=expected:
@@ -317,7 +338,7 @@ def run(out, words=False, recovery=False, choices=False, resources=False, speed=
 
 
 if __name__ == "__main__":
-    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple","--recovery","--choices","--resources","--speed"):
+    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple","--recovery","--choices","--resources","--speed","--endurance"):
         sys.exit("请使用 batch.sh --foreground")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(78))
-    run(Path(sys.argv[2]),sys.argv[3]=="--words",sys.argv[3]=="--recovery",sys.argv[3]=="--choices",sys.argv[3]=="--resources",sys.argv[3]=="--speed")
+    run(Path(sys.argv[2]),sys.argv[3]=="--words",sys.argv[3]=="--recovery",sys.argv[3]=="--choices",sys.argv[3]=="--resources",sys.argv[3]=="--speed",sys.argv[3]=="--endurance")

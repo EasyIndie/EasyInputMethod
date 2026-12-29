@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-29 / pi 承接 Codex（Benchmark 选源/语言复核 ADR-455–458，#416 暂缓，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-29 / pi（Benchmark 扩展 ADR-459–461，#416 暂缓，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make benchmark-test`、`make macos-offline-tests` 通过；PR #416 四项通过，macOS 无运行器，暂缓关闭，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
@@ -9,12 +9,18 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 906 行 `e1a4413274fe`，`practice.tsv` 2 行 `620d25a0adb0`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 906 行 `c017c2b6e3d9`，`practice.tsv` 2 行 `620d25a0adb0`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
 
 ## 2. 本轮完成
+
+[空格提交路径](benchmark/commit.md) panel.Oy0tWA 回调拆分与隔离探针：快速档空格首次回调 7.02 ms，其中候选窗刷新排队；词库可写较只读多约 1.65 ms，另有一次清预编辑 IPC 1.7–2.4 ms。未改产品。
+
+[扩展跨应用](benchmark/cross.md) cross.eS8CmA：Xcode 源编辑器四款 10/10、Squirrel 因默认 Xcode ASCII 阻塞；Chrome 搜索框与表格单元格五款均 10/10，合计 140/140，输入源与微明配置已还原。
+
+[持续输入与能量记账](benchmark/endurance.md) panel.lfoQOD：五款固定顺序各 400 键约 63 s；萤火虫 CPU 13.545 s、能量 2.297 J、磁盘写入 3.13 MiB，均为五款最高或并列最高；正文全部正确，已还原。
 
 [系统选源跨应用复测](benchmark/cross.md) cross.QOBrdy 双轮完成，四款预热与正式任务 120/120，微明 6 次回显字母后按 Shift 补测 cross.DCBaHe 30/30，切换轨迹、语言检查与配置均还原。
 
@@ -61,6 +67,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 - [ ] 模拟系统快捷键与真实菜单切换尚未逐项对照；跨应用微明仍先启用 Shift 切中文（ADR-457），不视为默认体验通过。
 
+- [ ] 扩展场景 Xcode 选源使用打开前预选（Xcode 拦截 Control+Option+空格），Squirrel 本地默认 `com.apple.dt.Xcode ascii_mode: true` 未修改；整机瓦特级能耗仍缺 root 权限，ADR-461 仅进程能量记账。
+
 - [ ] 独立标准账户 imebench 已部署，已登录后台，待核对输入源，在系统设置添加五款输入源并检查辅助功能权限。仅在该账户桌面运行 ~/IME-Benchmark，投键前提醒。
 
 
@@ -81,7 +89,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 4. 下一步
 
-- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。跨应用、资源与双速已按系统选源和微明语言复核复测（ADR-455–458）。下一步由用户指派：补代码编辑器/搜索框/表格、久用与能耗，或开始定位萤火虫空格提交路径；独立账户受控对照暂缓，投键前提醒。不修改产品功能。
+- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。扩展场景与持续输入能量记账已完成（ADR-459–461）；提交路径定位到候选窗刷新排队、同步词库重写和额外清预编辑 IPC。下一步由用户决定是否按 ADR 修复上述三项，或继续更多应用/独立账户对照；不直接改产品功能，投键前提醒。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -104,6 +112,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-29 / pi：ADR-459–461 定位空格提交路径；Xcode/搜索框/表格 140/140，Squirrel Xcode 默认 ASCII 阻塞；五款 400 键持续输入完成并还原，进程能量记账 2.297 J/3.13 MiB 写入最高。
 
 - 2026-12-29 / pi：ADR-455–458 系统选源跨应用、微明 Shift 补测、五款资源与双速复测完成并还原；make verify/benchmark-test/offline tests 通过。词库与练习记录被实机回放更新。
 

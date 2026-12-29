@@ -23,6 +23,9 @@
 - [x] [输入源同窗切换与新窗口起始源对照](benchmark/switching.md)。
 - [x] [外部与前台选源、客户端预编辑及提交回调对照](benchmark/context.md)。
 - [x] [系统快捷键跨应用复测与微明中文补测](benchmark/cross.md)（ADR-455、457）。
+- [x] [空格提交路径分段定位](benchmark/commit.md)（ADR-459）。
+- [x] [Xcode、搜索框与表格扩展场景](benchmark/cross.md)（ADR-460）。
+- [x] [五款持续输入、占用与进程能量记账](benchmark/endurance.md)（ADR-461）。
 - [ ] 独立测试账户完成同机竞品回放、冷启动和受控资源对照。
 
 ## 宣传片（2026-12-28）

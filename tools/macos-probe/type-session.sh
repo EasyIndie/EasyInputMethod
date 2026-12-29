@@ -13,6 +13,8 @@ RECOVERY=""
 # 久用（soak）需要更大音量时可以调小，但一轮的 keys_seen 必须仍是全量，否则就是截尾。
 HOLD="${KEY_HOLD:-200}"
 INTERVAL="${KEY_INTERVAL:-700}"
+WAIT_ROUNDS="${KEY_WAIT_ROUNDS:-60}"
+MAX_WAIT="${KEY_MAX_WAIT:-30}"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -36,7 +38,7 @@ set --
 if [ -n "$RECOVERY" ]; then
     set -- --feedback "$RECOVERY/state.json"
 fi
-open -n /tmp/lampyris-imetype.app --args --source "$SOURCE" --keys "" --settle "$SETTLE" --delay 1.0 --out "$OUT" "$@"
+open -n /tmp/lampyris-imetype.app --args --source "$SOURCE" --keys "" --settle "$SETTLE" --max-wait "$MAX_WAIT" --delay 1.0 --out "$OUT" "$@"
 PID=""
 i=0
 while [ $i -lt 20 ]; do
@@ -74,7 +76,7 @@ while [ $i -lt 15 ]; do
     # 报告199：测试窗口一旦写出回读结果，就立即停掉还在投递的按键，
     # 否则窗口先退、余下的键会落到当时的前台应用（报告099/189 同类事故）。
     j=0
-    while [ $j -lt 60 ] && kill -0 "$KPID" 2>/dev/null; do
+    while [ $j -lt "$WAIT_ROUNDS" ] && kill -0 "$KPID" 2>/dev/null; do
         [ -s "$OUT" ] && { kill "$KPID" 2>/dev/null; break; }
         j=$((j + 1)); sleep 0.5
     done

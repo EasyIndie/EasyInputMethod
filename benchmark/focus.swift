@@ -21,17 +21,19 @@ guard let field = element(app,"AXFocusedUIElement"),
       let role = attr(field,"AXRole") as? String, ["AXTextArea","AXTextField"].contains(role),
       let text = attr(field,"AXValue") as? String else { exit(3) }
 print(String(decoding: try JSONEncoder().encode(text), as: UTF8.self))
-if args[3] == "next" {
-    guard text.isEmpty, let source = CGEventSource(stateID: .hidSystemState) else { exit(4) }
-    let both: CGEventFlags = [.maskControl, .maskAlternate]
-    let sequence: [(CGKeyCode, Bool, CGEventFlags)] = [
-        (59,true,.maskControl),(58,true,both),(49,true,both),(49,false,both),
-        (58,false,.maskControl),(59,false,[])
-    ]
-    for (code,down,flags) in sequence {
+if args[3] == "next" || args[3] == "prev" {
+    let empty = text.isEmpty || (text == "\n" && args[2].contains("-code"))
+    guard empty, let source = CGEventSource(stateID: .hidSystemState) else { exit(4) }
+    let prev = args[3] == "prev"
+    let flags: CGEventFlags = prev ? [.maskControl] : [.maskControl, .maskAlternate]
+    let sequence: [(CGKeyCode, Bool, CGEventFlags)] = prev
+        ? [(59,true,.maskControl),(49,true,.maskControl),(49,false,.maskControl),(59,false,[])]
+        : [(59,true,.maskControl),(58,true,flags),(49,true,flags),(49,false,flags),
+           (58,false,.maskControl),(59,false,[])]
+    for (code,down,eventFlags) in sequence {
         guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { exit(5) }
         if code != 49 { event.type = .flagsChanged }
-        event.flags = flags
+        event.flags = eventFlags
         event.post(tap: .cghidEventTap)
         usleep(30000)
     }

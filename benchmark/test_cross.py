@@ -67,6 +67,45 @@ class CrossTests(unittest.TestCase):
             report(self.study)
 
 
+    def test_extended_apps(self):
+        from cross_report import EXTENDED_APPS
+        rows = [[n, app, p, label, target] for n,order in enumerate(self.study["orders"])
+                for app in (EXTENDED_APPS if n==0 else EXTENDED_APPS[::-1]) for p in order
+                for label,_,target in CASES]
+        study = dict(status="COMPLETE", restored=True, baseline=dict(boot="same"),
+                     orders=self.study["orders"], cases=self.study["cases"], rows=rows,
+                     apps=EXTENDED_APPS)
+        result = report(study)
+        self.assertEqual(set(result["results"]["lampyris"]), set(EXTENDED_APPS))
+        self.assertEqual(result["results"]["lampyris"]["code"], dict(tested=10,passed=10))
+        study["apps"] = ["code"]
+        with self.assertRaises(ValueError):
+            report(study)
+
+
+    def test_external_preloaded(self):
+        from cross_report import EXTENDED_APPS
+        orders = self.study["orders"]
+        def app_order(n): return EXTENDED_APPS if n==0 else EXTENDED_APPS[::-1]
+        rows = [[n, app, p, label, target] for n,order in enumerate(orders)
+                for app in app_order(n) for p in order for label,_,target in CASES]
+        trails = [[n, app, p, [SOURCES[p]]] for n,order in enumerate(orders)
+                  for app in app_order(n) if app!="code" for p in order]
+        preloaded = [[n, "code", p, SOURCES[p]] for n,order in enumerate(orders)
+                     for app in app_order(n) if app=="code" for p in order]
+        languages = [dict(round=n, app=app, initial="g f d ", final="g f d ")
+                     for n in range(2) for app in app_order(n)]
+        study = dict(status="COMPLETE", restored=True, baseline=dict(boot="same"),
+                     orders=orders, cases=self.study["cases"], rows=rows, apps=EXTENDED_APPS,
+                     selector="system", external_apps=["code"], trails=trails,
+                     preloaded=preloaded, language_check=True, languages=languages)
+        result = report(study)
+        self.assertEqual(result["results"]["lampyris"]["code"], dict(tested=10,passed=10))
+        study["preloaded"][0][3] = "wrong"
+        with self.assertRaises(ValueError):
+            report(study)
+
+
 class LanguageCheckTests(unittest.TestCase):
     def test_restore_on_exception(self):
         from unittest.mock import patch
