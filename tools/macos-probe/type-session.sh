@@ -98,6 +98,7 @@ print(json.dumps({"text": data.get("text"), "keys_seen": data.get("keys_seen"),
                   "events": data.get("events"),
                   "thermal_state": data.get("thermal_state"),
                   "callbacks": data.get("callbacks"),
+                  "commit_ends": data.get("commit_ends"),
                   "marked_at_end": data.get("marked_at_end"),
                   "latency_ms": data.get("latency_ms")}, ensure_ascii=False))
 PY

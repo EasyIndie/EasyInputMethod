@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
-[[ $# == 1 && $1 == --foreground ]] || exit 64
+[[ $# -ge 1 && $1 == --foreground && ( $# == 1 || ( $# == 2 && $2 == --words ) ) ]] || exit 64
 probe=tools/macos-probe
 if pgrep -f 'lampyris-imetype.app/Contents/MacOS/imetype' >/dev/null || pgrep -x keytopid >/dev/null; then exit 78; fi
 make -C "$probe" bin/footprint bin/imetype bin/tissrc bin/keytopid
@@ -15,4 +15,4 @@ if [[ -e "$app" || -L "$app" ]]; then echo "临时应用已存在，请检查归
 trap '"$probe/cleanup-windows.sh" --out "$out" --processes-only; if [[ -O "$app" && ! -L "$app" ]]; then mv "$app" "$out/client.app"; fi' EXIT
 trap 'exit 78' INT TERM
 APP="$app" "$probe/build-imetype-app.sh"
-caffeinate -di python3 benchmark/batch.py --foreground "$out"
+caffeinate -di python3 benchmark/batch.py --foreground "$out" "${2:---simple}"

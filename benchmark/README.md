@@ -51,3 +51,12 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 3. 在项目根目录运行 `bash benchmark/batch.sh --foreground`。仅在没有其他探针运行时开始。新批次目录为 benchmark/out/panel.随机串。每款预热后再评分，第二轮逆序。阻断时保留目录，重新跑整批，禁止拼接。按键以客户端收到事件为起点，下一键之前的首个对应回调为终点，无法证明屏幕刷新时间或归属跨键异步回调。
 4. 运行 `python3 benchmark/panel_report.py benchmark/out/panel.随机串`。只接受单个完整目录，检查恢复状态、题目、应用、热状态、键数与回调。按轮及合并统计；正文逐字比对，仍有预编辑也判未完成。首键是新窗口首键，宿主已经运行。小样本 P95 用最近秩，记录样本数和差异明细，不据此估计故障率。
 5. `python3 benchmark/audit.py` 仅查看当前账户应用包逻辑大小、仓库五笔表及本机 Rime 五笔 86 的静态收录。可追加多个旧 live 或 host 证据目录分别复核，输出到本地 JSON。未读取个人输入历史。不要上传原始回放和个人配置。
+
+## 词组配对 · 同一启动会话
+
+[词组评测](words.md)采用完整留出题，禁止将历史一级简码回放目录或未完成的尝试拼入本批。
+
+- 离线执行 `python3 benchmark/lexicon.py`。只读本机已安装 Rime 五笔 86 和项目核心表。统计按文本去重的整词收录与分段估算。没有 Rime 方案时此项不可用。
+- 运行 `make benchmark-build` 后执行 `python3 benchmark/holdout.py`，创建独立临时配置，核对萤火虫五笔、混输和拼音结果。
+- 实机沿用上节准备条件。确认有连续约 18 分钟授权使用键鼠且已解锁，微明初始为全拼，鼠须管选择五笔 86。运行 `bash benchmark/batch.sh --foreground --words`。脚本会向专用窗口投递合成文本，可能产生本地学习记录。微明临时配置与输入源在结束时恢复并回读。不要与其他前台任务同时运行。
+- 完整结束后执行 `python3 benchmark/words.py benchmark/out/panel.随机串`。检查提交位置、最终正文、任务时序、热状态和按键数。每个窗口按键边界只适用于本套无退格、无光标移动的顺序输入。词跨界时保留空槽和关联输出，不重新对齐或补猜文字。

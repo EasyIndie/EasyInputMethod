@@ -8,7 +8,7 @@ import sys
 import time
 
 from live import PROBE, scenarios
-from suite import PRODUCTS, SAMPLES, command, installed, rows, sha, write
+from suite import DATA, PRODUCTS, SAMPLES, command, installed, rows, sha, write
 
 SOURCES = dict(lampyris="cn.jokerhub.inputmethod.Lampyris.default",
                qingg="com.aodaren.inputmethod.Qingg", apple="com.apple.inputmethod.SCIM.WBX",
@@ -69,8 +69,53 @@ def check(base, expected, source):
         raise RuntimeError("屏幕已锁定")
 
 
-def run(out):
+def word_samples():
+    codes = {c:k for c,k,*_ in rows(DATA/"B0-runtime.tsv")}
+    words = []
+    for domain,split,text in rows(DATA.parent/"input-quality.tsv"):
+        if split!="holdout":
+            continue
+        parts = [codes[c] for c in text]
+        if len(parts)==2:
+            code = parts[0][:2]+parts[1][:2]
+        elif len(parts)==3:
+            code = parts[0][0]+parts[1][0]+parts[2][:2]
+        else:
+            code = "".join(k[0] for k in parts[:3]+parts[-1:])
+        words.append((domain,code,text))
+    if len(words)!=72 or len({t for _,_,t in words})!=72 or any(
+            len(k)!=4 or not k.isascii() or not k.isalpha() for _,k,_ in words):
+        raise ValueError("留出题集变化")
+    return words
+
+
+def word_tasks():
+    words = word_samples()
+    return [("warm","g f d ","一地在")] + [
+        (f"words{i//9}", "".join(k+" " for _,k,_ in words[i:i+9]),
+         "".join(t for _,_,t in words[i:i+9])) for i in range(0,len(words),9)]
+
+
+def adapted(keys, record):
+    if record["keys_seen"]!=len(keys) or record["marked_at_end"] is not False:
+        raise ValueError("首轮不完整")
+    previous = 0
+    auto = set()
+    for i,end in record["commit_ends"]:
+        if not 1<=i<=len(keys) or end<previous or end>len(record["text"]):
+            raise ValueError("提交边界不可信")
+        if end>previous and i%5==4:
+            auto.add(i)
+        previous = end
+    if previous!=len(record["text"]):
+        raise ValueError("提交边界与终稿不符")
+    return "".join(k for i,k in enumerate(keys) if k!=" " or i not in auto)
+
+
+def run(out, words=False):
     original = current()
+    if '"CGSSessionScreenIsLocked"=Yes' in command("ioreg","-n","Root","-d1"):
+        raise RuntimeError("屏幕已锁定")
     config = CONFIG.read_bytes()
     temp = config.replace(b'scheme = ""',b'scheme = "none"').replace(b'wubi = ""',b'wubi = "86"')
     if b'scheme = "none"' not in temp or b'wubi = "86"' not in temp:
@@ -79,7 +124,7 @@ def run(out):
     order = list(SOURCES)
     if not all("enabled "+v in command(TS,"list").splitlines() for v in SOURCES.values()):
         raise RuntimeError("请先启用五款输入源")
-    study = dict(schema=2, baseline=base, initial=original, tasks=tasks(), hold=45, gap=95,
+    study = dict(schema=3 if words else 2, baseline=base, initial=original, tasks=word_tasks() if words else tasks(), hold=45, gap=95,
                  versions={k:installed(p) for k,p in PRODUCTS.items()}, sources=SOURCES,
                  orders=[order,order[::-1]], started=time.time(), status="BLOCKED",
                  modes=dict(lampyris="mixed",glimmer="86",squirrel="wubi86",qingg="default",apple="WBX"),
@@ -97,13 +142,16 @@ def run(out):
                 command(TS,"select",source)
                 time.sleep(2)
                 for label, keys, expected in study["tasks"]:
+                    if words and n and label!="warm":
+                        prior = json.loads((out/f"0-{product}-{label}.json").read_text())
+                        keys = adapted(keys,prior["record"])
                     check(environment(),base,source)
                     if product=="glimmer" and CONFIG.read_bytes()!=temp:
                         raise RuntimeError("微明配置变化")
                     load = os.getloadavg()
                     if load[0] > (os.cpu_count() or 1):
                         raise RuntimeError("一分钟负载超过逻辑核数")
-                    item = dict(start=time.time(), load=load, expected=expected, label=label,
+                    item = dict(keys=keys,start=time.time(), load=load, expected=expected, label=label,
                                 product=product, round=n, source=source)
                     print(n,product,label,flush=True)
                     data = json.loads(command(PROBE/"type-session.sh", keys,"--source",source,
@@ -131,7 +179,7 @@ def run(out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv)!=3 or sys.argv[1]!="--foreground":
+    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple"):
         sys.exit("请使用 batch.sh --foreground")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(78))
-    run(Path(sys.argv[2]))
+    run(Path(sys.argv[2]),sys.argv[3]=="--words")

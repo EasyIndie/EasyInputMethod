@@ -39,6 +39,7 @@ final class TimedTextView: NSTextView {
     /// 报告233：按"哪个键 + 哪类回调"记录，才能归因长尾（提交 vs 合成刷新 vs 空回调）。
     var events: [[String: Any]] = []
     var callbacks: [[String: Any]] = []
+    var commitEnds: [[Int]] = []
     var sequence = 0
     var keyStart: DispatchTime?
     private func record(_ kind: String) {
@@ -60,6 +61,7 @@ final class TimedTextView: NSTextView {
     override func insertText(_ string: Any, replacementRange: NSRange) {
         record("commit")
         super.insertText(string, replacementRange: replacementRange)
+        if keyStart != nil { commitEnds.append([sequence, self.string.count]) }
     }
     override func doCommand(by selector: Selector) {
         // 未走 IME 的按键（方向键/功能键）也算一次"没进合成"的事件，便于区分。
@@ -111,6 +113,7 @@ final class Harness: NSObject, NSApplicationDelegate {
                 report["latency_ms"] = ["p50": pct(50), "p95": pct(95), "max": pct(100), "count": sorted.count] as [String: Any]
                 report["events"] = self.view.events
                 report["callbacks"] = self.view.callbacks
+                report["commit_ends"] = self.view.commitEnds
                 report["marked_at_end"] = self.view.hasMarkedText()
             }
             let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
