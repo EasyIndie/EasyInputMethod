@@ -112,7 +112,7 @@ def adapted(keys, record):
     return "".join(k for i,k in enumerate(keys) if k!=" " or i not in auto)
 
 
-def run(out, words=False):
+def run(out, words=False, recovery=False):
     original = current()
     if '"CGSSessionScreenIsLocked"=Yes' in command("ioreg","-n","Root","-d1"):
         raise RuntimeError("屏幕已锁定")
@@ -130,6 +130,9 @@ def run(out, words=False):
                  modes=dict(lampyris="mixed",glimmer="86",squirrel="wubi86",qingg="default",apple="WBX"),
                  script=sha(Path(__file__)), heat=command("pmset","-g","therm"),
                  rime=sha(Path.home()/"Library/Rime/wubi86.dict.yaml"))
+    if recovery:
+        import recover
+        study.update(schema=4,tasks=recover.plans(word_samples()),policy=sha(Path(recover.__file__)))
     study["hosts"] = {k: resource(k) for k in order}
     write(out/"study.json",study)
     try:
@@ -149,15 +152,34 @@ def run(out, words=False):
                     if product=="glimmer" and CONFIG.read_bytes()!=temp:
                         raise RuntimeError("微明配置变化")
                     load = os.getloadavg()
+                    waited=0
+                    while recovery and load[0] > (os.cpu_count() or 1) and waited<90:
+                        print("等待负载回落",load[0],flush=True)
+                        time.sleep(5)
+                        waited+=5
+                        check(environment(),base,source)
+                        load=os.getloadavg()
                     if load[0] > (os.cpu_count() or 1):
                         raise RuntimeError("一分钟负载超过逻辑核数")
-                    item = dict(keys=keys,start=time.time(), load=load, expected=expected, label=label,
+                    item = dict(keys=keys,waited=waited,start=time.time(), load=load, expected=expected, label=label,
                                 product=product, round=n, source=source)
                     print(n,product,label,flush=True)
-                    data = json.loads(command(PROBE/"type-session.sh", keys,"--source",source,
+                    feedback = recovery and label.startswith("task")
+                    options=[]
+                    if feedback:
+                        directory=out/f"feedback-{n}-{product}-{label}"
+                        directory.mkdir(mode=0o700)
+                        write(directory/"plan.json",dict(spec=keys,target=expected,direct=bool(n)))
+                        options=["--recovery",directory.resolve()]
+                    data = json.loads(command(PROBE/"type-session.sh", "g" if feedback else keys,*options,"--source",source,
                                       "--settle","2",env=dict(os.environ,KEY_HOLD="45",KEY_INTERVAL="95")))
                     check(environment(),base,source)
                     count = sum(1 if s in ("delete","esc") else len(s) for s in keys.split(";"))
+                    if feedback:
+                        steps=json.loads((directory/"steps.json").read_text())
+                        item["steps"]=steps
+                        count=steps[-1]["seen"]
+                        item["stable"]=(steps[-1]["text"]==data["text"] and steps[-1]["marked"]==data["marked_at_end"])
                     if data.get("current_source")!=source or data.get("keys_seen")!=count:
                         raise RuntimeError("输入源或按键数量不符")
                     item.update(record=data, host=resource(product), elapsed=time.time()-item["start"])
@@ -179,7 +201,7 @@ def run(out, words=False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple"):
+    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple","--recovery"):
         sys.exit("请使用 batch.sh --foreground")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(78))
-    run(Path(sys.argv[2]),sys.argv[3]=="--words")
+    run(Path(sys.argv[2]),sys.argv[3]=="--words",sys.argv[3]=="--recovery")

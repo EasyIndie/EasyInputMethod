@@ -60,3 +60,7 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 - 运行 `make benchmark-build` 后执行 `python3 benchmark/holdout.py`，创建独立临时配置，核对萤火虫五笔、混输和拼音结果。
 - 实机沿用上节准备条件。确认有连续约 18 分钟授权使用键鼠且已解锁，微明初始为全拼，鼠须管选择五笔 86。运行 `bash benchmark/batch.sh --foreground --words`。脚本会向专用窗口投递合成文本，可能产生本地学习记录。微明临时配置与输入源在结束时恢复并回读。不要与其他前台任务同时运行。
 - 完整结束后执行 `python3 benchmark/words.py benchmark/out/panel.随机串`。检查提交位置、最终正文、任务时序、热状态和按键数。每个窗口按键边界只适用于本套无退格、无光标移动的顺序输入。词跨界时保留空槽和关联输出，不重新对齐或补猜文字。
+
+## 单窗失败恢复与逐字对照
+
+[恢复评测说明与进度](recovery.md)。先核对上文设备、输入源和授权前提。确保用户已解锁且能连续让出键鼠约 20 分钟，提前提醒。运行 `bash benchmark/batch.sh --foreground --recovery`，结束后运行 `python3 benchmark/recovery_report.py benchmark/out/panel.随机串`。本轮只在专用客户端启用短暂的逐步反馈。中间文本、事件及目录全部保留在忽略的 out/，不要推送。任一步失去焦点、设备环境变化、按键数不符或回读不完整均应停止。只分析状态完整且已还原的单个目录，禁止用其他目录补齐。

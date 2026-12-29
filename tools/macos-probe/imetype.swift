@@ -77,6 +77,7 @@ final class Harness: NSObject, NSApplicationDelegate {
     private let out = argument("--out", default: "")
     private let delay = Double(argument("--delay", default: "1.0")) ?? 1.0
     private let tap = argument("--tap", default: "session")
+    private let feedback = argument("--feedback", default: "")
     private let selfPost = CommandLine.arguments.contains("--self-post")
     private let window = NSWindow(contentRect: NSRect(x: 240, y: 240, width: 420, height: 140),
                                   styleMask: [.titled], backing: .buffered, defer: false)
@@ -143,6 +144,17 @@ final class Harness: NSObject, NSApplicationDelegate {
             seen += 1
             report["keys_seen"] = seen
             lastKeyAt = Date()
+            if !self.feedback.isEmpty {
+                let index = seen
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.085) {
+                    guard index == seen, self.window.isKeyWindow else { return }
+                    let state: [String: Any] = ["seen": index, "text": self.view.string,
+                                                 "marked": self.view.hasMarkedText()]
+                    if let data = try? JSONSerialization.data(withJSONObject: state) {
+                        try? data.write(to: URL(fileURLWithPath: self.feedback), options: .atomic)
+                    }
+                }
+            }
             // 只给"会产生文本"的按键计时：激活窗口用的 ⌃ 之类不计（报告229）。
             let blocked: NSEvent.ModifierFlags = [.command, .control, .option]
             if event.modifierFlags.intersection(blocked).isEmpty && !(event.characters ?? "").isEmpty {

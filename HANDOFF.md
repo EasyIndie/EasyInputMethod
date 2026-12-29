@@ -9,12 +9,14 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 889 行 `68867ac9fda6`，`practice.tsv` 10 行 `c0a6c22e9d73`，微明 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 896 行 `ea142ce687d2`，`practice.tsv` 10 行 `c0a6c22e9d73`，锁屏时 ABC | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
 
 ## 2. 本轮完成
+
+[单窗恢复探针和已完成轨迹](benchmark/recovery.md) 已核对，负载超限的两批均恢复，未合算。
 
 [词组配对](benchmark/words.md) 同一会话 90 窗，正式 3465 键，输入源微明已恢复。原始证据在本机 benchmark/out/panel.pLAd97。
 
@@ -34,6 +36,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 | [IT-22](docs/tasks/T-ITER-22-coverage.md) | 双档回放、脚本反例和亮暗 30 张对比度通过。N2 第 17、18 项旧包失败，签名候选 33/33 通过。原始记录在 air 的 `/tmp/lampyris-340.mpzKBs/{live7,candidate1}`，临时文件可能被系统回收 |
 
 ## 3. 未决
+
+- [ ] 恢复配对因负载中止，证据在 benchmark/out/panel.oKTTUh 与 panel.j9jbc8，重登解锁且负载稳定后提醒用户并从头执行 bash benchmark/batch.sh --foreground --recovery。
 
 - [ ] 三款第三方输入源已启用并回放，独立账户受控对照待测。
 
@@ -76,6 +80,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-29 / Codex：单窗失败恢复两批超限，现锁屏。已验证隔离引擎第二项提交，完整实机配对待测。
+
 - 2026-12-29 / Codex：全部留出词固定轮与反馈轮完成，记录跨词影响及选题偏差。恢复微明，未改产品。
 
 - 2026-12-29 / Codex：五款正反序实测，已按首次预编辑与提交拆分，微明配置和萤火虫输入源已恢复。当前仅评测。
@@ -89,5 +95,3 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-28 / Codex：ADR-442，#415 合入 4154eb6。Pages 52299659359 部署两部影片，桌面和手机宽度线上播放、关闭及 README 入口回读通过，首屏不请求视频。
 
 - 2026-12-28 / Codex：ADR-441，media-v1 指向 8b020f6，配乐与发布工程 #414 合入 c2e25d9。指南 −24.3 LUFS，视频流与章节不变，两片公开回读一致，Latest v1.6.6 与 appcast 不变。
-
-- 2026-12-28 / Codex：#413 合入 8b020f6。符号选择、插入、关闭和练习窗口重录通过，八章 1704 帧，核对解码与章节。配置逐字节一致，重录后词库 708 行。421 例通过，远端 macOS 排队取消后重试通过。

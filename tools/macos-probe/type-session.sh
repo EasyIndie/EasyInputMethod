@@ -8,6 +8,7 @@ BIN="$PROBE/bin"
 SOURCE="cn.jokerhub.inputmethod.Lampyris.default"
 SETTLE=10
 KEYS=""
+RECOVERY=""
 # 报告229：按键节奏可配。默认 200ms 按住 / 700ms 间隔是"最稳"的值；
 # 久用（soak）需要更大音量时可以调小，但一轮的 keys_seen 必须仍是全量，否则就是截尾。
 HOLD="${KEY_HOLD:-200}"
@@ -15,6 +16,7 @@ INTERVAL="${KEY_INTERVAL:-700}"
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --recovery) RECOVERY="$2"; shift 2 ;;
         --settle) SETTLE="$2"; shift 2 ;;
         --source) SOURCE="$2"; shift 2 ;;
         *) KEYS="$1"; shift ;;
@@ -30,7 +32,11 @@ KPID=""
 trap '[ -n "$KPID" ] && kill "$KPID" 2>/dev/null; "$PROBE/cleanup-windows.sh" --processes-only >/dev/null 2>&1' EXIT INT TERM
 sleep 0.5
 OUT="$(mktemp -t imetype-out)"; rm -f "$OUT"
-open -n /tmp/lampyris-imetype.app --args --source "$SOURCE" --keys "" --settle "$SETTLE" --delay 1.0 --out "$OUT"
+set --
+if [ -n "$RECOVERY" ]; then
+    set -- --feedback "$RECOVERY/state.json"
+fi
+open -n /tmp/lampyris-imetype.app --args --source "$SOURCE" --keys "" --settle "$SETTLE" --delay 1.0 --out "$OUT" "$@"
 PID=""
 i=0
 while [ $i -lt 20 ]; do
@@ -54,6 +60,12 @@ done
 [ $i -lt 15 ] || { echo "BLOCKED 测试窗口未取得前台（激活键未投递）"; exit 1; }
 sleep 0.6
 
+if [ -n "$RECOVERY" ]; then
+    python3 "$PROBE/../../benchmark/recover.py" "$PID" "$RECOVERY" "$SOURCE" "$OUT" &
+    KPID=$!
+    wait "$KPID" || exit 78
+    KPID=""
+else
 i=0
 ok=0
 while [ $i -lt 15 ]; do
@@ -79,6 +91,7 @@ while [ $i -lt 15 ]; do
 done
 [ "$ok" = 1 ] || { echo "BLOCKED 测试窗口未取得前台（按键未投递）"; exit 1; }
 
+fi
 j=0
 while [ $j -lt 60 ]; do
     [ -s "$OUT" ] && break
