@@ -89,3 +89,9 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 ## 连续输入双速对照
 
 [压力测试与 P99](speed.md)。沿用资源评测前提，确认五款宿主均在当前账户运行，提醒用户预留约 5 分钟。执行 `bash benchmark/batch.sh --foreground --speed` 后用 `python3 benchmark/speed.py benchmark/out/panel.随机串` 复核。每轮每款预热后按两档速度回放，可能写入学习记录。预热失败则跳过该轮并排除该产品，键数不符则整批中止。
+
+## 真实应用跨场景兼容性
+
+[双轮实测](cross.md)。沿用上文前台实机门槛，另需安装 Google Chrome，启用 ABC，五款宿主已运行。预留约 8–10 分钟并提前提醒。运行 `bash benchmark/cross.sh --foreground`，等待配置还原后执行 `python3 benchmark/cross_report.py benchmark/out/cross.随机串`。使用独立文本编辑进程及临时 Chrome 配置目录，测试中不要操作这些窗口。应用可能保留最近文稿记录，输入法可能更新学习记录。临时目录在退出后清理，若浏览器辅助进程延迟写入，检查本批 out 目录下的残留。报告仅比较正文，不合并中断批次。
+
+固定输入源对照需事先选中萤火虫，运行 `bash benchmark/cross.sh --foreground --fixed`。单轮按相同顺序打开三种编辑区，不切换输入源或写入微明配置。单独运行同一报告脚本，不拼入五款双轮。

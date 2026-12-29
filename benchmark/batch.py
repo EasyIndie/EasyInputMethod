@@ -48,14 +48,14 @@ def resource(product):
     return dict(pid=ids[0], mib=float(command(PROBE/"bin/footprint",ids[0])))
 
 
-def environment():
+def environment(client=APP):
     pm = command("pmset","-g")
     return dict(boot=hashlib.sha256(command("sysctl","-n","kern.bootsessionuuid").encode()).hexdigest(),
                 lamp_config=sha(Path.home()/"Library/Application Support/Lampyris/config.toml"),
                 model=command("sysctl","-n","hw.model"), os=command("sw_vers","-buildVersion"),
                 power=command("pmset","-g","batt").splitlines()[0],
                 policy=[x.strip() for x in pm.splitlines() if "lowpowermode" in x or "powermode" in x],
-                client=sha(APP), sender=sha(PROBE/"bin/keytopid"), driver=sha(PROBE/"type-session.sh"))
+                client=sha(client), sender=sha(PROBE/"bin/keytopid"), driver=sha(PROBE/"type-session.sh"))
 
 
 def current():
