@@ -64,3 +64,7 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 ## 单窗失败恢复与逐字对照
 
 [恢复评测说明与进度](recovery.md)。先核对上文设备、输入源和授权前提。确保用户已解锁且能连续让出键鼠约 20 分钟，提前提醒。运行 `bash benchmark/batch.sh --foreground --recovery`，结束后运行 `python3 benchmark/recovery_report.py benchmark/out/panel.随机串`。本轮只在专用客户端启用短暂的逐步反馈。中间文本、事件及目录全部保留在忽略的 out/，不要推送。任一步失去焦点、设备环境变化、按键数不符或回读不完整均应停止。只分析状态完整且已还原的单个目录，禁止用其他目录补齐。
+
+## 同码候选与翻页
+
+[固定键序实测](choices.md)。沿用单窗测试的设备、输入源和授权前提，预留约 10 分钟，投键前提醒。运行 `bash benchmark/batch.sh --foreground --choices`。仅在完整回放、输入源与微明配置还原后，执行 `python3 benchmark/choices.py benchmark/out/panel.随机串`。保留原始空格和未结束合成标记。不同批次不得拼接。

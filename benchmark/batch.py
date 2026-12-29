@@ -112,7 +112,15 @@ def adapted(keys, record):
     return "".join(k for i,k in enumerate(keys) if k!=" " or i not in auto)
 
 
-def run(out, words=False, recovery=False):
+def choice_tasks():
+    return [("warm","g f d ","一地在"),
+            ("education","ytfy ","高等教育"),("second","ytfy2","义务教育"),
+            ("default","khkh ","跟踪"),("two","khkh2","中路"),
+            ("three","khkh3","踌躇"),("next","khkh= ","蹊跷"),
+            ("back","khkh=- ","跟踪")]
+
+
+def run(out, words=False, recovery=False, choices=False):
     original = current()
     if '"CGSSessionScreenIsLocked"=Yes' in command("ioreg","-n","Root","-d1"):
         raise RuntimeError("屏幕已锁定")
@@ -130,6 +138,8 @@ def run(out, words=False, recovery=False):
                  modes=dict(lampyris="mixed",glimmer="86",squirrel="wubi86",qingg="default",apple="WBX"),
                  script=sha(Path(__file__)), heat=command("pmset","-g","therm"),
                  rime=sha(Path.home()/"Library/Rime/wubi86.dict.yaml"))
+    if choices:
+        study.update(schema=5,tasks=choice_tasks())
     if recovery:
         import recover
         study.update(schema=4,tasks=recover.plans(word_samples()),policy=sha(Path(recover.__file__)))
@@ -153,7 +163,7 @@ def run(out, words=False, recovery=False):
                         raise RuntimeError("微明配置变化")
                     load = os.getloadavg()
                     waited=0
-                    while recovery and load[0] > (os.cpu_count() or 1) and waited<90:
+                    while (recovery or choices) and load[0] > (os.cpu_count() or 1) and waited<90:
                         print("等待负载回落",load[0],flush=True)
                         time.sleep(5)
                         waited+=5
@@ -201,7 +211,7 @@ def run(out, words=False, recovery=False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple","--recovery"):
+    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple","--recovery","--choices"):
         sys.exit("请使用 batch.sh --foreground")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(78))
-    run(Path(sys.argv[2]),sys.argv[3]=="--words",sys.argv[3]=="--recovery")
+    run(Path(sys.argv[2]),sys.argv[3]=="--words",sys.argv[3]=="--recovery",sys.argv[3]=="--choices")
