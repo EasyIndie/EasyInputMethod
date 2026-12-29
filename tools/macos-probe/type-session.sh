@@ -96,6 +96,9 @@ print(json.dumps({"text": data.get("text"), "keys_seen": data.get("keys_seen"),
                   # 报告229：HID 投递下的真实 IME 往返延迟（按键到达 → 首次文本变化）
                   "latencies_ms": data.get("latencies_ms"),
                   "events": data.get("events"),
+                  "thermal_state": data.get("thermal_state"),
+                  "callbacks": data.get("callbacks"),
+                  "marked_at_end": data.get("marked_at_end"),
                   "latency_ms": data.get("latency_ms")}, ensure_ascii=False))
 PY
 rc=$?

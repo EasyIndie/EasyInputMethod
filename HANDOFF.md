@@ -9,12 +9,14 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 855 行 `276eb44db70f`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 878 行 `0f9c260960d0`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
 
 ## 2. 本轮完成
+
+[同会话横评](benchmark/panel.md) 已完成，120 窗 1830 键，旧批次不合算。原始材料在本机 benchmark/out/panel.FeeA0m。
 
 | 项目 | 结果 |
 |---|---|
@@ -48,7 +50,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 4. 下一步
 
-- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。重登后已测三款竞品，微明配置已还原，鼠须管保留五笔 86。下一步统一预热，分开统计组字和上屏，投键前提醒。
+- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。重登后已测三款竞品，微明配置已还原，鼠须管保留五笔 86。已同会话预热和双序回放。下一步按扩展报告补独立账户、动态选键和跨应用测试，投键前提醒。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -72,6 +74,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-29 / Codex：五款正反序实测，已按首次预编辑与提交拆分，微明配置和萤火虫输入源已恢复。当前仅评测。
+
 - 2026-12-29 / Codex：清歌、微明、鼠须管五笔简码均有完整通过轮次，鼠须管首轮直出另记。已切回萤火虫。
 
 - 2026-12-29 / Codex：系统五笔与萤火虫两轮一级简码正文全通过，恢复萤火虫。三款第三方输入源待重登核对。
@@ -85,5 +89,3 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-28 / Codex：#413 合入 8b020f6。符号选择、插入、关闭和练习窗口重录通过，八章 1704 帧，核对解码与章节。配置逐字节一致，重录后词库 708 行。421 例通过，远端 macOS 排队取消后重试通过。
 
 - 2026-12-28 / Codex：0232b28，首轮原片在 video/.cache/take.zkJPBD，未通过校验。仅前六章预览解码、章节与抽帧通过。make verify 通过，后两章待实测。
-
-- 2026-12-28 / Codex：dev c886ab8，品牌片首帧及夜景平铺修复，指南字体调整。按原时间点重渲染缺块，最终 Brand 570 帧、GuidePreview 720 帧连续性检查通过，make verify 通过。未录屏。

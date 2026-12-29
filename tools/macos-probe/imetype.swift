@@ -38,9 +38,17 @@ final class TimedTextView: NSTextView {
     var latencies: [Double] = []
     /// 报告233：按"哪个键 + 哪类回调"记录，才能归因长尾（提交 vs 合成刷新 vs 空回调）。
     var events: [[String: Any]] = []
+    var callbacks: [[String: Any]] = []
+    var sequence = 0
+    var keyStart: DispatchTime?
     private func record(_ kind: String) {
+        let now = DispatchTime.now()
+        if let start = keyStart {
+            let elapsed = Double(now.uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
+            callbacks.append(["index": sequence, "kind": kind, "ms": (elapsed * 100).rounded() / 100])
+        }
         guard let start = pendingKeyAt else { return }
-        let ms = Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
+        let ms = Double(now.uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
         latencies.append(ms)
         events.append(["key": pendingKey, "kind": kind, "ms": (ms * 100).rounded() / 100])
         pendingKeyAt = nil
@@ -90,6 +98,7 @@ final class Harness: NSObject, NSApplicationDelegate {
         let emit: () -> Void = {
             let latencies = self.view.latencies
             let output = self.view.string
+            report["thermal_state"] = ProcessInfo.processInfo.thermalState.rawValue
             report["text"] = output
             report["has_non_ascii"] = output.unicodeScalars.contains { $0.value > 0x7E }
             report["length"] = output.count
@@ -101,6 +110,8 @@ final class Harness: NSObject, NSApplicationDelegate {
                 report["latencies_ms"] = sorted.map { ($0 * 100).rounded() / 100 }
                 report["latency_ms"] = ["p50": pct(50), "p95": pct(95), "max": pct(100), "count": sorted.count] as [String: Any]
                 report["events"] = self.view.events
+                report["callbacks"] = self.view.callbacks
+                report["marked_at_end"] = self.view.hasMarkedText()
             }
             let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
             let json = String(data: data ?? Data(), encoding: .utf8) ?? "{}"
@@ -133,6 +144,8 @@ final class Harness: NSObject, NSApplicationDelegate {
             let blocked: NSEvent.ModifierFlags = [.command, .control, .option]
             if event.modifierFlags.intersection(blocked).isEmpty && !(event.characters ?? "").isEmpty {
                 self.view.pendingKeyAt = DispatchTime.now()
+                self.view.sequence = seen
+                self.view.keyStart = self.view.pendingKeyAt
                 self.view.pendingKey = event.characters ?? "?"
             }
             return event
