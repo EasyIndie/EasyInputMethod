@@ -176,7 +176,11 @@ VIDEO_TARGETS := video-setup video-preview video-check video-render video-demo v
 $(VIDEO_TARGETS):
 	$(MAKE) -C video $(@:video-%=%)
 
-.PHONY: benchmark benchmark-packages benchmark-build benchmark-test
+.PHONY: benchmark benchmark-packages benchmark-build benchmark-test benchmark-report
+benchmark-report:
+	python3 tools/render-benchmark.py
+	python3 tools/render-benchmark.py --check
+
 benchmark-build:
 	cargo build --release --locked -p ime-ffi
 	cargo build --release --locked -p ime-cli --bin ime-eval

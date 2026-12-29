@@ -1,6 +1,17 @@
 # macOS 输入法评测 · 第一期
 
-[首轮数据](baseline.md) · [产品及版本锁定](products.json) · [设计记录 ADR-443](../docs/决策记录.md)
+[首轮数据](baseline.md) · [长期竞品对比基线](comparison.md) · [产品及版本锁定](products.json) · [设计记录 ADR-443](../docs/决策记录.md)
+
+## 长期对比报告与站点
+
+[长期竞品对比基线](comparison.md) 是面向产品长期迭代的唯一汇总快照：源数据在 `comparison.json`，`tools/render-benchmark.py` 同时生成 `benchmark/comparison.md` 和 GitHub Pages 对比页 `site/benchmark.html`。更新流程：
+
+1. 先完成并复核对应批次的专项报告，只接受完整且已还原的批次；
+2. 将同批数字、批次号、限制和迭代建议更新到 `benchmark/comparison.json`，不跨批拼数；
+3. 运行 `make benchmark-report`（等价于 `python3 tools/render-benchmark.py` 和 `--check`），提交生成物；
+4. 站点页与 Markdown 必须由同一份 JSON 生成；`packaging/macos/tests/test-site-version.py` 校验 schema、证据文件、页面自包含和生成物一致性，Pages 部署前运行 `--check`。不要手改生成物，也不要提交 `benchmark/out` 原始回放或私有输入数据。
+
+对比页不计算加权总分；每个维度标明证据批次、样本口径与未覆盖边界。更新后同时检查 `docs/README.md`、`ROADMAP.md` 与 `HANDOFF.md` 的链接与状态。
 
 ## 复现
 
@@ -96,7 +107,7 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 
 固定输入源对照需事先选中萤火虫，运行 `bash benchmark/cross.sh --foreground --fixed`。单轮按相同顺序打开三种编辑区，不切换输入源或写入微明配置。单独运行同一报告脚本，不拼入五款双轮。
 
-扩展场景（ADR-460）另行运行 `bash benchmark/cross.sh --foreground --extended`：Xcode 临时 Swift 文稿的源编辑器（`code`）、Chrome 本地页面单行搜索框（`search`）和表格单元格输入框（`table`）。需已安装 Xcode 与 Chrome，预留约 6–8 分钟；只打开临时文稿，退出时关闭本轮启动的 Xcode/Chrome 进程和临时目录。Xcode 文稿通过可访问性正文回读，统一去掉一个末尾换行后比较；清场与其余场景相同。没有 Numbers/Excel 时不冒充真实电子表格应用，报告明确标注为网页表格控件。该批与三种基础编辑区分开，不拼接。
+扩展场景（ADR-460）另行运行 `bash benchmark/cross.sh --foreground --extended`：Xcode 临时 Swift 文稿的源编辑器（`code`）、Chrome 本地页面单行搜索框（`search`）和表格单元格输入框（`table`）。需已安装 Xcode 与 Chrome，预留约 6–8 分钟；只打开临时文稿，退出时关闭本轮启动的 Xcode/Chrome 进程和临时目录。Xcode 文稿通过可访问性正文回读，去除首尾换行后比较；清场与其余场景相同。没有 Numbers/Excel 时不冒充真实电子表格应用，报告明确标注为网页表格控件。该批与三种基础编辑区分开，不拼接。
 
 ## 输入源切换诊断
 

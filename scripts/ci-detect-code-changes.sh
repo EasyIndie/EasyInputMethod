@@ -44,7 +44,7 @@ while IFS= read -r -d '' path; do
     continue
   fi
   case "$path" in
-    docs/*|site/*|tools/stamp-site.py|packaging/macos/tests/test-site-version.py|.github/workflows/pages.yml) continue ;;
+    docs/*|site/*|tools/stamp-site.py|tools/render-benchmark.py|benchmark/*.md|benchmark/comparison.json|packaging/macos/tests/test-site-version.py|.github/workflows/pages.yml) continue ;;
     .github/workflows/release.yml) if pages_only; then continue; fi ;;
     fuzz/*) fuzz=true; continue ;;
     crates/ime-core/*|crates/ime-dict/*|crates/ime-pinyin/*|crates/ime-table/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|.cargo/*) fallback ;;

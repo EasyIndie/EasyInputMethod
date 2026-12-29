@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五款 macOS 中文输入法横向对比，萤火虫 Lampyris</title>
+<meta name="description" content="萤火虫 Lampyris 与清歌、系统简体五笔、微明、鼠须管的同机基准评测：包体、输入质量、延迟、资源、进程能量记账与真实应用兼容性。">
+<link rel="stylesheet" href="assets/common.css">
+<link rel="stylesheet" href="assets/benchmark.css">
+</head>
+<body>
+<div class="wrap">
+<header class="site-bar">
+  <a class="brand" href="index.html"><img src="assets/lampyris-icon.png" alt="">萤火虫 <small>Lampyris</small></a>
+  <nav aria-label="页面导航">
+    <div class="links">
+      <a href="index.html#features"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M6 9h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M6 12h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M9 15h6"/></svg>练习</a>
+      <a href="index.html#privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6"/></svg>隐私</a>
+      <a href="index.html#platforms"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v13H2z M12 17v4m-5 0h10"/></svg>平台</a>
+      <a href="index.html#install"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2.2Q12 12.5 12 14m0 3h.1"/></svg>帮助</a>
+      <a href="benchmark.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>对比</a>
+    </div>
+    <a href="https://github.com/EasyIndie/EasyInputMethod" class="repo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>GitHub</a>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <p class="eyebrow">同机评测 · 更新于 2026-12-29</p>
+    <h1>五款输入法，同机实测。</h1>
+    <p class="lead">把当前 Benchmark 的全部可核验结果收拢成一张长期维护的对比基线：先看差异，再看证据与边界。没有加权总分，任何单项都不能单独代表日常体验；每轮更新只沿用同一协议、同一批次的数字。</p>
+    <div class="actions">
+      <a class="btn primary" href="#latency">查看延迟与提交路径</a>
+      <a class="btn" href="#recommendations">查看迭代建议</a>
+      <a class="btn" href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/comparison.md">GitHub 源报告</a>
+    </div>
+    <div class="trust"><span>5 款输入法</span><span>无加权总分</span><span>数据与批次可复核</span></div>
+  </section>
+
+  <section class="section" id="summary">
+    <div class="section-head"><p class="section-label">速览</p><h2>先看差异，再看证据。</h2></div>
+    <div class="cards">
+      <article class="card"><h3>响应速度</h3><p class="card-value">字母快，空格提交偏慢</p><p>热态首次回调 P95 为 6.45 ms，五款第二低；空格提交中位 7.61 ms，五款最高。快速输入下空格提交从 6.000 ms 升至 8.615 ms（约 +44%），定位为候选窗刷新排队、同步词库重写和额外清预编辑 IPC 叠加。</p></article>
+      <article class="card"><h3>资源与能耗记账</h3><p class="card-value">体积小，CPU 与写入偏高</p><p>应用 19.06 MiB，在取得磁盘大小的产品中第二小；持续输入约 63 秒，CPU 13.545 秒、进程能量记账 2.297 J、磁盘写入 3.13 MiB/200 次提交，均为五款最高或并列最高；footprint 仅增加 0.62 MiB。</p></article>
+      <article class="card"><h3>输入质量与恢复</h3><p class="card-value">兼容基线稳，词组与工作场景待补</p><p>基础与扩展场景已测 60/60（萤火虫）；但留出词固定键序严格匹配 7/72、工作场景 3/18、整词直接完成 2/12，均低于主要竞品；清空重输 10/12、逐字成功 12/12，说明能力存在但默认整词策略需要改进。</p></article>
+      <article class="card"><h3>兼容性与边界</h3><p class="card-value">扩展场景 140/140 通过</p><p>Xcode 源编辑器、Chrome 搜索框和表格单元格两轮共 140 项已测任务全部正确；鼠须管因默认对 Xcode 启用 ASCII 而未测代码场景，微明需在每窗初始按 Shift 切中文。旧的外部选源回显已定位为评测脚本路径问题，不计入产品兼容性排名。</p></article>
+    </div>
+  </section>
+
+  <section class="section" id="scope">
+    <div class="section-head"><p class="section-label">口径</p><h2>这些数字能说明什么</h2></div>
+    <ul class="scope-list">
+      <li>设备：MacBookAir10,1（arm64），macOS 27.2.1（26B131），交流电，低电量模式关闭，日常账户；同会话批次固定启动会话，原有词库、缓存与学习历史未重置。</li>
+      <li>测量：按键从专用客户端收到事件计至首次文本或提交回调，不含物理键盘、屏幕刷新和阅读决策；各批次分别注明窗口数、按键数和采样方式，不跨批补齐。</li>
+      <li>边界：本页不计算总分或加权排名；固定键序、自编留出题和短时采样只证明本轮行为，不直接推断长期稳定性、自然输入成功率或整机瓦数。</li>
+      <li>更新：数值来源与批次号写在每个小节下方；源数据固定在 benchmark/comparison.json，修改后运行 tools/render-benchmark.py 重新生成本页与 Markdown。</li>
+    </ul>
+  </section>
+
+  <section class="section" id="products">
+    <div class="section-head"><p class="section-label">产品</p><h2>版本与测试配置</h2></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>产品</th><th>版本</th><th>测试配置</th><th>下载包</th><th>应用包</th><th>来源</th></tr></thead>
+      <tbody>
+<tr class="own"><td><strong>萤火虫</strong></td><td>1.6.6</td><td>混输（五笔优先，拼音兜底）</td><td>18.2 MB · Universal DMG</td><td>19.06 MiB</td><td><a href="https://github.com/EasyIndie/EasyInputMethod/releases/tag/v1.6.6">链接</a></td></tr>
+<tr><td><strong>清歌</strong></td><td>2.15</td><td>默认设置</td><td>9.2 MB · DMG</td><td>16.38 MiB</td><td><a href="https://qingg.im/mac/">链接</a></td></tr>
+<tr><td><strong>系统五笔</strong></td><td>macOS 27.2.1</td><td>系统简体五笔 WBX</td><td>系统组件</td><td>共享组件</td><td><a href="https://support.apple.com/en-cn/guide/chinese-input-method/cimkeys36647/mac">链接</a></td></tr>
+<tr><td><strong>微明</strong></td><td>0.1.13</td><td>测试时纯五笔 86（默认全拼）</td><td>135.4 MB · arm64 PKG</td><td>284.37 MiB</td><td><a href="https://github.com/OpenFabrica/glimmer/releases/tag/macos-v0.1.13">链接</a></td></tr>
+<tr><td><strong>鼠须管</strong></td><td>1.1.2</td><td>五笔 86 方案</td><td>25.5 MB · PKG</td><td>45.60 MiB</td><td><a href="https://github.com/rime/squirrel/releases/tag/1.1.2">链接</a></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="section" id="package">
+    <div class="section-head"><p class="section-label">01 · 对比</p><h2>包体与部署成本</h2><p>下载与安装体积描述获取成本，不等于运行内存或输入质量；不同架构、压缩格式与预置方案不能直接互换。</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+<th>指标</th><th class="own">萤火虫</th><th>清歌</th><th>系统五笔</th><th>微明</th><th>鼠须管</th>
+</tr></thead>
+      <tbody>
+<tr><th scope="row">官方下载包</th><td class="own">18.2 MB · Universal DMG</td><td>9.2 MB · DMG</td><td>系统组件</td><td>135.4 MB · arm64 PKG</td><td>25.5 MB · PKG</td></tr>
+<tr><th scope="row">应用包逻辑体积</th><td class="own">19.06 MiB</td><td>16.38 MiB</td><td>共享组件</td><td>284.37 MiB</td><td>45.60 MiB</td></tr>
+<tr><th scope="row">应用包主要构成 MiB</th><td class="own">资源 12.21，程序 6.68</td><td>框架 9.69，资源 5.74</td><td>仅统计 SCIM_Extension</td><td>资源 266.89，程序 17.47</td><td>共享资源 27.24，框架 14.97</td></tr>
+<tr><th scope="row">用户目录附加占用</th><td class="own">配置/个人词库另计</td><td>用户数据另计</td><td>系统共享服务</td><td>本地日志/学习文件另计</td><td>Rime/build 约 28.3 MiB，含多个方案</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul class="notes">
+<li>萤火虫体积为已安装包与官方向量包复核值，其他三款为公证安装包解包逻辑大小；系统五笔是共享系统组件，不拆分。</li>
+<li>鼠须管需要额外部署五笔与拼音依赖；微明测试时临时改用纯五笔 86，默认全拼配置不同。</li>
+    </ul>
+    <p class="source">来源：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/baseline.md">首轮包体与引擎基线</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/panel.md">五款同机对照</a></p>
+  </section>
+
+  <section class="section" id="quality">
+    <div class="section-head"><p class="section-label">02 · 对比</p><h2>输入质量与固定任务</h2><p>固定按键序列检验兼容性和已知行为，不代表自然输入成功率；留出词共 72 条，由项目自编，仍不是独立自然语料。</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+<th>指标</th><th class="own">萤火虫</th><th>清歌</th><th>系统五笔</th><th>微明</th><th>鼠须管</th>
+</tr></thead>
+      <tbody>
+<tr><th scope="row">同会话固定任务严格通过 /22</th><td class="own">20/22</td><td>18/22</td><td>22/22</td><td>18/22</td><td>22/22</td></tr>
+<tr><th scope="row">留出词固定键序文字匹配 /72</th><td class="own">27/72</td><td>52/72</td><td>47/72</td><td>42/72</td><td>43/72</td></tr>
+<tr><th scope="row">留出词固定键序严格匹配 /72</th><td class="own">7/72</td><td>14/72</td><td>47/72</td><td>0/72</td><td>43/72</td></tr>
+<tr><th scope="row">省键轮严格匹配 /72</th><td class="own">27/72</td><td>52/72</td><td>47/72</td><td>32/72</td><td>43/72</td></tr>
+<tr><th scope="row">省键轮实发键（固定轮 360 键）</th><td class="own">336</td><td>318</td><td>360</td><td>291</td><td>360</td></tr>
+<tr><th scope="row">完整正确窗口 /8</th><td class="own">0/8</td><td>2/8</td><td>2/8</td><td>1/8</td><td>2/8</td></tr>
+<tr><th scope="row">结束时仍有预编辑窗口 /8</th><td class="own">0/8</td><td>0/8</td><td>0/8</td><td>4/8</td><td>0/8</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul class="notes">
+<li>固定任务差异均为额外空格；固定按键序列不能当作候选准确率、真实按键成本或日常成功率。</li>
+<li>萤火虫工作场景固定键序仅 3/18 匹配，聊天场景 15/18；跨词残留、候选顺序和学习历史都会影响连续窗口结果。</li>
+<li>第二轮省键只按首轮第四键是否已提交决定省略空格，不能识别提交后是否仍在合成；微明少按 69 键但匹配数下降，不能把少按键当成效率提升。</li>
+    </ul>
+    <p class="source">来源：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/panel.md">五款同机对照</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/words.md">词组输入与按键策略</a></p>
+  </section>
+
+  <section class="section" id="recovery">
+    <div class="section-head"><p class="section-label">03 · 对比</p><h2>失败恢复、逐字与同码策略</h2><p>从词组测试挑出 12 个诊断词，独立窗口比较整词优先、清空重输和直接逐字；仅对最终正文完全正确且无合成残留计完成。</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+<th>指标</th><th class="own">萤火虫</th><th>清歌</th><th>系统五笔</th><th>微明</th><th>鼠须管</th>
+</tr></thead>
+      <tbody>
+<tr><th scope="row">整词直接完成 /12</th><td class="own">2/12</td><td>8/12</td><td>6/12</td><td>8/12</td><td>8/12</td></tr>
+<tr><th scope="row">清空重输完成 /12</th><td class="own">10/12</td><td>4/12</td><td>6/12</td><td>4/12</td><td>4/12</td></tr>
+<tr><th scope="row">逐字成功 /12</th><td class="own">12/12</td><td>12/12</td><td>11/12</td><td>12/12</td><td>12/12</td></tr>
+<tr><th scope="row">共同 11 题整词优先键数</th><td class="own">178</td><td>93</td><td>132</td><td>94</td><td>103</td></tr>
+<tr><th scope="row">共同 11 题逐字键数</th><td class="own">99</td><td>99</td><td>101</td><td>97</td><td>101</td></tr>
+<tr><th scope="row">整词优先 - 逐字按键差</th><td class="own">+79</td><td>-6</td><td>+31</td><td>-3</td><td>+2</td></tr>
+<tr><th scope="row">同码固定键序两轮结果变化 /7</th><td class="own">3/7</td><td>0/7</td><td>6/7</td><td>0/7</td><td>3/7</td></tr>
+<tr><th scope="row">数字选词 ytfy2 两轮结果</th><td class="own">义务教育 ×2</td><td>义务教育 ×2</td><td>义务教育 / 高等教育</td><td>许这 ×2</td><td>ytfy 合成 ×2</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul class="notes">
+<li>系统五笔逐字输入“环境保护”得到“环境保护发”，共同题键数统一剔除该题，只比较其余 11 题 28 字；萤火虫整词优先在该题 4 对 16 键。</li>
+<li>同码结果受历史学习、任务顺序和选词反馈影响；两轮变化不等于功能缺失，固定键位不能直接推断候选绝对名次。</li>
+    </ul>
+    <p class="source">来源：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/recovery.md">失败恢复与直接逐字</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/choices.md">同码候选与翻页</a></p>
+  </section>
+
+  <section class="section" id="latency">
+    <div class="section-head"><p class="section-label">04 · 对比</p><h2>响应延迟与连续输入</h2><p>单位毫秒。专用客户端从按键到达计至首次回调或空格提交；慢速档按住 25/间隔 50 ms，快速档按住 12/间隔 23 ms，均不包含屏幕绘制。</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+<th>指标</th><th class="own">萤火虫</th><th>清歌</th><th>系统五笔</th><th>微明</th><th>鼠须管</th>
+</tr></thead>
+      <tbody>
+<tr><th scope="row">慢速档字母首次中位</th><td class="own">3.740</td><td>3.365</td><td>8.570</td><td>4.975</td><td>2.685</td></tr>
+<tr><th scope="row">慢速档空格提交中位</th><td class="own">6.000</td><td>1.980</td><td>2.570</td><td>2.050</td><td>2.380</td></tr>
+<tr><th scope="row">慢速档空格提交 P95</th><td class="own">8.25</td><td>2.70</td><td>10.65</td><td>2.69</td><td>2.93</td></tr>
+<tr><th scope="row">快速档字母首次中位</th><td class="own">3.825</td><td>3.790</td><td>6.045</td><td>5.885</td><td>2.490</td></tr>
+<tr><th scope="row">快速档空格提交中位</th><td class="own">8.615</td><td>1.510</td><td>5.075</td><td>1.825</td><td>1.830</td></tr>
+<tr><th scope="row">快速档空格提交 P95</th><td class="own">12.72</td><td>2.94</td><td>8.20</td><td>7.78</td><td>6.91</td></tr>
+<tr><th scope="row">慢速档到快速档提交中位变化</th><td class="own">+44%</td><td>-24%</td><td>+97%</td><td>-11%</td><td>-23%</td></tr>
+<tr><th scope="row">热态首次回调 P95</th><td class="own">6.45</td><td>9.41</td><td>23.98</td><td>21.06</td><td>5.76</td></tr>
+<tr><th scope="row">持续输入 400 键字母首次中位</th><td class="own">5.100</td><td>6.290</td><td>11.470</td><td>9.530</td><td>3.770</td></tr>
+<tr><th scope="row">持续输入 400 键空格提交中位</th><td class="own">8.165</td><td>2.290</td><td>2.025</td><td>2.110</td><td>2.130</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul class="notes">
+<li>热态延迟与双速批次均来自各自完整双轮；持续输入为固定顺序单轮，数值只作同批比较。</li>
+<li>萤火虫空格提交含两次客户端回调：慢速档首次清预编辑回调 3.625 ms、到提交再加 2.375 ms；快速档为 7.020 ms、再加 1.700 ms。其他四款只记录一次提交回调。</li>
+<li>定位实验：候选窗刷新在主线程排队、提交时同步重写用户词库（可写比只读多约 1.65 ms）和额外清预编辑 IPC 分别贡献了空格路径。P95 为小样本，不用于估计故障率。</li>
+    </ul>
+    <p class="source">来源：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/speed.md">连续输入双速对照</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/resources.md">热态宿主资源与响应</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/commit.md">空格提交路径定位</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/endurance.md">持续输入与进程能量记账</a></p>
+  </section>
+
+  <section class="section" id="resources">
+    <div class="section-head"><p class="section-label">05 · 对比</p><h2>内存、CPU、磁盘与进程能量记账</h2><p>内存为宿主单个进程的 physical footprint；持续输入为每款约 63 秒、400 键；能量为 proc_pid_rusage 的进程记账，不是整机瓦数。</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+<th>指标</th><th class="own">萤火虫</th><th>清歌</th><th>系统五笔</th><th>微明</th><th>鼠须管</th>
+</tr></thead>
+      <tbody>
+<tr><th scope="row">静置宿主内存中位 MiB</th><td class="own">48.7</td><td>54.1</td><td>32.6</td><td>182.9</td><td>25.5</td></tr>
+<tr><th scope="row">输入时宿主采样峰值 MiB</th><td class="own">49.7</td><td>55.5</td><td>33.5</td><td>202.9</td><td>26.0</td></tr>
+<tr><th scope="row">热态 CPU 毫秒 / 100 键（两轮）</th><td class="own">1630 / 1580（均值 1605）</td><td>670 / 660（均值 665）</td><td>1700 / 1550（均值 1625）</td><td>830 / 1000（均值 915）</td><td>860 / 810（均值 835）</td></tr>
+<tr><th scope="row">持续输入 CPU 秒 / 400 键</th><td class="own">13.545</td><td>5.332</td><td>12.660</td><td>7.786</td><td>6.493</td></tr>
+<tr><th scope="row">持续输入能量 J / 400 键</th><td class="own">2.297</td><td>0.508</td><td>2.108</td><td>0.731</td><td>0.694</td></tr>
+<tr><th scope="row">持续输入磁盘写入 MiB / 200 次提交</th><td class="own">3.13</td><td>0.00</td><td>0.00</td><td>0.07</td><td>0.00</td></tr>
+<tr><th scope="row">持续输入 footprint 起至止 MiB</th><td class="own">49.64 至 50.27</td><td>54.69 至 54.88</td><td>32.36 至 32.77</td><td>193.70 至 195.17</td><td>25.88 至 25.86</td></tr>
+<tr><th scope="row">持续输入 footprint 峰值 MiB</th><td class="own">50.66</td><td>55.86</td><td>33.13</td><td>202.89</td><td>26.24</td></tr>
+<tr><th scope="row">持续输入唤醒 idle / interrupt</th><td class="own">17 / 784</td><td>1 / 227</td><td>9 / 858</td><td>14 / 673</td><td>10 / 407</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul class="notes">
+<li>静置内存与热态 CPU 来自资源双轮；持续输入来自 400 键固定顺序单轮，两个批次不交叉补数。</li>
+<li>微明静置时尚未切入五笔，不能用静置到输入的差值估计五笔本身增量；系统五笔只统计 SCIM_Extension。</li>
+<li>能量只覆盖宿主进程的 CPU/SoC 记账；powermetrics 需要 root，当前 macOS 的 xctrace Power Profiler 不支持 macOS；另有多轮 30 分钟产品私有根久用记录，但不是同口径五款对照。</li>
+    </ul>
+    <p class="source">来源：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/resources.md">热态宿主资源与响应</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/endurance.md">持续输入与进程能量记账</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/commit.md">空格提交路径定位</a></p>
+  </section>
+
+  <section class="section" id="compatibility">
+    <div class="section-head"><p class="section-label">06 · 对比</p><h2>真实应用兼容性</h2><p>两轮反转场景与产品顺序；每项先预热再完成连续简码、退格纠错、Esc 取消重输、数字选词和中文标点。表中为正式任务通过数/已测数。</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+<th>指标</th><th class="own">萤火虫</th><th>清歌</th><th>系统五笔</th><th>微明</th><th>鼠须管</th>
+</tr></thead>
+      <tbody>
+<tr><th scope="row">基础三编辑区（系统选源）</th><td class="own">30/30</td><td>30/30</td><td>30/30</td><td>30/30※</td><td>30/30</td></tr>
+<tr><th scope="row">Xcode 源编辑器（扩展）</th><td class="own">10/10</td><td>10/10</td><td>10/10</td><td>10/10※</td><td>0/0（预热 0/2）</td></tr>
+<tr><th scope="row">Chrome 搜索框（扩展）</th><td class="own">10/10</td><td>10/10</td><td>10/10</td><td>10/10※</td><td>10/10</td></tr>
+<tr><th scope="row">Chrome 表格单元格（扩展）</th><td class="own">10/10</td><td>10/10</td><td>10/10</td><td>10/10※</td><td>10/10</td></tr>
+<tr><th scope="row">已测正式任务合计</th><td class="own">60/60</td><td>60/60</td><td>60/60</td><td>60/60※</td><td>50/50</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul class="notes">
+<li>※ 微明基础三编辑区首次预热回显字母，按一次 Shift 切中文后补测 30/30；扩展批每个窗口初始也按 Shift 切中文，不能当作默认体验全部通过。</li>
+<li>基础场景为 Chrome 富文本、Chrome 多行输入框、TextEdit 临时文稿，使用系统快捷键循环选源；扩展场景为 Xcode 27.3 临时 Swift 源编辑器、Chrome 本地搜索框、Chrome 表格单元格。Xcode 会拦截 Control+Option+空格，改为每个产品打开新文稿前选源并校验实际正文。</li>
+<li>鼠须管默认配置 squirrel.yaml 对 com.apple.dt.Xcode 设置 ascii_mode: true，Xcode 两轮预热均回显 g f d，正式任务未执行，记为阻塞而不是失败。</li>
+<li>没有安装 Numbers/Excel，本报告“表格”是 Chrome 网页表格控件，不等同真实电子表格应用；外部选源与手点菜单的历史诊断见切换与上下文报告，旧批次不用于排名。</li>
+    </ul>
+    <p class="source">来源：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/cross.md">真实应用跨场景兼容性</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/switching.md">输入源切换与字母回显</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/context.md">选源路径回调对照</a></p>
+  </section>
+
+  <section class="section" id="engine">
+    <div class="section-head"><p class="section-label">07 · 对比</p><h2>萤火虫离线引擎基线</h2><p>只有萤火虫具备本仓库的离线引擎回放；其他四款未取得同协议引擎数据，因此不填表、不跨口径比较。</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+<th>样本 / 模式</th><th>样本数</th><th>首选</th><th>前七</th><th>全页可达</th><th>MRR@7</th><th>命中估算 KSPC</th>
+</tr></thead>
+      <tbody>
+<tr><th scope="row">full / wubi</th><td>3755</td><td>3401</td><td>3753</td><td>3755</td><td>0.9493</td><td>4.344</td></tr>
+<tr><th scope="row">full / mixed</th><td>3755</td><td>3401</td><td>3751</td><td>3755</td><td>0.94923</td><td>4.4756</td></tr>
+<tr><th scope="row">fallback / mixed</th><td>3755</td><td>140</td><td>1302</td><td>3755</td><td>0.11618</td><td>4.5077</td></tr>
+<tr><th scope="row">fallback / pinyin</th><td>3755</td><td>325</td><td>1734</td><td>3755</td><td>0.1936</td><td>4.2641</td></tr>
+<tr><th scope="row">frequent / mixed</th><td>1000</td><td>955</td><td>998</td><td>998</td><td>0.97467</td><td>3.5934</td></tr>
+<tr><th scope="row">frequent / pinyin</th><td>1000</td><td>964</td><td>998</td><td>998</td><td>0.98008</td><td>3.5934</td></tr>
+<tr><th scope="row">word2 / wubi</th><td>25</td><td>25</td><td>25</td><td>25</td><td>1.0</td><td>2.08</td></tr>
+<tr><th scope="row">word2 / mixed</th><td>25</td><td>25</td><td>25</td><td>25</td><td>1.0</td><td>2.12</td></tr>
+<tr><th scope="row">word34 / wubi</th><td>23</td><td>20</td><td>23</td><td>23</td><td>0.92754</td><td>1.1687</td></tr>
+<tr><th scope="row">word34 / mixed</th><td>23</td><td>20</td><td>23</td><td>23</td><td>0.92754</td><td>1.1928</td></tr>
+<tr><th scope="row">word2v / wubi</th><td>30</td><td>28</td><td>30</td><td>30</td><td>0.96667</td><td>2.1667</td></tr>
+<tr><th scope="row">word2v / mixed</th><td>30</td><td>28</td><td>30</td><td>30</td><td>0.96667</td><td>2.2333</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul class="notes">
+<li>五轮各 17,176 题、65,850 次按键调用，位次与自动上屏标志全部一致；独立进程初始化 54.39 ms，组合首键 P95 400.38 微秒，后续 P95/P99 478.33/690.12 微秒。</li>
+<li>纯拼音转混输后 432 个字从前七掉出、无反向新增；五笔首选被挤占 0/3474。该引擎数据不能替代五款宿主实机结果。</li>
+    </ul>
+    <p class="source">来源：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/baseline.md">首轮包体与引擎基线</a></p>
+  </section>
+
+  <section class="section" id="dictionary">
+    <div class="section-head"><p class="section-label">08 · 对比</p><h2>静态码表与留出词收录</h2><p>只比较可检查的公开文本表；同码项按不同文本去重，不展开动态造词、前缀、联想和调频。其他三款未取得同口径码表。</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+<th>指标</th><th>萤火虫</th><th>Rime 五笔 86</th>
+</tr></thead>
+      <tbody>
+<tr><th scope="row">编码数 / 编码与文本组合数</th><td>42,060 / 51,997</td><td>99,080 / 136,916</td></tr>
+<tr><th scope="row">GB2312 一级字指定码收录</th><td>3,755 / 3,755</td><td>3,755 / 3,755</td></tr>
+<tr><th scope="row">其中该编码只对应一个文本</th><td>2,230</td><td>1,512</td></tr>
+<tr><th scope="row">其中该编码对应超过七个文本</th><td>2</td><td>58</td></tr>
+<tr><th scope="row">一级、二级简码指定项</th><td>25/25、40/40</td><td>25/25、40/40</td></tr>
+<tr><th scope="row">两组双字词指定码</th><td>25/25、30/30</td><td>24/25、29/30</td></tr>
+<tr><th scope="row">三四字词指定码</th><td>23/23</td><td>10/23</td></tr>
+<tr><th scope="row">72 条留出题整词收录</th><td>29</td><td>44</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul class="notes">
+<li>题集与编码对萤火虫项目有选择偏差；Rime 使用本机安装的五笔 86 表，不代表框架支持的全部方案。</li>
+<li>更多条目伴随更多同码项，不能仅凭表规模或整词收录直接推断首选准确率；输入质量以固定任务、留出词和失败恢复分项读取。</li>
+    </ul>
+    <p class="source">来源：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/panel.md">五款同机对照</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/words.md">词组输入与按键策略</a></p>
+  </section>
+
+  <section class="section" id="recommendations">
+    <div class="section-head"><p class="section-label">迭代建议</p><h2>下一步把力气花在哪里</h2><p>按证据排序；每项都应回到同一套 Benchmark 验证，不用总分掩盖单项退化。</p></div>
+    <div class="recommendations">
+      <article class="recommendation">
+        <div class="recommendation-head"><span class="badge priority-p0">P0</span><h3>把空格提交从按键同步路径里拆出来</h3></div>
+        <p>按 ADR-459 的三段证据推进：候选窗刷新移出按键同步路径或合并/空闲刷新；学习持久化改为防抖批量写入并保留退出/异常恢复语义；评估提交前清预编辑能否由 insertText 直接替换并覆盖真实客户端。</p>
+        <p class="target"><strong>目标：</strong>慢速档空格提交中位降到 3.0 ms 以内，快速档不再超过慢速档 20%，快速档提交 P95 不超过 8 ms；持续输入 400 键 CPU 不超过 7 秒、磁盘写入不超过 0.2 MiB。</p>
+        <p class="source">证据：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/speed.md">连续输入双速对照</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/resources.md">热态宿主资源与响应</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/commit.md">空格提交路径定位</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/endurance.md">持续输入与进程能量记账</a></p>
+      </article>
+      <article class="recommendation">
+        <div class="recommendation-head"><span class="badge priority-p0">P0</span><h3>优先补齐工作场景词组与整词成功路径</h3></div>
+        <p>围绕工作场景 3/18、整词直接完成 2/12 但逐字 12/12 的差异，增加独立自然语料、单词独立窗口、失败后取消重输和按实际候选翻页的对照；优化词组候选/自动上屏与学习反馈，不用自编留出题训练排序。</p>
+        <p class="target"><strong>目标：</strong>在独立语料上提高整词直接完成率且不牺牲逐字成功 12/12；固定键序严格匹配和工作场景命中不再低于本轮基线，新增用例必须单独留出验证。</p>
+        <p class="source">证据：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/panel.md">五款同机对照</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/words.md">词组输入与按键策略</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/recovery.md">失败恢复与直接逐字</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/baseline.md">首轮包体与引擎基线</a></p>
+      </article>
+      <article class="recommendation">
+        <div class="recommendation-head"><span class="badge priority-p1">P1</span><h3>守住真实应用兼容性并扩展应用矩阵</h3></div>
+        <p>保持现有 6 个编辑场景（TextEdit、Chrome 富文本/多行/搜索框/表格、Xcode 源编辑器）每轮回归；后续补 Numbers/Excel 等表格应用、Electron 输入框和代码补全冲突场景，继续区分初始语言状态、系统选源与产品缺陷。</p>
+        <p class="target"><strong>目标：</strong>萤火虫已测正式任务保持 100% 通过；新增场景先写清应用/控件/输入源/初始语言，再进入对比表；阻塞项保留证据，不用通过率掩盖未测。</p>
+        <p class="source">证据：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/cross.md">真实应用跨场景兼容性</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/switching.md">输入源切换与字母回显</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/context.md">选源路径回调对照</a></p>
+      </article>
+      <article class="recommendation">
+        <div class="recommendation-head"><span class="badge priority-p1">P1</span><h3>补独立账户与长时/整机能耗证据</h3></div>
+        <p>在独立测试账户固定词库初态、运行时长和后台负载，重跑五款；延长持续输入到小时级，必要时用有权限的 powermetrics 或整机电源采样补充瓦特级读数；记录冷启动、断网和重启恢复。</p>
+        <p class="target"><strong>目标：</strong>每项数据绑定执行 SHA、批次目录、设备和权限；报告明确区分宿主进程记账与整机瓦数，不用 63 秒批次推断长期泄漏或续航。</p>
+        <p class="source">证据：<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/resources.md">热态宿主资源与响应</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/endurance.md">持续输入与进程能量记账</a>、<a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/cross.md">真实应用跨场景兼容性</a></p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="gaps">
+    <div class="section-head"><p class="section-label">边界</p><h2>尚未覆盖的证据</h2></div>
+    <ul class="scope-list">
+      <li>五款使用日常账户已有词库、缓存和学习历史；独立标准账户的受控同初态五款对照仍待完成。</li>
+      <li>能量是 proc_pid_rusage 的宿主进程记账（纳焦），不是整机瓦数；powermetrics 需要 root，macOS 27 的 xctrace Power Profiler 不支持 macOS。</li>
+      <li>持续输入批次每款约 63 秒、固定顺序单轮，不是小时级久用；历史 30 分钟私有根久用记录不能替代同口径五款长时对比。</li>
+      <li>没有安装 Numbers/Excel 等真实电子表格应用，表格场景是 Chrome 网页表格控件；代码场景是 Xcode 源编辑器，未覆盖代码补全/插件冲突。</li>
+      <li>固定键序、自编 72 条留出题和一级简码不能代表自然输入、熟练用户选键、长句或生僻字。</li>
+      <li>其他四款未取得同口径离线引擎/码表数据；隐私、联网和本地日志只做了边界说明，没有做五款运行时抓包对照。</li>
+      <li>微明默认语言状态、鼠须管本地默认 Xcode ASCII、Xcode 拦截系统选源快捷键，都会影响自动化预热；这些必须随批次保留说明。</li>
+    </ul>
+  </section>
+
+  <section class="section" id="evidence">
+    <div class="section-head"><p class="section-label">证据</p><h2>报告与批次索引</h2><p>数值均来自仓库内的报告；原始回放目录保留在本机 benchmark/out，不入库。</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>报告</th><th>批次 / 日期</th></tr></thead>
+      <tbody>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/baseline.md">首轮包体与引擎基线</a></td><td>2026-12-28 至 29 日</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/panel.md">五款同机对照</a></td><td>benchmark/out/panel.FeeA0m</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/words.md">词组输入与按键策略</a></td><td>benchmark/out/panel.pLAd97</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/recovery.md">失败恢复与直接逐字</a></td><td>benchmark/out/panel.4kmek1</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/choices.md">同码候选与翻页</a></td><td>benchmark/out/panel.lvM4gm</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/speed.md">连续输入双速对照</a></td><td>benchmark/out/panel.Oy0tWA</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/resources.md">热态宿主资源与响应</a></td><td>benchmark/out/panel.uk3iV9</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/cross.md">真实应用跨场景兼容性</a></td><td>benchmark/out/cross.QOBrdy + cross.eS8CmA</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/commit.md">空格提交路径定位</a></td><td>benchmark/out/panel.Oy0tWA + 隔离探针</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/endurance.md">持续输入与进程能量记账</a></td><td>benchmark/out/panel.lfoQOD</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/switching.md">输入源切换与字母回显</a></td><td>benchmark/out/cross.KNrmot</td></tr>
+<tr><td><a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/benchmark/context.md">选源路径回调对照</a></td><td>benchmark/out/context.85gqiX</td></tr>
+      </tbody>
+    </table></div>
+    <p class="source">本页由 <code>benchmark/comparison.json</code> 生成；更新后运行 <code>python3 tools/render-benchmark.py</code>，再跑站点与离线回归。最近更新：2026-12-29。</p>
+  </section>
+</main>
+<footer class="site-bar">
+  <div><strong>萤火虫 Lampyris</strong><small>GPL-3.0-or-later</small></div>
+  <nav aria-label="页脚导航">
+    <a href="index.html#privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6"/></svg>隐私</a>
+    <a href="benchmark.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>评测对比</a>
+    <a href="standards.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>拆字标准</a>
+    <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/常见问题.md"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2.2Q12 12.5 12 14m0 3h.1"/></svg>常见问题</a>
+    <a href="https://github.com/EasyIndie/EasyInputMethod/blob/main/docs/故障恢复.md"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8M6 6l3 3m6 6 3 3M6 18l3-3m6-6 3-3"/></svg>故障恢复</a>
+    <a href="https://github.com/EasyIndie/EasyInputMethod/releases/latest"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 1 7M12 7v5l3 2"/></svg>发布记录</a>
+  </nav>
+</footer>
+</div>
+</body>
+</html>
