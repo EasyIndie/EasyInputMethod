@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-29 / pi（Benchmark 对比报告与 Pages 对比页 ADR-462，dev `169c224` 待交接提交，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-29 / pi（Benchmark 对比报告与 Pages 对比页 ADR-462，PR #417 已合入 main `c0db3fb`，Pages 52559185283 已部署并回读 `/benchmark.html`）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make benchmark-test`（54 例）、`make macos-offline-tests`（427 例）通过；PR #416 四项通过，macOS 无运行器，暂缓关闭，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
@@ -67,7 +67,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 3. 未决
 
-- [ ] 对比页 `benchmark.html` 已接入站点源并通过离线回归；正式展示需将 dev 合入 main 后触发 Pages 并回读 `https://input.jokerhub.cn/benchmark.html`。
+- [ ] 对比页已上线 `https://input.jokerhub.cn/benchmark.html`（Pages 52559185283，回读 200，首页/标准页入口与 CSS 均 200）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
 
 - [ ] 模拟系统快捷键与真实菜单切换尚未逐项对照；跨应用微明仍先启用 Shift 切中文（ADR-457），不视为默认体验通过。
 
@@ -93,7 +93,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 4. 下一步
 
-- 对比报告与站点页已完成（ADR-462，dev `169c224`）：按需把 dev 这批 Benchmark/报告改动通过 `dev → main` PR 收尾，合并后 dispatch Pages 并回读 `/benchmark.html`。产品代码未改；下一步由用户决定是否按 ADR-459 修复空格提交/候选窗刷新/词库写入，或继续独立账户与更多应用对照；投键前提醒。
+- 对比报告与站点页已完成并上线（ADR-462，PR #417 → main `c0db3fb`，Pages 52559185283）。产品代码未改；下一步由用户决定是否按 ADR-459 修复空格提交/候选窗刷新/词库写入，或继续独立账户与更多应用对照；投键前提醒。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -117,7 +117,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
-- 2026-12-29 / pi：ADR-462 长期竞品对比基线 `benchmark/comparison.json` 生成 Markdown 与站点对比页并接入导航；页面/生成器/站点测试通过；待 dev→main 后部署 Pages 回读。
+- 2026-12-29 / pi：ADR-462 长期竞品对比基线生成 Markdown 与站点对比页；PR #417 合入 main `c0db3fb`，Pages 52559185283 部署成功，回读 `/benchmark.html`、首页/标准页入口和 CSS 均 200，离线回归 427 例与 `make verify` 通过。
 
 - 2026-12-29 / pi：ADR-459–461 定位空格提交路径；Xcode/搜索框/表格 140/140，Squirrel Xcode 默认 ASCII 阻塞；五款 400 键持续输入完成并还原，进程能量记账 2.297 J/3.13 MiB 写入最高。
 
