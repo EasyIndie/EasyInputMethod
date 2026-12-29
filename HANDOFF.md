@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-28 / Codex（一期 Benchmark 在 dev 73c4824，#416 暂缓，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-29 / Codex（一期 Benchmark 在 dev 73c4824，#416 暂缓，main 4154eb6）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make macos-offline-tests`（CI 离线回归）通过；PR #416 四项通过，macOS 无运行器，暂缓关闭，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
@@ -9,7 +9,7 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-28） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 823 行 `5c22e4784dee`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 852 行 `7e37d77081f3`，`practice.tsv` 10 行 `c0a6c22e9d73`，萤火虫 | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
@@ -18,7 +18,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 | 项目 | 结果 |
 |---|---|
-| [一期评测](benchmark/baseline.md) | 五轮及复测候选与自动上屏一致，6 项工具测试通过。三款竞品包已核验，位于本机下载目录 IME-Benchmark.8gSS4N，未安装或投键。30 分钟日常负载物理内存中位 118.8 MiB，首末四分段均值差 +4.61 MiB，仅限该进程。 |
+| [一期评测](benchmark/baseline.md) | 五轮及复测候选与自动上屏一致，6 项工具测试通过。三款竞品包已核验，位于本机下载目录 IME-Benchmark.8gSS4N，已安装至当前用户输入法目录，系统五笔与萤火虫完成两轮实机回放。30 分钟日常负载物理内存中位 118.8 MiB，首末四分段均值差 +4.61 MiB，仅限该进程。 |
 | [宣传片](video/README.md) | [media-v1](https://github.com/EasyIndie/EasyInputMethod/releases/tag/media-v1) 已发布，1.6.6 Brand 19 秒，Guide.mp4 八章原速实录 56.8 秒，含章节与配套 SRT，原 Live 含「谢谢你。」实录；音频及产物不入库 |
 | CI 分流 | ADR-433，#405、#406 文件组合回归通过，未改产品和已装包 |
 | [官网](https://input.jokerhub.cn/) | ADR-429–432，#406 合入 main `7365571`；[Pages 52187849868](https://github.com/EasyIndie/EasyInputMethod/actions/runs/52187849868) 成功，首页、标准页及 6 个资源回读一致 |
@@ -30,6 +30,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 | [IT-22](docs/tasks/T-ITER-22-coverage.md) | 双档回放、脚本反例和亮暗 30 张对比度通过。N2 第 17、18 项旧包失败，签名候选 33/33 通过。原始记录在 air 的 `/tmp/lampyris-340.mpzKBs/{live7,candidate1}`，临时文件可能被系统回收 |
 
 ## 3. 未决
+
+- [ ] 三款第三方输入源尚未启用，独立账户受控对照待测。
 
 - [ ] #416 恢复点 dev `73c4824065f52050bd296b95393c1a88d507e324`。Actions 52313380579 两轮 macOS arm64 排队 15 分钟无机器，重试 job 161798874394。其余四项通过。未合入 main。
 
@@ -46,7 +48,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 4. 下一步
 
-- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。竞品安装会注册输入源，独立账户和键鼠时段另约。先确认鼠须管五笔方案，再按 benchmark/README.md 做同机对照。
+- GitHub macOS 容量恢复后由 Codex 重开 #416，核对 dev 最新 head 并重跑检查，绿后 merge commit。清歌、微明、鼠须管 TIS 已注册，系统设置搜索无结果。用户自行注销重登后核查，禁止代为注销，投键前提醒。先确认鼠须管五笔方案，再按 benchmark/README.md 做同机对照。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -70,6 +72,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-29 / Codex：系统五笔与萤火虫两轮一级简码正文全通过，恢复萤火虫。三款第三方输入源待重登核对。
+
 - 2026-12-28 / Codex：一期评测工程和基线在 dev 73c4824，包体已核验，实机另约。#416 因 macOS 运行器不足暂缓。
 
 - 2026-12-28 / Codex：ADR-442，#415 合入 4154eb6。Pages 52299659359 部署两部影片，桌面和手机宽度线上播放、关闭及 README 入口回读通过，首屏不请求视频。
@@ -83,5 +87,3 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 2026-12-28 / Codex：dev c886ab8，品牌片首帧及夜景平铺修复，指南字体调整。按原时间点重渲染缺块，最终 Brand 570 帧、GuidePreview 720 帧连续性检查通过，make verify 通过。未录屏。
 
 - 2026-12-28 / Codex：ADR-440，dev b1583a0。品牌片三项价值、无平台与网址，核对四镜头、字幕和八章键帽，make verify 通过。实录仍待用户安排。
-
-- 2026-12-28 / Codex：ADR-439，dev 69501bc。Brand 16 秒含配乐，指南八章版式、临时纯色合成及元数据校验通过，make verify 通过。未操作键鼠，未录屏。
