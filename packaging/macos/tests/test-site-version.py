@@ -127,6 +127,21 @@ class SiteSourceTests(unittest.TestCase):
         self.assertNotRegex((SITE.parent / "assets/copy.js").read_text(), r"readText|fetch\(")
 
 
+class FaviconTests(unittest.TestCase):
+    def test_all_site_pages_declare_local_favicon(self):
+        icon_png = ROOT / "site/assets/favicon.png"
+        icon_ico = ROOT / "site/favicon.ico"
+        self.assertTrue(icon_png.is_file(), "缺少 assets/favicon.png")
+        self.assertTrue(icon_ico.is_file(), "缺少 favicon.ico")
+        self.assertEqual(icon_png.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(icon_ico.read_bytes()[:4], b"\x00\x00\x01\x00")
+        for page in (SITE, STANDARDS, BENCHMARK):
+            html = page.read_text(encoding="utf-8")
+            self.assertIn('rel="icon" href="favicon.ico"', html, f"{page.name} 缺少 ICO favicon")
+            self.assertIn('href="assets/favicon.png"', html, f"{page.name} 缺少 PNG favicon")
+            self.assertIn('rel="apple-touch-icon"', html, f"{page.name} 缺少触屏图标")
+
+
 class BenchmarkReportTests(unittest.TestCase):
     """对比报告由 JSON 生成，站点页与 Markdown 必须同步且自包含。"""
 

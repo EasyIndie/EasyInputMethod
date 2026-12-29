@@ -236,6 +236,9 @@ def render_html(data: dict) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{h(data["title"])}，萤火虫 Lampyris</title>
 <meta name="description" content="{html.escape(data["description"], quote=True)}">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/lampyris-icon.png">
 <link rel="stylesheet" href="assets/common.css">
 <link rel="stylesheet" href="assets/benchmark.css">
 </head>
