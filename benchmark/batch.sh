@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
-[[ $# -ge 1 && $1 == --foreground && ( $# == 1 || ( $# == 2 && ( $2 == --words || $2 == --recovery || $2 == --choices ) ) ) ]] || exit 64
+[[ $# -ge 1 && $1 == --foreground && ( $# == 1 || ( $# == 2 && ( $2 == --words || $2 == --recovery || $2 == --choices || $2 == --resources ) ) ) ]] || exit 64
 probe=tools/macos-probe
 if pgrep -f 'lampyris-imetype.app/Contents/MacOS/imetype' >/dev/null || pgrep -x keytopid >/dev/null; then exit 78; fi
 make -C "$probe" bin/footprint bin/imetype bin/tissrc bin/keytopid

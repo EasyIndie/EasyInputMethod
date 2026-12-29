@@ -81,3 +81,7 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 |khkh|蹊跷|8、7、7、7、6|6|
 
 8 组共 40 次提交，重复结果一致。训练“踌躇”后“中路”从第 2 位退到第 3 位，复现了[实机的换位现象](choices.md)。训练“蹊跷”一次后已进入首页。各组的“跟踪”和“高等教育”在训练前后均为首选，另一编码的观测词名次未变。只验证即时进程重启，不推断长期保持、其他输入法行为或上次实机变化的唯一原因。五款初始状态对照仍需独立 macOS 账户。
+
+## 热态宿主资源和按键回调
+
+[资源与响应实测](resources.md)。先满足上文实机环境和授权条件，五个宿主都应已运行。提前提醒并预留约 4 分钟，运行 `bash benchmark/batch.sh --foreground --resources`。结束后运行 `python3 benchmark/resources.py benchmark/out/panel.随机串`。只采集当前 UID 的进程。预热正文不符或仍在合成时跳过该轮负载，两轮未全部通过的产品不比较输入成本。保留异常窗口，不跨批补齐。

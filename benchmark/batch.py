@@ -40,7 +40,7 @@ def tasks():
 def resource(product):
     names = dict(lampyris="Lampyris", qingg="Qingg", glimmer="glimmer-macos",
                  apple="SCIM_Extension", squirrel="Squirrel")
-    processes = command("ps","-ax","-o","pid=,comm=").splitlines()
+    processes = command("ps","-U",str(os.getuid()),"-o","pid=,comm=").splitlines()
     ids = [line.strip().split()[0] for line in processes if line.endswith("/"+names[product])
            and "/Input Methods/" in line]
     if len(ids)!=1:
@@ -63,6 +63,8 @@ def current():
 
 
 def check(base, expected, source):
+    if os.stat("/dev/console").st_uid != os.getuid():
+        raise RuntimeError("前台账户已变化")
     if base != expected or current()!=source:
         raise RuntimeError("设备、会话、客户端、供电或输入源发生变化")
     if '"CGSSessionScreenIsLocked"=Yes' in command("ioreg","-n","Root","-d1"):
@@ -120,7 +122,28 @@ def choice_tasks():
             ("back","khkh=- ","跟踪")]
 
 
-def run(out, words=False, recovery=False, choices=False):
+def resource_order():
+    return ["glimmer"] + [p for p in SOURCES if p != "glimmer"]
+
+
+def resource_tasks():
+    cases = scenarios("wubi")
+    return [("warm", "g f d ", "一地在"),
+            ("load", "".join(k for k,_ in cases), "".join(t for _,t in cases))]
+
+
+def sample_host(pid, stop):
+    samples = []
+    start = time.monotonic()
+    while True:
+        mib = float(command(PROBE/"bin/footprint", pid))
+        minutes, seconds = command("ps", "-p", pid, "-o", "time=").split(":")
+        samples.append([time.monotonic()-start, mib, 60*int(minutes)+float(seconds)])
+        if stop.wait(.5):
+            return samples
+
+
+def run(out, words=False, recovery=False, choices=False, resources=False):
     original = current()
     if '"CGSSessionScreenIsLocked"=Yes' in command("ioreg","-n","Root","-d1"):
         raise RuntimeError("屏幕已锁定")
@@ -129,7 +152,7 @@ def run(out, words=False, recovery=False, choices=False):
     if b'scheme = "none"' not in temp or b'wubi = "86"' not in temp:
         raise ValueError("请核对微明的五笔设置")
     base = environment()
-    order = list(SOURCES)
+    order = resource_order() if resources else list(SOURCES)
     if not all("enabled "+v in command(TS,"list").splitlines() for v in SOURCES.values()):
         raise RuntimeError("请先启用五款输入源")
     study = dict(schema=3 if words else 2, baseline=base, initial=original, tasks=word_tasks() if words else tasks(), hold=45, gap=95,
@@ -138,12 +161,27 @@ def run(out, words=False, recovery=False, choices=False):
                  modes=dict(lampyris="mixed",glimmer="86",squirrel="wubi86",qingg="default",apple="WBX"),
                  script=sha(Path(__file__)), heat=command("pmset","-g","therm"),
                  rime=sha(Path.home()/"Library/Rime/wubi86.dict.yaml"))
+    if resources:
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        study.update(schema=6, tasks=resource_tasks())
     if choices:
         study.update(schema=5,tasks=choice_tasks())
     if recovery:
         import recover
         study.update(schema=4,tasks=recover.plans(word_samples()),policy=sha(Path(recover.__file__)))
     study["hosts"] = {k: resource(k) for k in order}
+    if resources:
+        if not all(study["hosts"].values()):
+            raise RuntimeError("缺少当前账户宿主")
+        stop = Event()
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            jobs = {k:pool.submit(sample_host,h["pid"],stop) for k,h in study["hosts"].items()}
+            try:
+                time.sleep(15)
+            finally:
+                stop.set()
+            study["idle"] = {k:j.result() for k,j in jobs.items()}
     write(out/"study.json",study)
     try:
         for n, sequence in enumerate(study["orders"]):
@@ -151,7 +189,7 @@ def run(out, words=False, recovery=False, choices=False):
                 source = SOURCES[product]
                 if product=="glimmer" and CONFIG.read_bytes()==config:
                     CONFIG.write_bytes(temp)
-                    time.sleep(3)
+                    time.sleep(8 if resources else 3)
                 command(TS,"select",source)
                 time.sleep(2)
                 for label, keys, expected in study["tasks"]:
@@ -181,8 +219,20 @@ def run(out, words=False, recovery=False, choices=False):
                         directory.mkdir(mode=0o700)
                         write(directory/"plan.json",dict(spec=keys,target=expected,direct=bool(n)))
                         options=["--recovery",directory.resolve()]
-                    data = json.loads(command(PROBE/"type-session.sh", "g" if feedback else keys,*options,"--source",source,
+                    def replay():
+                        return json.loads(command(PROBE/"type-session.sh", "g" if feedback else keys,*options,"--source",source,
                                       "--settle","2",env=dict(os.environ,KEY_HOLD="45",KEY_INTERVAL="95")))
+                    if resources and label=="load":
+                        stop = Event()
+                        with ThreadPoolExecutor(max_workers=1) as pool:
+                            job = pool.submit(sample_host,study["hosts"][product]["pid"],stop)
+                            try:
+                                data = replay()
+                            finally:
+                                stop.set()
+                            item["samples"] = job.result()
+                    else:
+                        data = replay()
                     check(environment(),base,source)
                     count = sum(1 if s in ("delete","esc") else len(s) for s in keys.split(";"))
                     if feedback:
@@ -196,6 +246,9 @@ def run(out, words=False, recovery=False, choices=False):
                     write(out/f"{n}-{product}-{label}.json",item)
                     if data.get("thermal_state") != 0:
                         raise RuntimeError("温控状态不在正常范围")
+                    if resources and label=="warm" and (data.get("text")!=expected or data["marked_at_end"]):
+                        print("预热未通过，跳过本轮负载",product,flush=True)
+                        break
                     if label=="warm" and data.get("text")!=expected:
                         raise RuntimeError("预热正文不一致，核对输入源")
                     before = study["hosts"][product]
@@ -211,7 +264,7 @@ def run(out, words=False, recovery=False, choices=False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple","--recovery","--choices"):
+    if len(sys.argv)!=4 or sys.argv[1]!="--foreground" or sys.argv[3] not in ("--words","--simple","--recovery","--choices","--resources"):
         sys.exit("请使用 batch.sh --foreground")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(78))
-    run(Path(sys.argv[2]),sys.argv[3]=="--words",sys.argv[3]=="--recovery",sys.argv[3]=="--choices")
+    run(Path(sys.argv[2]),sys.argv[3]=="--words",sys.argv[3]=="--recovery",sys.argv[3]=="--choices",sys.argv[3]=="--resources")
