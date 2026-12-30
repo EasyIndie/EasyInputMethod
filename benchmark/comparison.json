@@ -968,12 +968,12 @@
         {
           "label": "真人迁移与实机",
           "cells": [
-            "BLOCKED：无明确同意参与者、签名候选未获换包/键鼠授权；不发布收益声明，#431/#432/#429 保持开放。"
+            "T-LOOP-18 授权后在 main `a53ece9` 签名候选上完成实机换包/键鼠复测：开窗、错答重试、⌘W、回文稿、L0 拼音兜底、复习、重置、重启和身份恢复 PASS（证据 benchmark/m2-acceptance.md）；人工 VoiceOver 听测与真人 T0/T1/T2/T3 试点仍待人工/参与者，#431/#432/#429 保持开放。"
           ]
         }
       ],
       "notes": [
-        "证据文件：benchmark/m2-acceptance.md、benchmark/transfer.md、docs/experiments/m2-pilot/README.md；真人试点前须完成 T-LOOP-18 与知情同意。"
+        "证据文件：benchmark/m2-acceptance.md、benchmark/transfer.md、docs/experiments/m2-pilot/README.md；真实签名候选实机已授权复测，真人试点前须完成知情同意。"
       ],
       "evidence": [
         "m2-acceptance"
@@ -1036,7 +1036,7 @@
     "固定键序、自编 72 条留出题和一级简码不能代表自然输入、熟练用户选键、长句或生僻字。",
     "其他四款未取得同口径离线引擎/码表数据；隐私、联网和本地日志只做了边界说明，没有做五款运行时抓包对照。",
     "微明默认语言状态、鼠须管本地默认 Xcode ASCII、Xcode 拦截系统选源快捷键，都会影响自动化预热；这些必须随批次保留说明。",
-    "M2 真人迁移试点尚无数据（T-LOOP-19 BLOCKED）；学练用闭环只发布工程证据，不宣称学习收益。"
+    "M2 真人迁移试点尚无数据（T-LOOP-19 BLOCKED）；学练用闭环只发布工程与实机验证证据，不宣称学习收益。"
   ],
   "site": {
     "lead": "我们把萤火虫和清歌、系统五笔、微明、鼠须管放在同一台 Mac 上，用同一套脚本比较打字速度、常用词、资源占用和真实应用兼容性。看图就懂，完整方法和原始证据都在 GitHub。",
