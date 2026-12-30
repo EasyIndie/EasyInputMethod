@@ -14,7 +14,23 @@ on run argv
             if operation is "create" then
                 if exists document fixtureName then error "BLOCKED 测试文档名称冲突"
                 activate
+                if (count of originalIDs) > 0 then
+                    -- Let TextEdit reuse a fresh blank window instead of a user's.
+                    set blankName to name of (make new document)
+                    repeat 30 times
+                        if (count of (windows whose name is blankName and visible is true)) is 1 then exit repeat
+                        delay 0.1
+                    end repeat
+                    set blankID to id of first window whose name is blankName and visible is true
+                    if blankID is in originalIDs then error "BLOCKED 新建窗口ID重复"
+                end if
                 open fixtureFile
+                if (count of originalIDs) > 0 then
+                    if exists window id blankID then
+                        set blankDoc to document of window id blankID
+                        if name of window id blankID is blankName and not modified of blankDoc and text of blankDoc is "" then close window id blankID saving no
+                    end if
+                end if
                 repeat 40 times
                     if (count of (documents whose name is fixtureName)) is 1 and (count of (windows whose name is fixtureName and visible is true)) is 1 then exit repeat
                     delay 0.1
