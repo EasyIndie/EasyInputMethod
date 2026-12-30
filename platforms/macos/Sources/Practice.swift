@@ -652,3 +652,383 @@ final class PracticeSession {
 
     var summary: String { progress.summary }
 }
+
+/// M2 首课「明天」（ADR-478）：步骤引用登记在 `data/lessons/first-lesson-v1.tsv`，
+/// 答案全部从随包 B0、键位布局与核心词表现场解析；不写 `practice.tsv`、不改专项解锁或正确率。
+final class FirstLessonSession {
+    enum StepKind: String {
+        case demo, quiz, choice, trial
+    }
+
+    struct Step {
+        let id: String
+        let kind: StepKind
+        let target: String
+        let capability: String
+        let prompt: String
+        let answer: String
+        let fullCode: String?
+        let shortCode: String?
+        let roots: [(glyph: String, key: String)]
+    }
+
+    enum ItemResult: String {
+        case solo, help, wrong, skip
+    }
+
+    struct ItemOutcome {
+        let stepID: String
+        let target: String
+        let result: ItemResult
+        let firstAttempt: String?
+        let answer: String
+    }
+
+    struct Settlement {
+        let outcomes: [ItemOutcome]
+        let startedAt: Int
+        let finishedAt: Int
+
+        var soloCount: Int { outcomes.filter { $0.result == .solo }.count }
+        var helpCount: Int { outcomes.filter { $0.result == .help }.count }
+        var wrongCount: Int { outcomes.filter { $0.result == .wrong }.count }
+        var skipCount: Int { outcomes.filter { $0.result == .skip }.count }
+
+        var summary: String {
+            "独立答对 \(soloCount)/\(outcomes.count) · 有提示 \(helpCount) · 重试/错题 \(wrongCount) · 跳过 \(skipCount)"
+        }
+    }
+
+    enum Event {
+        case demonstrated(stepID: String, target: String,
+                          roots: [(glyph: String, key: String)],
+                          shortCode: String?, fullCode: String?)
+        case firstAttempt(stepID: String, input: String, correct: Bool)
+        case hinted(stepID: String, level: Int, message: String)
+        case revealed(stepID: String, answer: String)
+        case retried(stepID: String, input: String, correct: Bool)
+        case reviewed(stepID: String, result: ItemResult?)
+        case skipped(stepID: String)
+        case trial(stepID: String, target: String, input: String,
+                   matches: Bool, firstMismatch: Int?)
+        case finished(Settlement)
+    }
+
+    private let steps: [Step]
+    private let receiver: (Event) -> Void
+    private let now: () -> Int
+    private var started = false
+    private var startedAt = 0
+    private var index = 0
+    private var reviewIndex: Int?
+    private var finishedSettlement: Settlement?
+    private var outcomes: [String: ItemOutcome] = [:]
+    private var outcomeOrder: [String] = []
+    private var firstAttempt: String?
+    private var retrying = false
+    private var wrongFirst = false
+    private var hintLevel = 0
+    private var revealed = false
+    private var trialMismatch = false
+
+    /// `steps` nil 时读取随包首课编排；`now` 可注入内存测试时钟。
+    init?(steps: [Step]? = nil, receiver: @escaping (Event) -> Void,
+          now: @escaping () -> Int = { Int(Date().timeIntervalSince1970) }) {
+        if let steps {
+            guard !steps.isEmpty else { return nil }
+            self.steps = steps
+        } else {
+            guard let loaded = FirstLessonScript.load(), !loaded.isEmpty else { return nil }
+            self.steps = loaded
+        }
+        self.receiver = receiver
+        self.now = now
+    }
+
+    /// 目前可作答的步骤（演示步由 `start()` 自动展示后跳过；回看时为 nil）。
+    var currentStep: Step? {
+        guard started, finishedSettlement == nil, reviewIndex == nil, index < steps.count else { return nil }
+        return steps[index]
+    }
+
+    var isReviewing: Bool { reviewIndex != nil }
+    var isFinished: Bool { finishedSettlement != nil }
+    var outcomesInOrder: [ItemOutcome] { outcomeOrder.compactMap { outcomes[$0] } }
+
+    /// 开始课程：记录起始时钟，展示开头示范步（若存在）。
+    func start() {
+        guard !started else { return }
+        started = true
+        startedAt = now()
+        advancePastDemos()
+    }
+
+    private func advancePastDemos() {
+        while index < steps.count, steps[index].kind == .demo {
+            let step = steps[index]
+            receiver(.demonstrated(stepID: step.id, target: step.target,
+                                   roots: step.roots, shortCode: step.shortCode,
+                                   fullCode: step.fullCode))
+            index += 1
+        }
+    }
+
+    /// 请求提示（不结算、不改首答）；回看或结束后忽略。
+    @discardableResult
+    func requestHint() -> String? {
+        guard let step = currentStep, step.kind != .demo else { return nil }
+        hintLevel = max(1, hintLevel + 1)
+        let message = hintMessage(for: step, input: firstAttempt ?? "")
+        receiver(.hinted(stepID: step.id, level: hintLevel, message: message))
+        return message
+    }
+
+    /// ⌘↩ 揭答：只标记本次使用了帮助，仍需用户提交；回看或结束后忽略。
+    @discardableResult
+    func reveal() -> String? {
+        guard let step = currentStep, step.kind != .demo else { return nil }
+        revealed = true
+        receiver(.revealed(stepID: step.id, answer: step.answer))
+        return step.answer
+    }
+
+    /// 提交当前步骤答案或试打文本。回看/结束/演示态返回 false。
+    @discardableResult
+    func submit(_ input: String) -> Bool {
+        guard let step = currentStep, step.kind != .demo else { return false }
+        if step.kind == .trial {
+            let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+            let matches = trimmed == step.target
+            let mismatch = matches ? nil : Self.firstMismatch(expected: step.target, actual: trimmed)
+            receiver(.trial(stepID: step.id, target: step.target, input: trimmed,
+                            matches: matches, firstMismatch: mismatch))
+            if matches {
+                let result: ItemResult = wrongFirst || trialMismatch
+                    ? .wrong
+                    : ((hintLevel > 0 || revealed) ? .help : .solo)
+                complete(step, result: result)
+            } else {
+                if firstAttempt == nil { firstAttempt = trimmed }
+                trialMismatch = true
+                wrongFirst = true
+            }
+            return true
+        }
+        let normalized = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let correct = normalized == step.answer.lowercased()
+        if !retrying {
+            firstAttempt = input
+            receiver(.firstAttempt(stepID: step.id, input: input, correct: correct))
+            if correct {
+                complete(step, result: (hintLevel > 0 || revealed) ? .help : .solo)
+            } else {
+                wrongFirst = true
+                retrying = true
+                hintLevel = max(1, hintLevel)
+                receiver(.hinted(stepID: step.id, level: hintLevel,
+                                 message: hintMessage(for: step, input: input)))
+            }
+        } else {
+            receiver(.retried(stepID: step.id, input: input, correct: correct))
+            if correct {
+                let result: ItemResult = wrongFirst
+                    ? .wrong
+                    : ((hintLevel > 0 || revealed) ? .help : .solo)
+                complete(step, result: result)
+            } else {
+                hintLevel += 1
+                receiver(.hinted(stepID: step.id, level: hintLevel,
+                                 message: hintMessage(for: step, input: input)))
+            }
+        }
+        return true
+    }
+
+    /// 跳过当前项（标记 skip，稍后可复习，不写专项进度）。
+    @discardableResult
+    func skip() -> Bool {
+        guard let step = currentStep, step.kind != .demo else { return false }
+        complete(step, result: .skip, firstAttempt: nil)
+        receiver(.skipped(stepID: step.id))
+        return true
+    }
+
+    /// 回看上一条已结算项（只读）。
+    @discardableResult
+    func back() -> Bool {
+        guard started else { return false }
+        var candidate = reviewIndex ?? index - 1
+        if finishedSettlement != nil { candidate = index - 1 }
+        while candidate >= 0 {
+            let id = steps[candidate].id
+            if let outcome = outcomes[id] {
+                reviewIndex = candidate
+                receiver(.reviewed(stepID: id, result: outcome.result))
+                return true
+            }
+            candidate -= 1
+        }
+        return false
+    }
+
+    /// 结束回看回到当前进度。
+    @discardableResult
+    func resume() -> Bool {
+        guard reviewIndex != nil else { return false }
+        reviewIndex = nil
+        return true
+    }
+
+    /// 结束课程并结算一次；再次调用返回同一结算且不重复发事件。
+    @discardableResult
+    func finish() -> Settlement {
+        if let finishedSettlement { return finishedSettlement }
+        if !started {
+            started = true
+            startedAt = now()
+        }
+        reviewIndex = nil
+        let settlement = Settlement(outcomes: outcomesInOrder,
+                                    startedAt: startedAt, finishedAt: now())
+        finishedSettlement = settlement
+        receiver(.finished(settlement))
+        return settlement
+    }
+
+    private func complete(_ step: Step, result: ItemResult,
+                          firstAttempt explicitAttempt: String? = nil) {
+        let outcome = ItemOutcome(stepID: step.id, target: step.target, result: result,
+                                  firstAttempt: explicitAttempt ?? firstAttempt,
+                                  answer: step.answer)
+        outcomes[step.id] = outcome
+        outcomeOrder.append(step.id)
+        index += 1
+        self.firstAttempt = nil
+        retrying = false
+        wrongFirst = false
+        hintLevel = 0
+        revealed = false
+        trialMismatch = false
+        advancePastDemos()
+    }
+
+    private func hintMessage(for step: Step, input: String) -> String {
+        let expected = step.answer.lowercased()
+        let given = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let common = zip(expected, given).prefix { $0 == $1 }.count
+        if step.target == "明", expected == "je", common == 1 {
+            return "第一位对了。右边是月，找月所在的键。"
+        }
+        if common > 0, common < expected.count {
+            return "前 \(common) 位对了，再检查第 \(common + 1) 位。"
+        }
+        return "先看字根在哪个键，再按书写顺序敲；不会可按揭答。"
+    }
+
+    private static func firstMismatch(expected: String, actual: String) -> Int? {
+        let left = Array(expected), right = Array(actual)
+        for index in 0..<max(left.count, right.count) {
+            if index >= left.count || index >= right.count || left[index] != right[index] {
+                return index
+            }
+        }
+        return nil
+    }
+}
+
+/// 首课编排读取：只引用登记文件里的 明/日/月/天/明天，答案查现有表。
+enum FirstLessonScript {
+    static let allowedRefs: Set<String> = ["明", "日", "月", "天", "明天"]
+
+    static func load() -> [FirstLessonSession.Step]? {
+        guard let url = scriptURL(),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        var steps: [FirstLessonSession.Step] = []
+        for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            guard fields.count == 5,
+                  let kind = FirstLessonSession.StepKind(rawValue: fields[1]) else { return nil }
+            let id = fields[0], ref = fields[2], capability = fields[3], prompt = fields[4]
+            guard allowedRefs.contains(ref),
+                  let step = makeStep(id: id, kind: kind, ref: ref,
+                                      capability: capability, prompt: prompt) else { return nil }
+            steps.append(step)
+        }
+        return steps
+    }
+
+    private static func makeStep(id: String, kind: FirstLessonSession.StepKind, ref: String,
+                                 capability: String, prompt: String) -> FirstLessonSession.Step? {
+        if kind == .trial {
+            let resolved: String?
+            if ref.count == 1 {
+                resolved = LearningHints.hint(for: ref)?.short2 ?? LearningHints.hint(for: ref)?.code
+            } else {
+                resolved = coreWordCode(ref)
+            }
+            guard let resolved, !resolved.isEmpty else { return nil }
+            return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
+                                           prompt: prompt, answer: resolved.lowercased(),
+                                           fullCode: ref.count == 1 ? LearningHints.hint(for: ref)?.code : resolved.uppercased(),
+                                           shortCode: ref.count == 1 ? LearningHints.hint(for: ref)?.short2 : nil,
+                                           roots: ref.count == 1 ? (LearningHints.hint(for: ref)?.roots ?? []) : [])
+        }
+        guard ref.count == 1, let hint = LearningHints.hint(for: ref) else { return nil }
+        let answer: String
+        switch capability {
+        case "short2":
+            guard let short2 = hint.short2 else { return nil }
+            answer = short2
+        case "roots":
+            guard let short2 = hint.short2 else { return nil }
+            answer = short2
+        case "root_key":
+            var key: String?
+            if let found = KeyRootLayout.load().entries.first(where: { $0.value.keyName == ref }) {
+                key = String(found.key)
+            } else if let first = hint.code?.first {
+                key = String(first)
+            }
+            guard let key else { return nil }
+            answer = key
+        default:
+            return nil
+        }
+        return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
+                                       prompt: prompt, answer: answer.lowercased(),
+                                       fullCode: hint.code, shortCode: hint.short2,
+                                       roots: hint.roots)
+    }
+
+    private static func scriptURL() -> URL? {
+        let name = "first-lesson-v1", ext = "tsv"
+        let bundle = Bundle.main
+        let candidates = [bundle.url(forResource: name, withExtension: ext),
+                          bundle.bundleURL.appendingPathComponent("Resources/\(name).\(ext)"),
+                          bundle.bundleURL.deletingLastPathComponent()
+                              .appendingPathComponent("Resources/\(name).\(ext)")]
+        return candidates.compactMap { $0 }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// 从核心五笔表读取指定词的码；不依赖专项练习的前 800 词。
+    static func coreWordCode(_ word: String) -> String? {
+        let name = "wubi86-core.tsv"
+        let bundle = Bundle.main
+        let candidates = [bundle.resourceURL?.appendingPathComponent(name),
+                          bundle.bundleURL.appendingPathComponent("Resources/\(name)"),
+                          bundle.bundleURL.deletingLastPathComponent()
+                              .appendingPathComponent("Resources/\(name)")]
+        guard let url = candidates.compactMap({ $0 })
+            .first(where: { FileManager.default.fileExists(atPath: $0.path) }),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        for raw in text.split(separator: "\n") where !raw.hasPrefix("#") {
+            let fields = raw.split(separator: "\t")
+            guard fields.count >= 3, fields[1] == word, fields[0].count == 4 else { continue }
+            return String(fields[0]).lowercased()
+        }
+        return nil
+    }
+}

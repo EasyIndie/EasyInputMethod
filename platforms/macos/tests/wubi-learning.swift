@@ -976,3 +976,85 @@ let closeHandled = closeWindow?.performKeyEquivalent(with: cmdW) ?? false
 require(closeHandled, "练习窗口把 ⌘W 作为关闭快捷键")
 require(PracticeWindow.shared.windowForTesting == nil, "⌘W 关闭并拆卸练习窗口")
 print("PASS practice-command-keys: four states ignore ⌘W, keep shortcuts, close window")
+
+// T-LOOP-08 / ADR-478：首课「明天」编排与学练用纯逻辑（注入时钟/题目，不写专项进度）。
+require(FirstLessonScript.coreWordCode("明天") == "jegd", "「明天」从核心表查码而非前 800 词")
+let lessonSteps = FirstLessonScript.load()
+require(lessonSteps != nil && !lessonSteps!.isEmpty, "首课编排可加载")
+require(lessonSteps!.allSatisfy { FirstLessonScript.allowedRefs.contains($0.target) }, "首课只引用明/日/月/天/明天")
+require(lessonSteps!.first(where: { $0.id == "practice_ming_1" })?.answer == "je", "明二级简码查 B0 为 JE")
+require(lessonSteps!.first(where: { $0.capability == "root_key" })?.answer == "e", "月所在键查键位为 E")
+require(lessonSteps!.first(where: { $0.target == "明" && $0.kind == .demo })?.roots.map(\.key) == ["J", "E"], "明字根日J月E")
+var lessonEvents: [String] = []
+var lessonClock = 100
+var finishedEvents = 0
+let lesson = FirstLessonSession(receiver: { event in
+    lessonClock += 1
+    switch event {
+    case .demonstrated(let id, let target, _, let short, let full):
+        lessonEvents.append("demonstrated:\(id):\(target):\(short ?? ""):\(full ?? "")")
+    case .firstAttempt(let id, let input, let correct):
+        lessonEvents.append("firstAttempt:\(id):\(input):\(correct)")
+    case .hinted(let id, let level, let message):
+        lessonEvents.append("hinted:\(id):\(level):\(message)")
+    case .revealed(let id, let answer):
+        lessonEvents.append("revealed:\(id):\(answer)")
+    case .retried(let id, let input, let correct):
+        lessonEvents.append("retried:\(id):\(input):\(correct)")
+    case .reviewed(let id, let result):
+        lessonEvents.append("reviewed:\(id):\(result?.rawValue ?? "none")")
+    case .skipped(let id):
+        lessonEvents.append("skipped:\(id)")
+    case .trial(let id, _, _, let matches, _):
+        lessonEvents.append("trial:\(id):\(matches)")
+    case .finished:
+        finishedEvents += 1
+        lessonEvents.append("finished")
+    }
+}, now: { lessonClock })
+require(lesson != nil, "首课会话可创建")
+lesson!.start()
+require(lessonEvents.contains("demonstrated:demo_ming:明:JE:JEG"), "先展示明 JE/JEG 示范")
+require(lesson!.currentStep?.id == "practice_ming_1", "示范后进入第一次 JE")
+require(lesson!.submit("je"), "提交 JE")
+require(lesson!.currentStep?.id == "practice_ming_2", "JE 正确进入下一项")
+require(lesson!.submit("jf"), "先提交错的 JF")
+require(lessonEvents.contains("hinted:practice_ming_2:1:第一位对了。右边是月，找月所在的键。"),
+        "JF 提示第一位对、月所在键")
+require(lesson!.submit("je"), "重试 JE")
+require(lessonEvents.contains("retried:practice_ming_2:je:true"), "重试事件")
+require(lesson!.currentStep?.id == "key_month", "进入月在哪个键")
+require(lesson!.reveal() == "e", "揭答月为 E")
+require(lessonEvents.contains("revealed:key_month:e"), "揭答事件")
+require(lesson!.submit("e"), "揭答后完成")
+require(lesson!.currentStep?.id == "trial_ming", "进入试打明")
+require(lesson!.skip(), "跳过试打明")
+require(lessonEvents.contains("skipped:trial_ming"), "跳过事件")
+require(lesson!.currentStep?.id == "trial_mingtian", "进入试打明天")
+require(lesson!.submit("明天"), "试打明天文字一致")
+require(lessonEvents.contains("trial:trial_mingtian:true"), "试打事件")
+require(lesson!.back() && lesson!.isReviewing, "可以回看")
+require(lessonEvents.contains { $0.hasPrefix("reviewed:") }, "回看事件")
+require(lesson!.submit("x") == false, "回看不重新结算")
+require(lesson!.resume(), "回看后继续")
+let lessonSettlement = lesson!.finish()
+require(finishedEvents == 1, "结算事件只发一次")
+require(lessonSettlement.outcomes.count == 5, "5 个作答/试打项")
+require(lessonSettlement.soloCount == 2 && lessonSettlement.helpCount == 1
+    && lessonSettlement.wrongCount == 1 && lessonSettlement.skipCount == 1, "结算分类正确：\(lessonSettlement.summary)")
+require(lessonSettlement.startedAt == 100 && lessonSettlement.finishedAt > lessonSettlement.startedAt, "注入时钟计时")
+let secondSettlement = lesson!.finish()
+require(secondSettlement.summary == lessonSettlement.summary && finishedEvents == 1, "第二次退出不重复结算")
+let lessonProgressURL = privateRoot.appendingPathComponent("practice.tsv")
+require(!FileManager.default.fileExists(atPath: lessonProgressURL.path), "首课不写专项进度文件")
+// 允许注入自定义题目与时钟。
+var injectedEvents = 0
+let injected = FirstLessonSession(steps: [
+    FirstLessonSession.Step(id: "q1", kind: .quiz, target: "明", capability: "short2",
+                            prompt: "p", answer: "je", fullCode: "jeg", shortCode: "je",
+                            roots: [("日", "J"), ("月", "E")])
+], receiver: { _ in injectedEvents += 1 }, now: { 42 })
+injected?.start()
+require(injected?.currentStep?.id == "q1", "可注入题目")
+require(injected?.submit("je") == true && injected?.finish().startedAt == 42, "注入时钟")
+print("PASS first-lesson: script lookup, JE/JF/retry, reveal, skip, review, single settlement")

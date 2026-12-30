@@ -1,8 +1,8 @@
 ## 0. 元信息
 
-- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：**M2 A 批完成（PR #440 合入 main c4f8870），B 批进行中：T-LOOP-05–07 完成，下一张 T-LOOP-08**。M3/M4 未启动。
+- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：**M2 A 批完成（PR #440 合入 main c4f8870），B 批进行中：T-LOOP-05–08 完成，下一张 T-LOOP-09**。M3/M4 未启动。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
-- 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`（17 例合成计分）；T-LOOP-02 补 B0 简码槽与核心表逐条比对、7 个一级非前缀字和「方 YYGN」勘误，L4 3755 字无退步；T-LOOP-03 冻结 D28 样本（SHA 3c271462…）并跑通 aaa1c20 工程基线两次独立回放 72/72（可达/恢复/逐字）；T-LOOP-04 跑通七键序与 0/1/2/4/8 目标矩阵（3 轮×2 新根、重启一致、规则模拟全部吻合、简码保护反例与合成词库删改导入）；A 批 4/4 卡完成；B 批 T-LOOP-05 新增 `ime_session_new_for_practice` 与 `IME_ERR_DISABLED`（ADR-475），FFI 隔离回归通过；T-LOOP-06 完成宿主字段用途分离与跟打窗练习会话接线（ADR-476）；T-LOOP-07 修复练习作答框 ⌘W/⌘↩/⌘⌫ 修饰键与响应链（ADR-477），四态离屏键事件通过。M1 离线回归 79 文件 / 432 例属历史结果，未重跑。
+- 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`（17 例合成计分）；T-LOOP-02 补 B0 简码槽与核心表逐条比对、7 个一级非前缀字和「方 YYGN」勘误，L4 3755 字无退步；T-LOOP-03 冻结 D28 样本（SHA 3c271462…）并跑通 aaa1c20 工程基线两次独立回放 72/72（可达/恢复/逐字）；T-LOOP-04 跑通七键序与 0/1/2/4/8 目标矩阵（3 轮×2 新根、重启一致、规则模拟全部吻合、简码保护反例与合成词库删改导入）；A 批 4/4 卡完成；B 批 T-LOOP-05 新增 `ime_session_new_for_practice` 与 `IME_ERR_DISABLED`（ADR-475），FFI 隔离回归通过；T-LOOP-06 完成宿主字段用途分离与跟打窗练习会话接线（ADR-476）；T-LOOP-07 修复练习作答框 ⌘W/⌘↩/⌘⌫ 修饰键与响应链（ADR-477），四态离屏键事件通过；T-LOOP-08 登记 D29 首课编排并在 `Practice.swift` 实现可注入时钟的 `FirstLessonSession`（ADR-478），事件与结算回归通过。M1 离线回归 79 文件 / 432 例属历史结果，未重跑。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
@@ -116,7 +116,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 4. 下一步
 
-- B 批从 [T-LOOP-08](docs/tasks/T-LOOP-08.md) 继续（01–07 已归档）；先读 [M2 执行交接](docs/M2执行交接.md) 与该卡，按卡跑定向测试、make verify，B 批收口跑 make macos-offline-tests。
+- B 批从 [T-LOOP-09](docs/tasks/T-LOOP-09.md) 继续（01–08 已归档）；先读 [M2 执行交接](docs/M2执行交接.md) 与该卡，按卡跑定向测试、make verify，B 批收口跑 make macos-offline-tests。
 - 已装 1.6.6，规划时输入源 ABC，保持接手时实况；候选包只保留在 `benchmark/out/acceptance-52754907130/`，未安装。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
@@ -142,6 +142,8 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-30 / DeepSeek：完成 M2 T-LOOP-08（ADR-478）：登记 D29 `data/lessons/first-lesson-v1.tsv`（只引用明/日/月/天/明天，答案查 B0/键位/核心表），`FirstLessonSession` 支持示范/首次尝试/提示/揭答/重试/回看/跳过/试打/单次结算与注入时钟；`test-wubi-learning.py` 离屏通过。下一张 T-LOOP-09。
 
 - 2026-12-30 / DeepSeek：完成 M2 T-LOOP-07（ADR-477）：`PracticeAnswerView` 过滤 ⌘/⌃/⌥ 系统组合键，保留 ⌘↩、⌘⌫、Esc、方向、空格与普通字母；`PracticePanel` 将 ⌘W 交给窗口关闭并透传组合键；四态键事件与真实关窗离屏回归通过。下一张 T-LOOP-08。
 

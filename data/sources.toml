@@ -530,3 +530,17 @@ license = "CC-BY-SA-4.0"
 sha256 = "3c27146228e19a455db78480db37c8a8b1a6adc01800bd08cde706378eee82e8"
 generator = "benchmark/transfer_samples.py"
 notes = "T-LOOP-03 M2 迁移评测冻结样本 v1：A/B 各 8 锚点、4 双字词、4 测次×4 新字、4 测次×2 新语境；排除 §2 示范（24 字）、缺结构 4 码、跨组/跨测次复用；仅用于 benchmark 隔离评测，不入产品词库；gaps 与排除计数写入文件"
+
+[[source]]
+id = "D29"
+name = "M2 首课「明天」编排 v1（项目自编）"
+path = "data/lessons/first-lesson-v1.tsv"
+url = "https://github.com/EasyIndie/EasyInputMethod/blob/main/data/lessons/first-lesson-v1.tsv"
+upstream = "EasyIndie/EasyInputMethod contributors"
+license = "CC-BY-SA-4.0"
+risk = "low"
+sha256 = "662ed43051e90290be05f60e1a908329529d64b31ded64f35aacefebea7da1e8"
+used_for = ["m2-first-lesson-orchestration"]
+added_at = "2026-12-30"
+notes = "T-LOOP-08/ADR-478：只引用明/日/月/天/明天，id/kind/ref/capability/prompt；答案由 B0、键位布局与核心词表现场解析，不在数据中硬编码；原专项题库与进度不受影响"
+
