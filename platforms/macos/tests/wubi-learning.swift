@@ -1663,3 +1663,114 @@ do {
     try? FileManager.default.removeItem(at: specRoot)
 }
 print("PASS practice-specify-weak: policy sources, duplicate weak once, single-char specify, short/full choice, discard uncommitted")
+
+// T-LOOP-15 / ADR-485：拆根题、重复根、口/囗、错因反馈与拆根会话。
+do {
+    let layout = KeyRootLayout.load()
+    // 林重复根按实例与字形顺序判等，干扰项取同区不同形且不在答案中的首个根。
+    guard let lin = SplitQuestion.make(for: "林", layout: layout) else { fatalError("林可拆根") }
+    require(lin.roots.map(\.glyph) == ["木", "木"] && lin.roots.allSatisfy { $0.key == "S" }, "林两个木实例")
+    require(lin.distractor == "王" && lin.tiles == ["木", "木", "王"], "林干扰项与瓦片")
+    require(lin.hiddenAccessibilityLabel.contains("林")
+        && !lin.hiddenAccessibilityLabel.contains("木")
+        && !lin.hiddenAccessibilityLabel.contains("S"), "首答遮挡根与键")
+    require(lin.tileAccessibilityLabels.count == 3 && lin.tileAccessibilityLabels[0].contains("字根 木"), "字根 VoiceOver 标签")
+    let linSession = SplitPracticeSession(question: lin)
+    _ = linSession.select(tileIndex: 0)
+    require(linSession.selectedGlyphs == ["木"], "选第一个木")
+    _ = linSession.select(tileIndex: 0)
+    require(linSession.selectedGlyphs == ["木"], "同实例不可重复选")
+    linSession.undo()
+    require(linSession.selectedGlyphs.isEmpty, "撤销")
+    _ = linSession.select(tileIndex: 0)
+    guard let linFeedback = linSession.select(tileIndex: 1) else { fatalError("林完整提交") }
+    require(linFeedback.correct && linSession.revealed && linSession.attempts == 1, "重复木两个实例正确")
+    require(linSession.accessibilityLabel.contains("木，键 S"), "揭晓后 VoiceOver 有核验根键")
+    // 口/囗：回的外框是囗，里面是口；先选口给出包围外框线索，核验答案分开列根与键。
+    guard let hui = SplitQuestion.make(for: "回", layout: layout) else { fatalError("回可拆根") }
+    require(hui.roots.map(\.glyph) == ["囗", "口"], "回含囗与口")
+    require(hui.distractor == "目", "回干扰项取同区首个非答案根")
+    let huiSession = SplitPracticeSession(question: hui)
+    _ = huiSession.select(tileIndex: 1)
+    guard let wrongFirst = huiSession.select(tileIndex: 2) else { fatalError("回选口") }
+    require(wrongFirst.correct == false && wrongFirst.firstDifference == 0, "回收口首差异第1位")
+    let huiWrong = SplitTraining.feedback(for: hui, selected: ["口", "囗"])
+    require(huiWrong.clue.contains("包围外框") && !huiWrong.clue.contains("L"),
+            "口/囗先给辨识线索不直接泄答案")
+    require(huiWrong.verification.contains("根序 囗:L 口:K"), "回根序核验")
+    // 首答遮挡、错后重试保留首答、跳过、回看不重写首答。
+    guard let ming = SplitQuestion.make(for: "明", layout: layout) else { fatalError("明可拆根") }
+    let session = SplitPracticeSession(question: ming)
+    require(session.isFirstAnswerHidden && !session.accessibilityLabel.contains("日")
+        && !session.accessibilityLabel.contains("J") && !session.accessibilityLabel.contains("G"),
+        "明首答遮挡根键码")
+    _ = session.select(tileIndex: 2) // 干扰项目
+    guard let wrongA = session.select(tileIndex: 0) else { fatalError("明首错提交") }
+    require(wrongA.correct == false && wrongA.firstDifference == 0, "明首错第1根")
+    require(session.firstAnswer == ["目", "日"] && session.wrong && !session.revealed, "首错只记不揭答")
+    require(session.accessibilityLabel == ming.hiddenAccessibilityLabel, "首错仍未泄答案")
+    session.retry()
+    require(session.selectedGlyphs.isEmpty && session.firstAnswer == ["目", "日"] && session.attempts == 1, "重试保留首答")
+    _ = session.select(tileIndex: 0)
+    guard let correctA = session.select(tileIndex: 1) else { fatalError("明重试完成") }
+    require(correctA.correct && session.revealed && session.attempts == 2, "重试完成独立记录")
+    require(session.review(at: 0)?.wrong == true && session.review(at: 1)?.wrong == false, "回看历史快照")
+    require(session.firstAnswer == ["目", "日"], "回看/重试不冲销首错")
+    let skippable = SplitPracticeSession(question: ming)
+    _ = skippable.select(tileIndex: 0)
+    skippable.skip()
+    require(skippable.skipped && skippable.review(at: 0)?.skipped == true, "跳过记录")
+    require(skippable.select(tileIndex: 1) == nil, "跳过后不再选择")
+    // 明 JEF：识别码末笔横对、结构错；合法简码 JE 与完整码 JEG 分开。
+    guard let jef = PracticeDiagnosis.codeFeedback(char: "明", input: "JEF") else { fatalError("明全码资料") }
+    require(jef.status == .wrong && jef.firstDifference == 2, "JEF 首差异第3位")
+    require(jef.clue.contains("末笔横") && jef.clue.contains("结构"), "JEF 先给末笔/结构线索")
+    require(jef.verification.contains("根序 日:J 月:E")
+        && jef.verification.contains("完整码 JEG")
+        && jef.verification.contains("识别码 G（横·左右）")
+        && jef.verification.contains("合法简码 JE"), "明核验答案含根序/识别码/合法简码")
+    require(jef.legalAlternatives == ["JEG", "JE"], "明合法替代码")
+    guard let mingFull = PracticeDiagnosis.codeFeedback(char: "明", input: "jeg") else { fatalError("明全码") }
+    require(mingFull.status == .correct, "明 JEG 正确")
+    guard let mingShort = PracticeDiagnosis.codeFeedback(char: "明", input: "je") else { fatalError("明简码") }
+    require(mingShort.status == .legalShort("JE"), "全码题输入合法简码单独识别")
+    require(mingShort.clue.contains("合法二级简码") && mingShort.clue.contains("再补 1 位"), "合法简码给补码线索")
+    // 安 PVF：输入 PVG 则是末笔横对、上下/左右错。
+    guard let ang = PracticeDiagnosis.codeFeedback(char: "安", input: "PVG") else { fatalError("安全码") }
+    require(ang.status == .wrong && ang.clue.contains("末笔横") && ang.clue.contains("结构"), "安 PVG 线索")
+    require(ang.verification.contains("根序 宀:P 女:V")
+        && ang.verification.contains("识别码 F（横·上下）")
+        && ang.verification.contains("合法简码 PV"), "安核验答案")
+    guard let anFull = PracticeDiagnosis.codeFeedback(char: "安", input: "pvf") else { fatalError("安全码") }
+    require(anFull.status == .correct, "安 PVF 正确")
+    // 同形多键：答案键取逐字记录，布局重复字形不被拿来猜键。
+    var duplicateEntries = layout.entries
+    if let q = duplicateEntries[Character("Q")] {
+        duplicateEntries[Character("Q")] = KeyRootLayout.Entry(
+            keyName: q.keyName, zone: q.zone, position: q.position,
+            roots: q.roots + ["月"], mnemonic: q.mnemonic)
+        let duplicateLayout = KeyRootLayout(schemeID: "test", displayName: "dup",
+                                            rows: layout.rows, entries: duplicateEntries)
+        require(SplitQuestion.rootKey(for: "月", hintRoots: [SplitRootInstance(glyph: "月", key: "E")],
+                                      layout: duplicateLayout) == "E", "同形多键取逐字记录键")
+        require(SplitQuestion.rootKey(for: "月", hintRoots: [], layout: duplicateLayout) == nil, "同形多键不猜键")
+    }
+    // partial 与资料缺失：partial 不猜根序，缺失字不造码。
+    require(SplitQuestion.make(for: "璺", layout: layout) == nil, "partial 不出拆根题")
+    require(SplitTraining.availabilityMessage(for: "璺") == SplitTraining.partialMessage, "partial 说明资料不全")
+    require(SplitQuestion.make(for: "𠀀", layout: layout) == nil, "缺失字不出拆根题")
+    require(SplitTraining.availabilityMessage(for: "𠀀") == SplitTraining.missingMessage, "缺失字说明无核验拆法")
+    // 识别码反馈与词码贡献反馈（先线索后核验）。
+    if let hint = LearningHints.hint(for: "安"), let rec = hint.recognition {
+        let recWrong = PracticeDiagnosis.recognitionFeedback(stroke: "横", structure: "左右", expected: rec)
+        require(!recWrong.correct && recWrong.clue.contains("末笔横对了"), "识别码只给一步线索")
+        let recRight = PracticeDiagnosis.recognitionFeedback(stroke: "横", structure: "上下", expected: rec)
+        require(recRight.correct, "识别码正确")
+    }
+    let phraseWrong = PracticeDiagnosis.phraseFeedback(word: "计算机", expectedCode: "YTSM", input: "YTSN")
+    require(!phraseWrong.correct && phraseWrong.firstDifference == 3
+        && phraseWrong.clue.contains("机"), "词码贡献定位到机")
+    require(phraseWrong.verification.contains("计 Y") && phraseWrong.verification.contains("机 SM"), "词码贡献核验")
+    require(PracticeDiagnosis.codeFeedback(char: "𠀀", input: "XXXX") == nil, "缺资料不造反馈")
+}
+print("PASS practice-split-feedback: 林 duplicate, 口/囗, 明 JEF, 安 PVF, legal shorts, duplicate keys, partial/missing, clues→verification, session undo/retry/skip/review/VoiceOver")
