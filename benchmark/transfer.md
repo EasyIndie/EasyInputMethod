@@ -93,3 +93,9 @@ make benchmark-test
 ```
 
 默认夹具为 A 组 `1/2 → 2/2`（+50 个百分点）、B 组 `0/2 → 1/2`（+50 个百分点），净变化应为 0.0。计数器结果只写 `benchmark/out/`（本卡不落盘）；真实试测材料在 T-LOOP-03/19。
+
+## 试点材料与执行状态（T-LOOP-19）
+
+- 材料：[无答案受试说明](../docs/experiments/m2-pilot/受试说明.md)、[观察员计数表](../docs/experiments/m2-pilot/观察员计数表.md)、[停止清单](../docs/experiments/m2-pilot/停止清单.md)。
+- 合成演练：`python3 benchmark/pilot_rehearsal.py`（覆盖分层、配对净变化、缺失 T2、主动退出且不回显 `pair`），并纳入 `make benchmark-test`。
+- 真实试点状态：**BLOCKED** —— 本轮没有明确同意的参与者，T-LOOP-18 签名候选未验，T2/T3 时间窗口未到；无真人数据时不填 0、不把合成/离屏结果写成学习收益。

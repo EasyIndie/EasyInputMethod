@@ -1,8 +1,8 @@
 ## 0. 元信息
 
-- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：**M2 A 批完成（PR #440 合入 main c4f8870），B 批完成，D 批完成（T-LOOP-15–17），下一张 E 批 T-LOOP-18**。M3/M4 未启动。
+- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：**M2 A 批完成（PR #440 合入 main c4f8870），B 批完成，D 批完成（T-LOOP-15–17）；E 批工程部分完成（T-LOOP-18/19 实机与真人 BLOCKED、T-LOOP-20 工程同步完成）**。M3/M4 未启动。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
-- 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`（17 例合成计分）；T-LOOP-02 补 B0 简码槽与核心表逐条比对、7 个一级非前缀字和「方 YYGN」勘误，L4 3755 字无退步；T-LOOP-03 冻结 D28 样本（SHA 3c271462…）并跑通 aaa1c20 工程基线两次独立回放 72/72（可达/恢复/逐字）；T-LOOP-04 跑通七键序与 0/1/2/4/8 目标矩阵（3 轮×2 新根、重启一致、规则模拟全部吻合、简码保护反例与合成词库删改导入）；A 批 4/4 卡完成；B 批 T-LOOP-05 新增 `ime_session_new_for_practice` 与 `IME_ERR_DISABLED`（ADR-475），FFI 隔离回归通过；T-LOOP-06 完成宿主字段用途分离与跟打窗练习会话接线（ADR-476）；T-LOOP-07 修复练习作答框 ⌘W/⌘↩/⌘⌫ 修饰键与响应链（ADR-477），四态离屏键事件通过；T-LOOP-08 登记 D29 首课编排并在 `Practice.swift` 实现可注入时钟的 `FirstLessonSession`（ADR-478）；T-LOOP-09 接入短课工具栏入口与首课 UI（ADR-479），离屏回归与关闭内存测试通过；T-LOOP-10 首课试打复用练习隔离字段与 `PassageBank.judge`，区分文字一致/帮助/粘贴与拼音（ADR-480），`test-wubi-learning.py` 离屏通过。B 批 6/6 卡完成；C 批 T-LOOP-11 完成 `PracticeReviewStore`（六列、上限、只读/坏行/原子写）与旧 v1 加载器加固（ADR-481）；T-LOOP-12 完成确定性组题与首答结算纯函数（ADR-482）；T-LOOP-13 接入专项/短课首答摘要、复习入口/空态/原因/下一次提示与三文件重置（ADR-483）；T-LOOP-14 指定字/简码或全码选择与薄弱字唯一来源策略（ADR-484）。C 批 4/4 卡完成；T-LOOP-15 拆根题/重复根/错因反馈模型与会话（ADR-485）；T-LOOP-16 L1–L5 课程编排 D30/生成器/定位建议与课程会话（ADR-486）；T-LOOP-17 L6/L7 组词/同码/短句迁移、文字选目标与多路线重试（ADR-487）。D 批 3/3 卡完成。M1 离线回归 79 文件 / 432 例属历史结果，未重跑。
+- 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`（17 例合成计分）；T-LOOP-02 补 B0 简码槽与核心表逐条比对、7 个一级非前缀字和「方 YYGN」勘误，L4 3755 字无退步；T-LOOP-03 冻结 D28 样本（SHA 3c271462…）并跑通 aaa1c20 工程基线两次独立回放 72/72（可达/恢复/逐字）；T-LOOP-04 跑通七键序与 0/1/2/4/8 目标矩阵（3 轮×2 新根、重启一致、规则模拟全部吻合、简码保护反例与合成词库删改导入）；A 批 4/4 卡完成；B 批 T-LOOP-05 新增 `ime_session_new_for_practice` 与 `IME_ERR_DISABLED`（ADR-475），FFI 隔离回归通过；T-LOOP-06 完成宿主字段用途分离与跟打窗练习会话接线（ADR-476）；T-LOOP-07 修复练习作答框 ⌘W/⌘↩/⌘⌫ 修饰键与响应链（ADR-477），四态离屏键事件通过；T-LOOP-08 登记 D29 首课编排并在 `Practice.swift` 实现可注入时钟的 `FirstLessonSession`（ADR-478）；T-LOOP-09 接入短课工具栏入口与首课 UI（ADR-479），离屏回归与关闭内存测试通过；T-LOOP-10 首课试打复用练习隔离字段与 `PassageBank.judge`，区分文字一致/帮助/粘贴与拼音（ADR-480），`test-wubi-learning.py` 离屏通过。B 批 6/6 卡完成；C 批 T-LOOP-11 完成 `PracticeReviewStore`（六列、上限、只读/坏行/原子写）与旧 v1 加载器加固（ADR-481）；T-LOOP-12 完成确定性组题与首答结算纯函数（ADR-482）；T-LOOP-13 接入专项/短课首答摘要、复习入口/空态/原因/下一次提示与三文件重置（ADR-483）；T-LOOP-14 指定字/简码或全码选择与薄弱字唯一来源策略（ADR-484）。C 批 4/4 卡完成；T-LOOP-15 拆根题/重复根/错因反馈模型与会话（ADR-485）；T-LOOP-16 L1–L5 课程编排 D30/生成器/定位建议与课程会话（ADR-486）；T-LOOP-17 L6/L7 组词/同码/短句迁移、文字选目标与多路线重试（ADR-487）。D 批 3/3 卡完成；E 批 T-LOOP-18 离屏/合成验收 PASS、签名候选实机 BLOCKED（无本轮换包/键鼠授权）；T-LOOP-19 试点材料/合成演练就绪、真人 T0–T3 BLOCKED（无明确同意参与者、T18 未验）；T-LOOP-20 工程部分完成，对比页更新并明确无真人结论（ADR-488）；#431/#432/#429 保持开放。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
@@ -116,7 +116,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 4. 下一步
 
-- E 批从 [T-LOOP-18](docs/tasks/T-LOOP-18.md) 开始（01–17 已归档）；先读 [M2 执行交接](docs/M2执行交接.md) 与该卡，按卡跑定向测试、make verify，批次收口跑 make macos-offline-tests。
+- E 批剩余：在获得单独换包/占用键鼠授权后完成 [T-LOOP-18](docs/tasks/T-LOOP-18.md) 实机复测，再在明确知情同意与隔离环境中执行 [T-LOOP-19](docs/tasks/T-LOOP-19.md) T0/T1/T2/T3；未验前 #431/#432/#429 保持开放。T-LOOP-20 工程同步已归档。
 - 已装 1.6.6，规划时输入源 ABC，保持接手时实况；候选包只保留在 `benchmark/out/acceptance-52754907130/`，未安装。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
@@ -142,6 +142,8 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-30 / DeepSeek：完成 M2 E 批工程部分：T-LOOP-18 离屏/合成验收通过并记录 `benchmark/m2-acceptance.md`（实机签名候选待授权 BLOCKED）；T-LOOP-19 无答案受试说明/计数表/停止清单与 `pilot_rehearsal.py` 合成演练就绪（真人试点 BLOCKED）；T-LOOP-20 更新 `benchmark/comparison.json`、生成对比页/站点、补充 ADR-488 与 HANDOFF，明确无真人结论；三个 issue 保持开放。
 
 - 2026-12-30 / DeepSeek：完成 M2 T-LOOP-17（ADR-487）：D30 扩展 L6/L7（学习 IPNU、计算机 YTSM、工作计划 AWYA、同码 khkh、D20 整句/片段，297 行/145 组，SHA 更新）；`PhrasePracticeSession` 按文字选目标与翻页/取消/逐字/拼音重试；`SentencePractice` 句长选句/换句/缺句回退词字/错位只带题面可练字；`SentenceTrainingSession` 长内容/标点/错词恢复/已上屏/结束清空；生产代码无盲测引用；同步 FAQ 与使用指南。D 批 3/3 卡完成，下一张 T-LOOP-18。
 

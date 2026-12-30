@@ -17,6 +17,16 @@ def record(pair, arm, time, bucket="context", allocated=2, success=1,
     }
 
 
+    def test_synthetic_pilot_rehearsal(self):
+        from pilot_rehearsal import rehearse
+        report = rehearse()
+        novice = report["strata"]["novice"]
+        self.assertEqual(novice["net_change_pp"], 50.0)
+        self.assertIsNone(report["strata"]["experienced"]["net_change_pp"])
+        self.assertEqual(report["strata"]["experienced"]["excluded"].get("missing_T2"), 1)
+        self.assertEqual(report["strata"]["experienced"]["excluded"].get("exit"), 1)
+
+
 class TransferTests(TestCase):
     def test_allocation_orders_are_fixed(self):
         self.assertEqual(len(ALLOCATION_ORDERS), 4)
