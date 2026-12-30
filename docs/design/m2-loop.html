@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>萤火虫 · 从明到明天</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f4ef;--sheet:#fff;--ink:#1a2d26;--dim:#53655e;--line:#d6dfd9;--brand:#116349;--tint:#e5f4ec;--warn:#973521}
+@media(prefers-color-scheme:dark){:root{--bg:#101815;--sheet:#1c2823;--ink:#eff9f2;--dim:#b8ccc1;--line:#41584e;--brand:#8fe2bb;--tint:#243d32;--warn:#ffad9c}}
+*{box-sizing:border-box}body{margin:auto;max-width:850px;padding:clamp(14px,4vw,46px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui}
+header,footer,nav,.actions,.keys{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center}header,footer{justify-content:space-between}
+header strong{font-size:19px}header,footer,p,nav{color:var(--dim)}nav,footer,header{font-size:14px}
+main{background:var(--sheet);border:1px solid var(--line);border-radius:22px;margin:22px 0;overflow:hidden}
+nav{gap:5px;padding:12px;border-bottom:1px solid var(--line)}a{color:var(--brand);text-decoration:none;padding:6px 12px;border-radius:9px;font-weight:550}
+a:focus-visible{outline:3px solid var(--brand);outline-offset:2px}a:hover{background:var(--tint);text-decoration:underline}
+section{display:none;text-align:center;padding:clamp(18px,5vw,50px);min-height:415px;flex-direction:column;align-items:center;justify-content:center}
+section:target,main:not(:has(:target)) #start{display:flex}
+h1{font-size:clamp(23px,4vw,32px);line-height:1.35;margin:14px 0}p{margin:6px auto;max-width:29em}
+small{color:var(--brand);font-weight:600}.glyph{font:clamp(68px,12vw,98px)/1.3 "Songti SC",serif;margin:12px}
+.keys{margin:16px 0}.keys b,kbd{font:600 23px/1.3 ui-monospace,monospace;border:1px solid var(--line);padding:10px 17px;border-radius:10px;background:var(--bg)}
+.keys b{font:500 26px/1.45 "Songti SC",serif;min-width:75px}b em{font:600 17px/1.6 ui-monospace,monospace;display:block;color:var(--brand)}.actions{margin-top:22px}
+.primary{background:var(--brand);color:var(--sheet);padding:9px 20px}.primary:hover{background:var(--brand)}.warn{color:var(--warn)}aside{padding:12px 18px;border-radius:12px;background:var(--tint);margin-top:12px;max-width:100%;overflow-wrap:anywhere}
+@media(prefers-contrast:more){:root{--dim:var(--ink);--line:var(--ink)}a{text-decoration:underline}}
+@media print{main section{display:flex;break-inside:avoid}nav{display:none}}
+</style>
+<header><strong>萤火虫　五笔练习</strong><span>M2　/　交互内容稿</span></header>
+<main>
+<nav aria-label="选择要预览的状态"><a href="#start">开始</a><a href="#show">看拆法</a><a href="#recall">自己打</a><a href="#miss">错答</a><a href="#use">试打</a><a href="#review">隔日复习</a><a href="#sentence">写一句</a></nav>
+<section id="start"><small>第一次学五笔</small><div class="glyph">明天</div><h1>先打出这两个字</h1><p>你只需要知道「明」怎么写。<br>先看它的左右两边，再找两个键。</p><div class="actions"><a class="primary" href="#show">从零开始</a><a href="#review">我想复习</a></div></section>
+<section id="show"><small>示范　·　二级简码</small><div class="glyph">明</div><div class="keys"><b>日<em>J</em></b><b>月<em>E</em></b></div><p>左边是日，右边是月。按顺序敲 J、E 就行。<br>直接按字母键，不用按 Shift。</p><div class="actions"><a class="primary" href="#recall">遮住答案试试</a><a href="#rule">为什么还有 G？</a></div></section>
+<section id="recall"><small>自己试试　·　二级简码</small><div class="glyph">明</div><div class="keys"><kbd>J</kbd><kbd>＿</kbd></div><p>左边已经找到了。右边呢？</p><div class="actions"><a href="#miss">选 F</a><a href="#ok">选 E</a><a href="#hint">给点提示</a></div></section>
+<section id="miss"><small class="warn">第二位再想想</small><div class="keys"><kbd>J</kbd><kbd class="warn">F</kbd></div><h1>第一位对了，保留 J</h1><p>右边是「月」。想想「月」在哪个键。</p><div class="actions"><a class="primary" href="#retry">再试一次</a><a href="#hint">看键位</a></div></section>
+<section id="hint"><small>已用提示</small><div class="keys"><b>月<em>E</em></b></div><h1>右边的「月」在 E 键</h1><p>这次跟着打，过两题再试着自己想。</p><div class="actions"><a class="primary" href="#helped">补上 E</a></div></section>
+<section id="retry"><small>重试　·　第二位</small><div class="glyph">明</div><div class="keys"><kbd>J</kbd><kbd>＿</kbd></div><div class="actions"><a href="#miss">选 F</a><a href="#retried">选 E</a><a href="#hint">看键位</a></div></section>
+<section id="retried"><small>重试完成</small><h1>明　JE</h1><p>这次改对了。下一组再单独试一次。</p><div class="actions"><a class="primary" href="#use">用到「明天」里</a></div></section>
+<section id="helped"><small>看提示后完成</small><h1>明　JE</h1><p>下一次会先把键位藏起来。</p><div class="actions"><a class="primary" href="#use">用到「明天」里</a></div></section>
+<section id="ok"><small>这次答对了</small><h1>日 J　月 E</h1><p>明的二级简码是 JE。下一步试着把它打出来。</p><div class="actions"><a class="primary" href="#use">用到「明天」里</a><a href="#rule">看完整码</a></div></section>
+<section id="rule"><small>完整码　·　末笔和结构</small><div class="glyph">明</div><div class="keys"><b>日<em>J</em></b><b>月<em>E</em></b><b>横 · 左右<em>G</em></b></div><p>「明」最后一笔是横，字形是左右结构。<br>这两条线索选出识别码 G。打简码时可以省下它。</p><div class="actions"><a class="primary" href="#show">回到简码</a></div></section>
+<section id="use"><small>试打　·　目标是「明天」</small><div class="glyph">明天</div><p>分开打也可以。明用 JE，天用 GD。<br>看清候选再确认，已经上屏就直接打下一个。</p><aside>明　<span>gd</span>　　候选　天</aside><div class="actions"><a class="primary" href="#done">选「天」</a><a href="#done">用拼音完成</a></div></section>
+<section id="done"><small>文字一致</small><h1>「明天」打出来了</h1><p>下次遇到「明」，试试先不看提示。<br>现在可以回到自己的文稿了。</p><div class="actions"><a class="primary" href="#start">结束演示</a><a href="#review">预览隔日复习</a></div></section>
+<section id="review"><small>隔日复习示例　·　上次独立答对</small><div class="glyph">明</div><p>还记得它的二级简码吗？</p><div class="actions"><a class="primary" href="#new">模拟答对</a><a href="#hint">想不起来</a><a href="#empty">查看空队列</a></div></section>
+<section id="new"><small>换个字试试</small><div class="glyph">朋</div><p>有两个相同的部分。还记得它们对应哪个键吗？</p><div class="actions"><a href="#show">回看日和月</a><a class="primary" href="#sentence">模拟完成</a></div></section>
+<section id="sentence"><small>换到一句话里　·　跟打示例</small><h1>明天记得早起。</h1><p>先按自己的习惯打一遍。想不起的字可以用拼音。</p><aside class="warn">第 5 个字应为「早」，这次打成了「找」。</aside><div class="actions"><a class="primary" href="#start">结束演示</a><a href="#failed">预览保存失败</a></div></section>
+<section id="empty"><small>复习</small><h1>暂时没有待复习的字</h1><p>可以指定一个字，或从第一课开始。无需开启薄弱字记录。</p><div class="actions"><a class="primary" href="#show">试试第一课</a></div></section>
+<section id="failed"><small class="warn">这次进度未保存</small><h1>先前的记录仍在</h1><p>练习数据目录无法写入。可以检查文件权限后重试，或直接结束这次练习。</p><div class="actions"><a class="primary" href="#done">模拟重试成功</a><a href="#start">结束演示</a></div></section>
+</main>
+<footer><span>点击选项切换示例状态。未连接输入引擎，不保存输入。</span><a href="#start">重新开始</a></footer>
+</html>
