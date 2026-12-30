@@ -1,6 +1,6 @@
 # macOS 输入法评测 · 第一期
 
-[首轮数据](baseline.md) · [长期竞品对比基线](comparison.md) · [产品及版本锁定](products.json) · [设计记录 ADR-443](../docs/决策记录.md)
+[首轮数据](baseline.md) · [长期竞品对比基线](comparison.md) · [迁移评测协议](transfer.md) · [产品及版本锁定](products.json) · [设计记录 ADR-443](../docs/决策记录.md)
 
 ## 长期对比报告与站点
 

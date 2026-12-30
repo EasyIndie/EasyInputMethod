@@ -1,8 +1,8 @@
 ## 0. 元信息
 
-- 2026-12-30 / Codex · 固定 dev（规划前 `f650370`，main `aaa1c20`）· **M1 已结项，M2 设计与 20 张任务卡就绪，等待用户切换 DeepSeek 实施**。M3/M4 未启动。
+- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：T-LOOP-01 完成，下一张 T-LOOP-02**。M3/M4 未启动。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
-- 本次规划 `make verify`、文档卫生与同步 9 例通过。M1 离线回归 79 文件 / 432 例属历史结果，未重跑。1.6.6 练习焦点已验，质量 33/33 属同产品代码 `9c03ba3`。
+- 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`，17 例合成计分覆盖正负净变化、零差、空分母、重复行、超时、缺 T2、未知来源、退出与失访。M1 离线回归 79 文件 / 432 例属历史结果，未重跑。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
@@ -116,7 +116,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 4. 下一步
 
-- 用户切换模型后从 [T-LOOP-01](docs/tasks/T-LOOP-01.md) 开始 A 批，先读 [M2 执行交接](docs/M2执行交接.md)，用合成计分验证净变化、缺测和停止条件。按卡跑 make benchmark-test 与 make verify。
+- A 批从 [T-LOOP-02](docs/tasks/T-LOOP-02.md) 继续（T-LOOP-01 已归档）；先读 [M2 执行交接](docs/M2执行交接.md)，按卡跑 make benchmark-test 与 make verify。
 - 已装 1.6.6，规划时输入源 ABC，保持接手时实况；候选包只保留在 `benchmark/out/acceptance-52754907130/`，未安装。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
@@ -142,6 +142,8 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-30 / DeepSeek：完成 M2 T-LOOP-01 迁移评测协议 v1（`benchmark/transfer.py`、`transfer.md`、`test_transfer.py`，17 例合成测试），索引到 benchmark/README；卡已归档，下一张 T-LOOP-02。未动宿主与日用数据。
 
 - 2026-12-30 / Codex：完成 M2 八单元设计、离线交互稿、20 张任务卡和 DeepSeek 交接。make verify、文档卫生与同步 9 例通过。未改产品，待从 T-LOOP-01 建迁移评测基线。
 
