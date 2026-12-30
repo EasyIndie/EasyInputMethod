@@ -836,3 +836,68 @@ require(window.learningVisibleForTesting && window.pageStateForTesting.text == "
     && abs(headerFrames[1].midY - headerFrames[2].midY) < 0.5, "reported page header and teaching together")
 snapshot("feedback-tr-light")
 window.hide()
+
+// T-LOOP-06 / ADR-474：练习字段与普通字段的会话、缓冲、页码和学习结果隔离。
+let hostResources = privateRoot.appendingPathComponent("Resources")
+let hostDictionary = privateRoot.appendingPathComponent("user-dictionary.tsv")
+try? FileManager.default.removeItem(at: hostDictionary)
+try? "wubi\tkhkh\t踌躇\t999\n".write(to: hostDictionary, atomically: true, encoding: .utf8)
+InHostTextInput.shared.cancelForTesting()
+InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+require(InHostTextInput.shared.practiceAvailable, "practice resources available")
+func hostFeed(_ session: ImeSession, _ keys: String) {
+    for scalar in keys.unicodeScalars { _ = session.feed(scalar.value) }
+}
+let practiceHost = InHostTextInput.shared.beginForTesting(.practice)
+require(practiceHost !== nil && practiceHost?.purpose == .practice, "练习字段创建练习会话")
+hostFeed(practiceHost!, "khkh")
+require(practiceHost!.buffer == "khkh", "练习组合缓冲")
+require(practiceHost!.candidates(limit: 7).first?.text == "跟踪", "练习会话忽略日用词库种子")
+practiceHost!.page(1)
+require(practiceHost!.pageIndex == 1, "练习会话可翻页")
+let normalHost = InHostTextInput.shared.beginForTesting(.normal)
+require(normalHost !== nil && normalHost !== practiceHost && normalHost?.purpose == .normal, "普通与练习会话分离")
+require(practiceHost!.buffer.isEmpty && practiceHost!.pageIndex == 0, "切到普通字段先取消练习合成与页码")
+hostFeed(normalHost!, "khkh")
+require(normalHost!.candidates(limit: 7).first?.text == "踌躇", "普通会话读取日用词库")
+let practiceAgain = InHostTextInput.shared.beginForTesting(.practice)
+require(practiceAgain === practiceHost, "切回练习复用独立练习会话")
+require(normalHost!.buffer.isEmpty && practiceAgain!.buffer.isEmpty && practiceAgain!.pageIndex == 0,
+        "切回练习取消普通合成且无旧缓冲/页码")
+let hostDictionaryBefore = try! Data(contentsOf: hostDictionary)
+hostFeed(practiceAgain!, "ytfy")
+if case .committed(let text) = practiceAgain!.feed(50) {
+    require(text == "义务教育", "练习选第二候选")
+} else { require(false, "练习选词应上屏") }
+require(try! Data(contentsOf: hostDictionary) == hostDictionaryBefore, "练习选词不写个人词库")
+hostFeed(normalHost!, "ytfy")
+if case .committed(let text) = normalHost!.feed(50) {
+    require(text == "义务教育", "普通选第二候选")
+} else { require(false, "普通选词应上屏") }
+require(try! Data(contentsOf: hostDictionary) != hostDictionaryBefore, "普通选词写入个人词库")
+
+PassageWindow.shared.buildForTesting()
+require(PassageWindow.shared.practiceInputEnabledForTesting, "跟打框在有资源时启用")
+let firstPassageTarget = PassageWindow.shared.targetForTesting
+PassageWindow.shared.setInputForTesting(firstPassageTarget)
+PassageWindow.shared.submitForTesting()
+require(PassageWindow.shared.roundsForTesting == 1 && PassageWindow.shared.exactForTesting == 1, "跟打计数")
+let closingPractice = InHostTextInput.shared.beginForTesting(.practice)
+hostFeed(closingPractice!, "khkh")
+PassageWindow.shared.closeForTesting()
+require(closingPractice!.buffer.isEmpty, "关闭跟打清空组合")
+require(PassageWindow.shared.targetForTesting == firstPassageTarget, "关闭跟打重置目标")
+require(PassageWindow.shared.inputTextForTesting.isEmpty && PassageWindow.shared.roundsForTesting == 0
+    && PassageWindow.shared.exactForTesting == 0, "关闭跟打清空输入和计数")
+let missingResources = privateRoot.appendingPathComponent("MissingHostResources")
+try? FileManager.default.createDirectory(at: missingResources, withIntermediateDirectories: true)
+InHostTextInput.shared.resourceRootOverrideForTesting = missingResources
+PassageWindow.shared.showCurrentForTesting()
+require(!PassageWindow.shared.practiceInputEnabledForTesting, "缺资源时禁用试打")
+require(PassageWindow.shared.statusTextForTesting.contains("试打已禁用"), "缺资源时提示试打禁用")
+InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+PassageWindow.shared.showCurrentForTesting()
+require(PassageWindow.shared.practiceInputEnabledForTesting, "资源恢复后试打恢复")
+PassageWindow.shared.closeForTesting()
+InHostTextInput.shared.resourceRootOverrideForTesting = nil
+print("PASS host-practice-isolation: separate sessions, buffers, paging, learning and close cleanup")

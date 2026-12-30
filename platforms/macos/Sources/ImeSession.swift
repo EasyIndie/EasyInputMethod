@@ -162,31 +162,48 @@ enum ShortcutResult {
     var consumed: Bool { self != .unmatched }
 }
 
+/// 会话用途：普通会话读写日用词库；练习会话从构造起隔离词库且不可切换。
+enum ImeSessionPurpose {
+    case normal
+    case practice
+}
+
 /// 不透明会话句柄的封装。
 final class ImeSession {
     private var handle: OpaquePointer?
+    let purpose: ImeSessionPurpose
 
     /// 从真实数据文件创建；加载失败返回 `nil`。
-    init?(wubiPath: String, pinyinCharsPath: String?, pinyinWordsPath: String?) {
+    init?(wubiPath: String, pinyinCharsPath: String?, pinyinWordsPath: String?,
+          purpose: ImeSessionPurpose = .normal) {
+        self.purpose = purpose
+        func create(_ wubi: UnsafePointer<CChar>, _ chars: UnsafePointer<CChar>?,
+                    _ words: UnsafePointer<CChar>?) -> OpaquePointer? {
+            purpose == .practice
+                ? ime_session_new_for_practice(wubi, chars, words)
+                : ime_session_new_with_data(wubi, chars, words)
+        }
         let created: OpaquePointer? = wubiPath.withCString { wubi in
             if let chars = pinyinCharsPath {
                 return chars.withCString { charsPtr in
                     if let words = pinyinWordsPath {
                         return words.withCString { wordsPtr in
-                            ime_session_new_with_data(wubi, charsPtr, wordsPtr)
+                            create(wubi, charsPtr, wordsPtr)
                         }
                     }
-                    return ime_session_new_with_data(wubi, charsPtr, nil)
+                    return create(wubi, charsPtr, nil)
                 }
             }
-            return ime_session_new_with_data(wubi, nil, nil)
+            return create(wubi, nil, nil)
         }
         guard let created else { return nil }
         self.handle = created
-        _ = ime_session_batch_learning(created)
-        termination = NotificationCenter.default.addObserver(
-            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.flushLearning() }
+        if purpose == .normal {
+            _ = ime_session_batch_learning(created)
+            termination = NotificationCenter.default.addObserver(
+                forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+            ) { [weak self] _ in self?.flushLearning() }
+        }
     }
 
     /// Try a complete tier at a time. Never discard a working session for sample data.
@@ -235,6 +252,7 @@ final class ImeSession {
 
     private init(handle: OpaquePointer) {
         self.handle = handle
+        self.purpose = .normal
     }
 
     private var termination: NSObjectProtocol?
