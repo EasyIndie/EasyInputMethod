@@ -1571,3 +1571,95 @@ do {
     try? FileManager.default.removeItem(at: reviewRoot)
 }
 print("PASS practice-review-integration: specialty/lesson summaries, review entry, weak switch, reset failure retry")
+
+// T-LOOP-14 / ADR-484：指定一个字、能力选择与薄弱字采集边界。
+do {
+    let pinyin = ImeCandidate(text: "明", code: "ming", source: .pinyin, isPrefix: false)
+    let wubi = ImeCandidate(text: "明", code: "je", source: .codeTable, isPrefix: false)
+    require(WeakCharPolicy.shouldRecord(enabled: true, text: "明", mode: "mixed",
+                                        offered: [pinyin], hasFullCode: true), "混输唯一拼音兜底单字可记")
+    require(!WeakCharPolicy.shouldRecord(enabled: false, text: "明", mode: "mixed",
+                                         offered: [pinyin], hasFullCode: true), "开关关不记")
+    require(!WeakCharPolicy.shouldRecord(enabled: true, text: "明", mode: "pinyin",
+                                         offered: [pinyin], hasFullCode: true), "纯拼音不记")
+    require(!WeakCharPolicy.shouldRecord(enabled: true, text: "明", mode: "wubi",
+                                         offered: [pinyin], hasFullCode: true), "五笔模式不记")
+    require(!WeakCharPolicy.shouldRecord(enabled: true, text: "明天", mode: "mixed",
+                                         offered: [pinyin], hasFullCode: true), "词句不记")
+    require(!WeakCharPolicy.shouldRecord(enabled: true, text: "明", mode: "mixed",
+                                         offered: [pinyin, wubi], hasFullCode: true), "同文异来源歧义不记")
+    require(!WeakCharPolicy.shouldRecord(enabled: true, text: "明", mode: "mixed",
+                                         offered: [wubi], hasFullCode: true), "五笔 Sources 不记")
+    require(!WeakCharPolicy.shouldRecord(enabled: true, text: "明", mode: "mixed",
+                                         offered: [pinyin], hasFullCode: false), "无核验全码不记")
+    // 重复触发只增加次数，复习队列同一字仍只出一项。
+    let weakTmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lampyris-weak14-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: weakTmp, withIntermediateDirectories: true)
+    let weakFile = weakTmp.appendingPathComponent("weak-chars.tsv")
+    let wc = WeakChars(url: weakFile)
+    wc.record("明", now: 10)
+    wc.record("明", now: 20)
+    require(wc.rows.count == 1 && wc.rows["明"]?.count == 2, "重复触发更新同一条")
+    let weakPlan = PracticeReviewPlanner.plan(now: 100, weakEnabled: true,
+                                              weakRows: wc.rows, progressRows: [:], reviewRows: [],
+                                              available: { _, _ in true })
+    require(weakPlan.count == 1 && weakPlan[0].promptID == "明" && weakPlan[0].reasons == ["weak"], "重复触发入队仍一次")
+    try? FileManager.default.removeItem(at: weakTmp)
+    // 指定一个字：只接受单个随包可练汉字，长串/非汉字/未知拒绝并清空输入。
+    let specRoot = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lampyris-spec14-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: specRoot, withIntermediateDirectories: true)
+    let specProgress = specRoot.appendingPathComponent("practice.tsv")
+    let specReview = specRoot.appendingPathComponent("practice-review.tsv")
+    let specWeak = specRoot.appendingPathComponent("weak-chars.tsv")
+    PracticeWindow.shared.prepareForTesting(progressURL: specProgress)
+    PracticeWindow.shared.setWeakEnabledForTesting(false)
+    PracticeWindow.shared.enterReviewForTesting()
+    require(!PracticeWindow.shared.reviewSpecifyFieldHiddenForTesting, "复习空态可指定一个字")
+    for rejected in ["明天", "a", "𠀀", "  ", "明 天"] {
+        PracticeWindow.shared.reviewSpecifyFieldTypeForTesting(rejected)
+        require(PracticeWindow.shared.reviewItemCountForTesting == 0
+            && PracticeWindow.shared.reviewFeedbackForTesting.contains("只接受"), "拒绝非法指定 \(rejected)")
+    }
+    require(PracticeWindow.shared.specifyCharacterForTesting("明", preferShort: false), "可指定明")
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1
+        && PracticeWindow.shared.reviewQuestionForTesting == "明"
+        && PracticeWindow.shared.reviewPromptForTesting.contains("指定"), "指定字先入队并说明缘由")
+    require(!FileManager.default.fileExists(atPath: specReview.path), "指定本身不落盘")
+    PracticeWindow.shared.reviewTypeForTesting("jeg")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("独立答对"), "指定完整码作答完成")
+    let specStore = PracticeReviewStore(url: specReview)
+    require(specStore.row(promptID: "明", capability: "code")?.result == "solo", "开始作答才写入记录")
+    require(!FileManager.default.fileExists(atPath: specWeak.path), "开关关指定仍可用且不产生 weak 文件")
+    PracticeWindow.shared.exitReviewForTesting()
+    // 简码槽选择。
+    let shortDir = specRoot.appendingPathComponent("short")
+    try? FileManager.default.createDirectory(at: shortDir, withIntermediateDirectories: true)
+    PracticeWindow.shared.prepareForTesting(progressURL: shortDir.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.setWeakEnabledForTesting(false)
+    PracticeWindow.shared.enterReviewForTesting()
+    PracticeWindow.shared.reviewSetCapabilityForTesting(short: true)
+    require(PracticeWindow.shared.specifyCharacterForTesting("明", preferShort: true), "明可选简码槽")
+    require(PracticeWindow.shared.reviewPromptForTesting.contains("指定"), "简码指定缘由")
+    PracticeWindow.shared.reviewTypeForTesting("je")
+    let shortStore = PracticeReviewStore(url: shortDir.appendingPathComponent("practice-review.tsv"))
+    require(shortStore.row(promptID: "明", capability: "code2")?.result == "solo", "指定简码写入对应能力")
+    PracticeWindow.shared.exitReviewForTesting()
+    // 关闭丢弃未提交指定内容，不写摘要；练习不产生新兜底。
+    let discardDir = specRoot.appendingPathComponent("discard")
+    try? FileManager.default.createDirectory(at: discardDir, withIntermediateDirectories: true)
+    PracticeWindow.shared.prepareForTesting(progressURL: discardDir.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.setWeakEnabledForTesting(false)
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.specifyCharacterForTesting("明", preferShort: false), "临时指定")
+    PracticeWindow.shared.closeForTesting()
+    require(PracticeWindow.shared.windowForTesting == nil, "关闭窗口释放")
+    require(!FileManager.default.fileExists(atPath: discardDir.appendingPathComponent("practice-review.tsv").path), "未提交指定不落盘")
+    require(!FileManager.default.fileExists(atPath: discardDir.appendingPathComponent("weak-chars.tsv").path), "练习不产生新兜底")
+    PracticeWindow.shared.prepareForTesting(progressURL: discardDir.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 0 && PracticeWindow.shared.reviewQuestionForTesting.isEmpty,
+            "重开无旧指定内容")
+    PracticeWindow.shared.exitReviewForTesting()
+    try? FileManager.default.removeItem(at: specRoot)
+}
+print("PASS practice-specify-weak: policy sources, duplicate weak once, single-char specify, short/full choice, discard uncommitted")

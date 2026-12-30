@@ -212,6 +212,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var specialtySettled = false
     private var specialtyHelpUsed = false
     private var lessonReviewSettled: Set<String> = []
+    private let reviewCharField = NSTextField()
+    private let reviewSpecifyButton = NSButton(title: "指定一个字", target: nil, action: nil)
+    private let reviewCapabilityControl = NSSegmentedControl(labels: ["完整码", "简码"],
+                                                            trackingMode: .selectOne,
+                                                            target: nil, action: nil)
+    private var reviewMessage = ""
 
     /// 题库规模缓存：只有一级简码题库可能小于 30，其余题库均 >30（ADR-350）。
     private var bankSizeCache: [PracticeKind: Int] = [:]
@@ -380,6 +386,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewCharField.stringValue = ""
+        reviewCharField.isHidden = true
+        reviewSpecifyButton.isHidden = true
+        reviewCapabilityControl.isHidden = true
+        reviewMessage = ""
         restoreSpecialtyControls()
         // 键位图面板是最大的一块（实测约 7 MiB），关窗一并放掉；
         // 「是否显示」与口诀开关是显示偏好，按原样留到下次开窗（面板按需重建）。
@@ -495,6 +506,26 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonTrialField.isHidden = true
         InHostTextInput.shared.attach(lessonTrialField, purpose: .practice)
         content.addSubview(lessonTrialField)
+
+        reviewCharField.font = .systemFont(ofSize: 16)
+        reviewCharField.placeholderString = "输入一个想练的汉字"
+        reviewCharField.setAccessibilityLabel("指定练习汉字")
+        reviewCharField.setAccessibilityHelp("只接受一个随包可练的汉字；未作答不保存")
+        reviewCharField.target = self
+        reviewCharField.action = #selector(reviewCharSubmitted)
+        reviewCharField.isHidden = true
+        InHostTextInput.shared.attach(reviewCharField, purpose: .practice)
+        content.addSubview(reviewCharField)
+        reviewSpecifyButton.target = self
+        reviewSpecifyButton.action = #selector(reviewSpecifyPressed)
+        reviewSpecifyButton.bezelStyle = .rounded
+        reviewSpecifyButton.setAccessibilityLabel("指定一个字")
+        reviewSpecifyButton.isHidden = true
+        content.addSubview(reviewSpecifyButton)
+        reviewCapabilityControl.selectedSegment = 0
+        reviewCapabilityControl.setAccessibilityLabel("指定练习能力")
+        reviewCapabilityControl.isHidden = true
+        content.addSubview(reviewCapabilityControl)
 
         strokeTitle.font = .systemFont(ofSize: 11)
         strokeTitle.textColor = .secondaryLabelColor
@@ -659,6 +690,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         forwardButton.frame = NSRect(x: margin + inner - navWidth, y: y, width: navWidth, height: Gap.navHeight)
         revealButton.frame = NSRect(x: margin + inner - navWidth - 8 - revealWidth, y: y,
                                     width: revealWidth, height: Gap.navHeight)
+        if reviewMode {
+            reviewCapabilityControl.frame = NSRect(x: margin + navWidth + 12, y: y + 2,
+                                                   width: 150, height: Gap.navHeight - 4)
+            reviewSpecifyButton.frame = NSRect(x: margin + inner - navWidth - 8 - revealWidth, y: y,
+                                               width: revealWidth, height: Gap.navHeight)
+            reviewSpecifyButton.isHidden = reviewItems.isEmpty ? false : true
+        }
         y += Gap.navHeight + Gap.afterNav
 
         goalLabel.frame = NSRect(x: margin + inner / 2, y: y, width: inner / 2, height: Gap.progressHeight)
@@ -1189,6 +1227,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         unlockLabel.isHidden = true
         progressBar.isHidden = true
         lessonTrialField.isHidden = true
+        reviewMessage = ""
+        reviewCharField.stringValue = ""
+        reviewCharField.isHidden = true
+        reviewSpecifyButton.isHidden = true
+        reviewCapabilityControl.isHidden = true
         let enabledWeak = weakEnabled
         reviewItems = PracticeReviewPlanner.plan(
             now: Int(Date().timeIntervalSince1970),
@@ -1216,6 +1259,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewRevealed = false
         lessonReturnState = nil
         lessonTrialField.isHidden = true
+        reviewCharField.stringValue = ""
+        reviewCharField.isHidden = true
+        reviewSpecifyButton.isHidden = true
+        reviewCapabilityControl.isHidden = true
+        reviewMessage = ""
         restoreSpecialtyControls()
         kindControl.isHidden = false
         progressBar.isHidden = false
@@ -1248,6 +1296,65 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         return "按计划复习"
     }
 
+    @objc private func reviewCharSubmitted() { _ = acceptSpecifiedCharacter() }
+    @objc private func reviewSpecifyPressed() { _ = acceptSpecifiedCharacter() }
+
+    private func capabilityForSpecified(_ char: String, preferShort: Bool) -> (capability: String, message: String)? {
+        guard char.count == 1, let scalar = char.unicodeScalars.first, scalar.value >= 0x3400,
+              let hint = LearningHints.hint(for: char), !hint.isUnknown else {
+            return nil
+        }
+        if preferShort {
+            if hint.short1 != nil { return ("code1", "指定简码：该字有一级简码") }
+            if hint.short2 != nil { return ("code2", "指定简码：该字有二级简码") }
+            if hint.short3 != nil { return ("code3", "指定简码：该字有三级简码") }
+            return nil
+        }
+        guard let code = hint.code, !code.isEmpty else { return nil }
+        return ("code", "指定完整码：开始作答才保存记录")
+    }
+
+    private func acceptSpecifiedCharacter(_ raw: String? = nil, preferShort: Bool? = nil) -> Bool {
+        let input = raw ?? reviewCharField.stringValue
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        reviewCharField.stringValue = ""
+        let wantShort = preferShort ?? (reviewCapabilityControl.selectedSegment == 1)
+        guard let choice = capabilityForSpecified(trimmed, preferShort: wantShort) else {
+            reviewMessage = wantShort && trimmed.count == 1
+                ? "这个字没有可用的简码槽；请选择完整码。"
+                : "只接受一个随包可练的汉字。"
+            renderReview()
+            return false
+        }
+        reviewMessage = choice.message
+        let base = PracticeReviewPlanner.plan(
+            now: Int(Date().timeIntervalSince1970),
+            weakEnabled: weakEnabled,
+            weakRows: weakEnabled ? weakStore.rows : [:],
+            progressRows: progress.rows,
+            reviewRows: Array(reviewStore.rows.values),
+            available: { [weak self] prompt, capability in
+                self?.reviewAvailable(prompt, capability) ?? false
+            },
+            specified: [(trimmed, choice.capability)])
+        if let first = base.first(where: { $0.reasons.contains("specified") }) {
+            var merged = base
+            merged.removeAll { $0.promptID == first.promptID && $0.capability == first.capability }
+            merged.insert(first, at: 0)
+            reviewItems = Array(merged.prefix(PracticeReviewPlanner.maxGroup))
+        } else {
+            reviewItems = [PracticeReviewPlanner.PlanItem(promptID: trimmed,
+                                                          capability: choice.capability,
+                                                          reasons: ["specified"])]
+        }
+        reviewIndex = 0
+        reviewSettled = false
+        reviewRevealed = false
+        renderReview()
+        window?.makeFirstResponder(answerView)
+        return true
+    }
+
     private func renderReview() {
         guard reviewMode, content != nil else { return }
         if reviewItems.isEmpty {
@@ -1258,15 +1365,20 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             answerView.isHidden = true
             explanation.isHidden = false
             explanation.showPlaceholder("先完成专项练习或指定一个字；到期后会在这里提醒。")
-            feedbackLabel.stringValue = "暂时没有待复习的字"
+            feedbackLabel.stringValue = reviewMessage.isEmpty ? "暂时没有待复习的字" : reviewMessage
             revealButton.isHidden = true
-            forwardButton.title = "回专项"
-            forwardButton.isEnabled = true
+            forwardButton.isHidden = true
+            reviewCharField.isHidden = false
+            reviewSpecifyButton.isHidden = false
+            reviewCapabilityControl.isHidden = false
             goalLabel.stringValue = "复习 · 空"
             progressLabel.stringValue = "不自动开启记录；可随时回专项"
             relayout()
             return
         }
+        reviewCharField.isHidden = true
+        reviewSpecifyButton.isHidden = true
+        reviewCapabilityControl.isHidden = true
         if reviewIndex >= reviewItems.count {
             glyphCaption.isHidden = false
             glyphCaption.stringValue = "复习"
@@ -1292,6 +1404,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         questionLabel.text = item.promptID
         promptLabel.stringValue = reviewReason(item)
         answerView.isHidden = false
+        forwardButton.isHidden = false
         if reviewSettled {
             answerView.showAnswer(target.answer)
             explanation.isHidden = false
@@ -1459,6 +1572,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewCharField.stringValue = ""
+        reviewCharField.isHidden = true
+        reviewSpecifyButton.isHidden = true
+        reviewCapabilityControl.isHidden = true
+        reviewMessage = ""
         restoreSpecialtyControls()
         kindControl.isHidden = false
         progressBar.isHidden = false
@@ -1890,6 +2008,10 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         y += Gap.promptHeight + Gap.afterPrompt
         answerView.frame = NSRect(x: margin, y: y, width: inner, height: Gap.codeAnswerHeight)
         lessonTrialField.frame = NSRect(x: margin, y: y, width: inner, height: 28)
+        reviewCharField.frame = NSRect(x: margin, y: y, width: inner, height: 28)
+        if reviewMode {
+            reviewCapabilityControl.frame = NSRect(x: margin + 120, y: y + Gap.codeAnswerHeight + Gap.afterAnswer + PracticeExplanationView.height + Gap.afterExplanation + Gap.cardPadding + Gap.feedbackHeight + Gap.afterFeedback + Gap.navHeight + Gap.afterNav, width: 160, height: Gap.navHeight)
+        }
         y += Gap.codeAnswerHeight + Gap.afterAnswer
         explanation.frame = NSRect(x: margin, y: y, width: inner, height: PracticeExplanationView.height)
         y += PracticeExplanationView.height + Gap.afterExplanation
@@ -1904,6 +2026,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         forwardButton.frame = NSRect(x: margin + inner - navWidth, y: y, width: navWidth, height: Gap.navHeight)
         revealButton.frame = NSRect(x: margin + inner - navWidth - 8 - revealWidth, y: y,
                                     width: revealWidth, height: Gap.navHeight)
+        if reviewMode {
+            reviewCapabilityControl.frame = NSRect(x: margin + navWidth + 12, y: y + 2,
+                                                   width: 150, height: Gap.navHeight - 4)
+            reviewSpecifyButton.frame = NSRect(x: margin + inner - navWidth - 8 - revealWidth, y: y,
+                                               width: revealWidth, height: Gap.navHeight)
+            reviewSpecifyButton.isHidden = reviewItems.isEmpty ? false : true
+        }
         y += Gap.navHeight + Gap.afterNav
         goalLabel.frame = NSRect(x: margin + inner / 2, y: y, width: inner / 2, height: Gap.progressHeight)
         progressLabel.frame = NSRect(x: margin, y: y, width: inner / 2, height: Gap.progressHeight)
@@ -2219,6 +2348,18 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         return rep
     }
 
+    @discardableResult
+    func specifyCharacterForTesting(_ raw: String, preferShort: Bool = false) -> Bool {
+        acceptSpecifiedCharacter(raw, preferShort: preferShort)
+    }
+    var reviewSpecifyFieldHiddenForTesting: Bool { reviewCharField.isHidden }
+    func reviewSpecifyFieldTypeForTesting(_ text: String) {
+        reviewCharField.stringValue = text
+        reviewCharSubmitted()
+    }
+    func reviewSetCapabilityForTesting(short: Bool) {
+        reviewCapabilityControl.selectedSegment = short ? 1 : 0
+    }
     func setWeakEnabledForTesting(_ enabled: Bool?) {
         weakEnabledOverrideForTesting = enabled
         syncWeakPreference()

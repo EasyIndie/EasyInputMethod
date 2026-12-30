@@ -1275,6 +1275,17 @@ final class PracticeReviewStore {
     }
 }
 
+/// 薄弱字采集策略（ADR-484 / T-LOOP-14）：只接受开关开启时，混输中唯一来源为拼音兜底的单个可练汉字。
+enum WeakCharPolicy {
+    static func shouldRecord(enabled: Bool, text: String, mode: String,
+                             offered: [ImeCandidate], hasFullCode: Bool) -> Bool {
+        guard enabled, mode == "mixed", hasFullCode else { return false }
+        guard text.count == 1, let scalar = text.unicodeScalars.first, scalar.value >= 0x3400 else { return false }
+        let matches = offered.filter { $0.text == text }
+        return matches.count == 1 && matches[0].source == .pinyin
+    }
+}
+
 /// M2 复习调度纯函数（ADR-482 / M2 §4）：只算队列与结算，不读文件、不在按键时运行。
 enum PracticeReviewPlanner {
     static let day = 86_400
