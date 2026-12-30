@@ -24,7 +24,7 @@
 | B | [T-LOOP-09](../archive/tasks/T-LOOP-09.md) | 接入短课入口与首课交互（完成） | 08 | #432 |
 | B | [T-LOOP-10](../archive/tasks/T-LOOP-10.md) | 在首课中试打并返回写作（完成） | 06、09 | #431、#432 |
 | C | [T-LOOP-11](../archive/tasks/T-LOOP-11.md) | 持久化复习摘要与清除契约（完成） | 10 | #432 |
-| C | [T-LOOP-12](T-LOOP-12.md) | 实现到期调度与首答结算 | 11 | #432 |
+| C | [T-LOOP-12](../archive/tasks/T-LOOP-12.md) | 实现到期调度与首答结算（完成） | 11 | #432 |
 | C | [T-LOOP-13](T-LOOP-13.md) | 接入复习入口、错题与重置 | 12 | #432 |
 | C | [T-LOOP-14](T-LOOP-14.md) | 指定一个字和兜底回练 | 13 | #432 |
 | D | [T-LOOP-15](T-LOOP-15.md) | 实现排根题与错因反馈 | 14 | #432 |

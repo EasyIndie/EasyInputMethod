@@ -1265,3 +1265,170 @@ final class PracticeReviewStore {
         return "复习摘要 \(rows.count) 条 · 在学 \(learning) · 待巩固 \(due)"
     }
 }
+
+/// M2 复习调度纯函数（ADR-482 / M2 §4）：只算队列与结算，不读文件、不在按键时运行。
+enum PracticeReviewPlanner {
+    static let day = 86_400
+    static let maxGroup = 5
+
+    struct PlanItem: Equatable {
+        let promptID: String
+        let capability: String
+        let reasons: [String]
+    }
+
+    private struct Candidate {
+        let promptID: String
+        let capability: String
+        let reason: String
+        let sourceRank: Int // 0 specified, 1 due summary, 2 old/recent wrong, 3 weak fallback
+        let due: Int
+        let weight: Int
+        let lastSeen: Int
+    }
+
+    private static func interval(forStage stage: Int) -> Int {
+        switch stage {
+        case 1: return day
+        case 2: return 3 * day
+        case 3: return 7 * day
+        default: return 14 * day
+        }
+    }
+
+    /// 把首答结果写入摘要：独立正确且到期才晋级；提前答对不延后；错/提示/跳过回阶段 0。
+    static func settle(existing: PracticeReviewStore.Row?, promptID: String, capability: String,
+                       outcome: String, now: Int) -> PracticeReviewStore.Row {
+        let result = PracticeReviewStore.results.contains(outcome) ? outcome : "wrong"
+        if result == "solo" {
+            if let old = existing {
+                // 时钟回拨不连升，保持原到期时间。
+                if now < old.lastSettled {
+                    return PracticeReviewStore.Row(promptID: promptID, capability: capability,
+                                                   stage: old.stage, due: old.due,
+                                                   lastSettled: old.lastSettled, result: "solo")
+                }
+                // 提前答对不延后到期。
+                if now < old.due {
+                    return PracticeReviewStore.Row(promptID: promptID, capability: capability,
+                                                   stage: old.stage, due: old.due,
+                                                   lastSettled: now, result: "solo")
+                }
+                let stage = min(4, old.stage + 1)
+                return PracticeReviewStore.Row(promptID: promptID, capability: capability,
+                                               stage: stage, due: now + interval(forStage: stage),
+                                               lastSettled: now, result: "solo")
+            }
+            return PracticeReviewStore.Row(promptID: promptID, capability: capability,
+                                           stage: 1, due: now + interval(forStage: 1),
+                                           lastSettled: now, result: "solo")
+        }
+        let lastSettled = max(now, existing?.lastSettled ?? now)
+        return PracticeReviewStore.Row(promptID: promptID, capability: capability,
+                                       stage: 0, due: now, lastSettled: lastSettled, result: result)
+    }
+
+    /// 组题：指定字占首席，其后到期摘要、旧错题、开关开启的兜底字；最多 5 个不同目标。
+    static func plan(now: Int,
+                     weakEnabled: Bool,
+                     weakRows: [String: (count: Int, lastSeen: Int)],
+                     progressRows: [String: PracticeProgress.Row],
+                     reviewRows: [PracticeReviewStore.Row],
+                     available: (String, String) -> Bool,
+                     specified: [(promptID: String, capability: String)] = []) -> [PlanItem] {
+        var candidates: [Candidate] = []
+        // 指定字先占一席。
+        for item in specified.prefix(1) where available(item.promptID, item.capability) {
+            candidates.append(Candidate(promptID: item.promptID, capability: item.capability,
+                                        reason: "specified", sourceRank: 0, due: 0,
+                                        weight: 0, lastSeen: now))
+        }
+        // 到期摘要。
+        for row in reviewRows where row.due <= now && available(row.promptID, row.capability) {
+            candidates.append(Candidate(promptID: row.promptID, capability: row.capability,
+                                        reason: "due", sourceRank: 1, due: row.due,
+                                        weight: 0, lastSeen: row.lastSettled))
+        }
+        // 已有错题：优先没有对应摘要，或专项有新尝试晚于摘要的最近结算。
+        let summaryLatest: [String: Int] = reviewRows.reduce(into: [:]) { map, row in
+            map[row.promptID] = max(map[row.promptID] ?? -1, row.lastSettled)
+        }
+        let existingSummaryKeys = Set(reviewRows.map { "\($0.promptID)\t\($0.capability)" })
+        for (key, row) in progressRows {
+            let fields = key.split(separator: "\t").map(String.init)
+            guard fields.count == 2, fields[0].count == 1 else { continue }
+            let char = fields[0], capability = fields[1]
+            guard available(char, capability) else { continue }
+            let weight = PracticeSession.weight(for: row)
+            let wrong = row.attempts > row.correct
+            let hasSummary = existingSummaryKeys.contains(key)
+            let newer = row.lastSeen > (summaryLatest[char] ?? -1)
+            let include = (weight > 1 && (!hasSummary || newer)) || (wrong && newer)
+            guard include else { continue }
+            let reason = (hasSummary && newer) ? "recent_wrong" : "old_wrong"
+            candidates.append(Candidate(promptID: char, capability: capability,
+                                        reason: reason, sourceRank: 2, due: 0,
+                                        weight: weight, lastSeen: row.lastSeen))
+        }
+        // 兜底字：仅开关开启且有核验全码；已有摘要时只在兜底时间严格晚于结算时回队。
+        if weakEnabled {
+            let reviewByKey = Dictionary(uniqueKeysWithValues: reviewRows.map {
+                ("\($0.promptID)\t\($0.capability)", $0)
+            })
+            for (char, row) in weakRows where char.count == 1 && row.count > 0 {
+                guard available(char, "code") else { continue }
+                if let summary = reviewByKey["\(char)\tcode"], row.lastSeen <= summary.lastSettled {
+                    continue
+                }
+                candidates.append(Candidate(promptID: char, capability: "code",
+                                            reason: "weak", sourceRank: 3, due: 0,
+                                            weight: row.count, lastSeen: row.lastSeen))
+            }
+        }
+
+        // 同字多原因合并：保留来源/到期/权重优先级最高的一条能力，合并原因。
+        var chosen: [String: (Candidate, [String])] = [:]
+        for candidate in candidates {
+            if var entry = chosen[candidate.promptID] {
+                if !entry.1.contains(candidate.reason) { entry.1.append(candidate.reason) }
+                let better: Bool
+                if candidate.sourceRank != entry.0.sourceRank {
+                    better = candidate.sourceRank < entry.0.sourceRank
+                } else if candidate.sourceRank == 1 && candidate.due != entry.0.due {
+                    better = candidate.due < entry.0.due
+                } else if candidate.weight != entry.0.weight {
+                    better = candidate.weight > entry.0.weight
+                } else if candidate.lastSeen != entry.0.lastSeen {
+                    better = candidate.lastSeen > entry.0.lastSeen
+                } else if candidate.capability != entry.0.capability {
+                    better = candidate.capability < entry.0.capability
+                } else {
+                    better = false
+                }
+                if better { entry.0 = candidate }
+                chosen[candidate.promptID] = entry
+            } else {
+                chosen[candidate.promptID] = (candidate, [candidate.reason])
+            }
+        }
+        let merged = chosen.map { ($0.value.0, $0.value.1) }
+        let sorted = merged.sorted { lhs, rhs in
+            let a = lhs.0, b = rhs.0
+            if a.sourceRank != b.sourceRank { return a.sourceRank < b.sourceRank }
+            switch a.sourceRank {
+            case 1:
+                if a.due != b.due { return a.due < b.due }
+            case 2, 3:
+                if a.weight != b.weight { return a.weight > b.weight }
+            default:
+                break
+            }
+            if a.lastSeen != b.lastSeen { return a.lastSeen > b.lastSeen }
+            if a.promptID != b.promptID { return a.promptID.utf8.lexicographicallyPrecedes(b.promptID.utf8) }
+            return a.capability < b.capability
+        }
+        return sorted.prefix(maxGroup).map {
+            PlanItem(promptID: $0.0.promptID, capability: $0.0.capability, reasons: $0.1)
+        }
+    }
+}

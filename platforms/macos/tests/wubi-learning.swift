@@ -1354,3 +1354,91 @@ do {
     try? FileManager.default.removeItem(at: reviewDir)
 }
 print("PASS practice-review-store: cold start, reload, isolation, bad lines, versions, bounds, atomic failure, old loaders")
+
+// T-LOOP-12 / ADR-482：复习调度与首答结算纯函数。
+do {
+    let t = 1_000_000
+    let first = PracticeReviewPlanner.settle(existing: nil, promptID: "明", capability: "code2", outcome: "solo", now: t)
+    require(first.stage == 1 && first.due == t + 86_400, "首答独立正确 → 阶段1，次日到期")
+    let early = PracticeReviewPlanner.settle(existing: first, promptID: "明", capability: "code2", outcome: "solo", now: t + 100)
+    require(early.stage == 1 && early.due == first.due, "提前答对不延后到期")
+    let wrong = PracticeReviewPlanner.settle(existing: first, promptID: "明", capability: "code2", outcome: "wrong", now: t + 200)
+    require(wrong.stage == 0 && wrong.due == t + 200 && wrong.result == "wrong", "首错回阶段0并立即可出")
+    let help = PracticeReviewPlanner.settle(existing: first, promptID: "明", capability: "code2", outcome: "help", now: t + 200)
+    require(help.stage == 0 && help.result == "help", "提示后完成记 help 回阶段0")
+    let skip = PracticeReviewPlanner.settle(existing: first, promptID: "明", capability: "code2", outcome: "skip", now: t + 200)
+    require(skip.stage == 0 && skip.result == "skip", "跳过记 skip 回阶段0")
+    // t+86399 未到期，t+86400 再对 → 阶段2 到期 t+345600。
+    let notDue = PracticeReviewPlanner.plan(now: t + 86_399, weakEnabled: false, weakRows: [:],
+                                            progressRows: [:], reviewRows: [first], available: { _, _ in true })
+    require(notDue.isEmpty, "未到期不出题")
+    let due = PracticeReviewPlanner.plan(now: t + 86_400, weakEnabled: false, weakRows: [:],
+                                         progressRows: [:], reviewRows: [first], available: { _, _ in true })
+    require(due.count == 1 && due[0].promptID == "明" && due[0].reasons == ["due"], "到期摘要入队")
+    let second = PracticeReviewPlanner.settle(existing: first, promptID: "明", capability: "code2", outcome: "solo", now: t + 86_400)
+    require(second.stage == 2 && second.due == t + 345_600, "阶段2 隔着 3 天到期：\(second.due)")
+    let rollback = PracticeReviewPlanner.settle(existing: first, promptID: "明", capability: "code2", outcome: "solo", now: t - 10)
+    require(rollback.stage == 1 && rollback.due == first.due, "时钟回拨不连升")
+    var stage4 = PracticeReviewStore.Row(promptID: "天", capability: "code", stage: 4, due: t, lastSettled: t, result: "solo")
+    stage4 = PracticeReviewPlanner.settle(existing: stage4, promptID: "天", capability: "code", outcome: "solo", now: t + 86_400)
+    require(stage4.stage == 4 && stage4.due == t + 86_400 + 14 * 86_400, "阶段4保持4并加14天")
+    // 队列顺序/去重/最多5个：指定字 > 到期 > 旧错题/近期新错 > 兜底。
+    let reviewRows = [
+        PracticeReviewStore.Row(promptID: "字1", capability: "code", stage: 0, due: t, lastSettled: t - 5, result: "wrong"),
+        PracticeReviewStore.Row(promptID: "字2", capability: "code", stage: 0, due: t, lastSettled: t - 2, result: "wrong"),
+        PracticeReviewStore.Row(promptID: "字3", capability: "code", stage: 0, due: t, lastSettled: t - 8, result: "wrong"),
+    ]
+    var progress: [String: PracticeProgress.Row] = [:]
+    let wrongChars = ["甲", "乙", "丙", "丁", "戊", "己", "庚"]
+    for (i, ch) in wrongChars.enumerated() {
+        progress["\(ch)\tcode"] = PracticeProgress.Row(attempts: 1, correct: 0, lastSeen: i + 1)
+    }
+    progress["旧\tcode"] = PracticeProgress.Row(attempts: 1, correct: 0, lastSeen: 1)
+    progress["无\tcode"] = PracticeProgress.Row(attempts: 1, correct: 0, lastSeen: 2)
+    let staleSummary = PracticeReviewStore.Row(promptID: "无", capability: "code", stage: 0, due: t + 100, lastSettled: 5, result: "wrong")
+    let weak: [String: (count: Int, lastSeen: Int)] = [
+        "爱": (3, 10), "安": (1, 20), "八": (9, 1), "把": (5, 30),
+        "明": (2, 40),
+    ]
+    let weakSummary = PracticeReviewStore.Row(promptID: "八", capability: "code", stage: 1, due: t + 1000, lastSettled: 10, result: "solo")
+    let mergedRows = reviewRows + [staleSummary, weakSummary]
+    let planA = PracticeReviewPlanner.plan(now: t, weakEnabled: true, weakRows: weak, progressRows: progress,
+                                           reviewRows: mergedRows, available: { _, _ in true },
+                                           specified: [("指定", "code")])
+    require(planA.count == 5, "最多 5 个目标 \(planA.count)")
+    require(planA.first?.promptID == "指定" && planA.first?.reasons == ["specified"], "指定字先占一席")
+    require(planA[1].promptID == "字2" && planA[2].promptID == "字1" && planA[3].promptID == "字3",
+            "到期按最旧结算/稳定顺序排序")
+    require(planA[4].promptID == "庚" && planA[4].reasons == ["old_wrong"], "其后旧错题按最近出现")
+    require(!planA.contains { $0.promptID == "八" || $0.promptID == "无" }, "过期历史兜底/摘要不反复")
+    let planWeak = PracticeReviewPlanner.plan(now: t + 101, weakEnabled: true, weakRows: weak,
+                                              progressRows: [:], reviewRows: [weakSummary], available: { _, _ in true })
+    require(planWeak.contains { $0.promptID == "把" && $0.reasons == ["weak"] }, "新兜底严格晚于结算回队")
+    require(!planWeak.contains { $0.promptID == "八" }, "旧兜底不永久霸占")
+    let planOff = PracticeReviewPlanner.plan(now: t, weakEnabled: false, weakRows: weak,
+                                             progressRows: [:], reviewRows: [], available: { _, _ in true })
+    require(planOff.isEmpty, "兜底关闭不出题")
+    let planOne = PracticeReviewPlanner.plan(now: t, weakEnabled: false, weakRows: [:],
+                                             progressRows: [:], reviewRows: [reviewRows[0]], available: { _, _ in true })
+    require(planOne.count == 1, "只复习有一道出一道，不用随机题凑数")
+    let planAgain = PracticeReviewPlanner.plan(now: t, weakEnabled: true, weakRows: weak, progressRows: progress,
+                                               reviewRows: mergedRows, available: { _, _ in true },
+                                               specified: [("指定", "code")])
+    require(planAgain == planA, "同输入同队列")
+    // 同字多原因合并。
+    let multiProgress = ["明\tcode2": PracticeProgress.Row(attempts: 1, correct: 0, lastSeen: 50)]
+    let multiWeak = ["明": (count: 3, lastSeen: 60)]
+    let multiReview = [PracticeReviewStore.Row(promptID: "明", capability: "code2", stage: 0, due: t, lastSettled: 10, result: "wrong")]
+    let mergedPlan = PracticeReviewPlanner.plan(now: t, weakEnabled: true, weakRows: multiWeak,
+                                                progressRows: multiProgress, reviewRows: multiReview,
+                                                available: { _, _ in true })
+    require(mergedPlan.count == 1 && mergedPlan[0].reasons.contains("due")
+        && mergedPlan[0].reasons.contains("recent_wrong"), "同字多原因合并：\(mergedPlan[0].reasons)")
+    // 资源索引过滤不可练项。
+    let filtered = PracticeReviewPlanner.plan(now: t, weakEnabled: false, weakRows: [:],
+                                              progressRows: [:], reviewRows: [reviewRows[0]],
+                                              available: { _, _ in false })
+    require(filtered.isEmpty, "资源索引过滤不可练项")
+    FileHandle.standardError.write(Data("review-plan: 结算/阶段/排序/合并/去重/过滤通过\n".utf8))
+}
+print("PASS practice-review-planner: settlement, stages, rollback, ordering, merge, weak switch, determinism")
