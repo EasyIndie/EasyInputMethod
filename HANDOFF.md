@@ -1,9 +1,9 @@
 ## 0. 元信息
 
-- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：**M2 A 批完成（PR #440 合入 main c4f8870），B 批完成，D 批完成（T-LOOP-15–17）；E 批工程部分完成（T-LOOP-18/19 实机与真人 BLOCKED、T-LOOP-20 工程同步完成）**。M3/M4 未启动。
+- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 工程与实机部分完成：**A–D 批完成（#440–#443），E 批工程部分完成（#444）；T-LOOP-18 获用户授权后在 main `a53ece9` 签名候选上完成实机换包/键鼠复测并恢复 1.6.6（人工 VoiceOver 待人工、quality harness BLOCKED）；T-LOOP-19 真人试点仍 BLOCKED**。M3/M4 未启动。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`（17 例合成计分）；T-LOOP-02 补 B0 简码槽与核心表逐条比对、7 个一级非前缀字和「方 YYGN」勘误，L4 3755 字无退步；T-LOOP-03 冻结 D28 样本（SHA 3c271462…）并跑通 aaa1c20 工程基线两次独立回放 72/72（可达/恢复/逐字）；T-LOOP-04 跑通七键序与 0/1/2/4/8 目标矩阵（3 轮×2 新根、重启一致、规则模拟全部吻合、简码保护反例与合成词库删改导入）；A 批 4/4 卡完成；B 批 T-LOOP-05 新增 `ime_session_new_for_practice` 与 `IME_ERR_DISABLED`（ADR-475），FFI 隔离回归通过；T-LOOP-06 完成宿主字段用途分离与跟打窗练习会话接线（ADR-476）；T-LOOP-07 修复练习作答框 ⌘W/⌘↩/⌘⌫ 修饰键与响应链（ADR-477），四态离屏键事件通过；T-LOOP-08 登记 D29 首课编排并在 `Practice.swift` 实现可注入时钟的 `FirstLessonSession`（ADR-478）；T-LOOP-09 接入短课工具栏入口与首课 UI（ADR-479），离屏回归与关闭内存测试通过；T-LOOP-10 首课试打复用练习隔离字段与 `PassageBank.judge`，区分文字一致/帮助/粘贴与拼音（ADR-480），`test-wubi-learning.py` 离屏通过。B 批 6/6 卡完成；C 批 T-LOOP-11 完成 `PracticeReviewStore`（六列、上限、只读/坏行/原子写）与旧 v1 加载器加固（ADR-481）；T-LOOP-12 完成确定性组题与首答结算纯函数（ADR-482）；T-LOOP-13 接入专项/短课首答摘要、复习入口/空态/原因/下一次提示与三文件重置（ADR-483）；T-LOOP-14 指定字/简码或全码选择与薄弱字唯一来源策略（ADR-484）。C 批 4/4 卡完成；T-LOOP-15 拆根题/重复根/错因反馈模型与会话（ADR-485）；T-LOOP-16 L1–L5 课程编排 D30/生成器/定位建议与课程会话（ADR-486）；T-LOOP-17 L6/L7 组词/同码/短句迁移、文字选目标与多路线重试（ADR-487）。D 批 3/3 卡完成；E 批 T-LOOP-18 离屏/合成验收 PASS、签名候选实机 BLOCKED（无本轮换包/键鼠授权）；T-LOOP-19 试点材料/合成演练就绪、真人 T0–T3 BLOCKED（无明确同意参与者、T18 未验）；T-LOOP-20 工程部分完成，对比页更新并明确无真人结论（ADR-488）；#431/#432/#429 保持开放。
-- 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
+- 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。M2 实机授权复测：候选 `a53ece9` 执行 `220f7bb6…` 已验证并恢复 1.6.6 `daa0e8fa…`；真实 config `58083b86…`、user-dictionary `40f18a09…`（1111 行）、practice `620d25a0…` 未变，weak/review 仍不存在；证据 `platforms/macos/build/accept-m2-a53ece9/`（不入库），详见 `benchmark/m2-acceptance.md`。
 
 ## 1. 设备与数据
 
@@ -87,7 +87,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 3. 未决
 
-- [ ] M2 全部 3 个 issue 开放。跟打共用会话的词库写入风险待隔离复现，简码 R6 与 7 个一级简码不符待勘误。没有 M2 真人数据或签名验收。
+- [ ] M2 全部 3 个 issue 开放。跟打共用会话隔离/简码勘误与签名实机已验证；仍需人工 VoiceOver 听测、M1 质量 harness 复跑与 T-LOOP-19 明确同意真人试点，不发布学习收益结论。
 - [ ] 规划时无开放 PR。dev 的 `f650370` 与本次规划提交随下一批相关改动进 main，未发版。
 
 - [ ] 对比页与圆角 favicon 已上线（Pages 52562673571，`/benchmark.html` 图表结构、`/favicon.ico`、`/assets/favicon.png`、`/assets/apple-touch-icon.png` 均回读 200 且 PNG 为 RGBA）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
@@ -108,7 +108,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 - [ ] 原始配乐仅在 air 的 video/.cache，换机需另行复制。复用实录需保留 out 下 TextEdit 原片和同名 JSON。
 
 - [ ] 1.6.6 独立质量 33 项重跑在第 15 项失焦 BLOCKED，未作为判定；同产品代码 `9c03ba3` 的 33/33 见报告 345。
-- [ ] 1.6.6 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
+- [ ] 1.6.6 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。M2 实机授权复测：候选 `a53ece9` 执行 `220f7bb6…` 已验证并恢复 1.6.6 `daa0e8fa…`；真实 config `58083b86…`、user-dictionary `40f18a09…`（1111 行）、practice `620d25a0…` 未变，weak/review 仍不存在；证据 `platforms/macos/build/accept-m2-a53ece9/`（不入库），详见 `benchmark/m2-acceptance.md`。
 - [ ] 练习作答框把 `⌘W` 当字母 `W`（报告 345 观察，未在 #403 处理）。
 - [ ] Q1 诊断和 D1 菜单提示仍需专项验证。久用采样范围见报告 342。
 - [ ] ADR-410 的签名候选仍需实机复验，尤其扩展表单键、通配、分段 p95 和私有堆。1.6.5 普通账户真实下载尚未回填。
@@ -116,7 +116,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 4. 下一步
 
-- E 批剩余：在获得单独换包/占用键鼠授权后完成 [T-LOOP-18](docs/tasks/T-LOOP-18.md) 实机复测，再在明确知情同意与隔离环境中执行 [T-LOOP-19](docs/tasks/T-LOOP-19.md) T0/T1/T2/T3；未验前 #431/#432/#429 保持开放。T-LOOP-20 工程同步已归档。
+- E 批剩余：T-LOOP-18 实机已授权复测 PASS并恢复 1.6.6；待人工 VoiceOver 听测与修好 harness 后复跑 quality 33 项；T-LOOP-19 需明确同意参与者与隔离环境执行 T0/T1/T2/T3；未验前 #431/#432/#429 保持开放。T-LOOP-20 工程同步已归档。
 - 已装 1.6.6，规划时输入源 ABC，保持接手时实况；候选包只保留在 `benchmark/out/acceptance-52754907130/`，未安装。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
@@ -142,6 +142,8 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-30 / DeepSeek：用户批准换包/键鼠授权后完成 M2 T-LOOP-18 实机复测：main `a53ece9` 签名/公证候选（执行 `220f7bb6…`，与 `f31606d` 产品 diff 为空）经 InstallCore swap 安装，私有根实测 ⌥K 专项错答重试/空格、⌘W 回文稿、短课 JE/JF/月/试打 `ming` 选明（拼音兜底标记）、复习明独立答对、重置三文件、重启空态；随后恢复 1.6.6 `daa0e8fa…`，真实数据 SHA 与开始一致；VoiceOver 人耳听测与 quality harness 仍待人工/复跑，T19 真人 BLOCKED。
 
 - 2026-12-30 / DeepSeek：完成 M2 E 批工程部分：T-LOOP-18 离屏/合成验收通过并记录 `benchmark/m2-acceptance.md`（实机签名候选待授权 BLOCKED）；T-LOOP-19 无答案受试说明/计数表/停止清单与 `pilot_rehearsal.py` 合成演练就绪（真人试点 BLOCKED）；T-LOOP-20 更新 `benchmark/comparison.json`、生成对比页/站点、补充 ADR-488 与 HANDOFF，明确无真人结论；三个 issue 保持开放。
 

@@ -202,9 +202,9 @@
 | 隔离与清除 | 练习专用会话不加载/写入个人词库，字段按用途隔离，重置清理 practice/weak/review 三文件并支持失败重试；见 test-wubi-learning.py、test-practice-window-memory.py。 |
 | 课程与反馈 | 首课、L1–L7 课程、定位建议、拆根/识别码反馈、组词同码与短句重试已实现；D30 课程生成器排除 D28 迁移留出样本并明示多根缺口。 |
 | 自动化结果 | make verify、make benchmark-test（88 例）、make macos-offline-tests（79 文件 / 436 例）通过；离屏快照完成，未显示窗口。 |
-| 真人迁移与实机 | BLOCKED：无明确同意参与者、签名候选未获换包/键鼠授权；不发布收益声明，#431/#432/#429 保持开放。 |
+| 真人迁移与实机 | T-LOOP-18 授权后在 main `a53ece9` 签名候选上完成实机换包/键鼠复测：开窗、错答重试、⌘W、回文稿、L0 拼音兜底、复习、重置、重启和身份恢复 PASS（证据 benchmark/m2-acceptance.md）；人工 VoiceOver 听测与真人 T0/T1/T2/T3 试点仍待人工/参与者，#431/#432/#429 保持开放。 |
 
-- 证据文件：benchmark/m2-acceptance.md、benchmark/transfer.md、docs/experiments/m2-pilot/README.md；真人试点前须完成 T-LOOP-18 与知情同意。
+- 证据文件：benchmark/m2-acceptance.md、benchmark/transfer.md、docs/experiments/m2-pilot/README.md；真实签名候选实机已授权复测，真人试点前须完成知情同意。
 
 来源：[M2 学练用离线验收与限制](m2-acceptance.md)。
 
@@ -251,7 +251,7 @@
 - 固定键序、自编 72 条留出题和一级简码不能代表自然输入、熟练用户选键、长句或生僻字。
 - 其他四款未取得同口径离线引擎/码表数据；隐私、联网和本地日志只做了边界说明，没有做五款运行时抓包对照。
 - 微明默认语言状态、鼠须管本地默认 Xcode ASCII、Xcode 拦截系统选源快捷键，都会影响自动化预热；这些必须随批次保留说明。
-- M2 真人迁移试点尚无数据（T-LOOP-19 BLOCKED）；学练用闭环只发布工程证据，不宣称学习收益。
+- M2 真人迁移试点尚无数据（T-LOOP-19 BLOCKED）；学练用闭环只发布工程与实机验证证据，不宣称学习收益。
 
 ## 证据索引
 
