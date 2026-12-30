@@ -836,3 +836,431 @@ require(window.learningVisibleForTesting && window.pageStateForTesting.text == "
     && abs(headerFrames[1].midY - headerFrames[2].midY) < 0.5, "reported page header and teaching together")
 snapshot("feedback-tr-light")
 window.hide()
+
+// T-LOOP-06 / ADR-474：练习字段与普通字段的会话、缓冲、页码和学习结果隔离。
+let hostResources = privateRoot.appendingPathComponent("Resources")
+let hostDictionary = privateRoot.appendingPathComponent("user-dictionary.tsv")
+try? FileManager.default.removeItem(at: hostDictionary)
+try? "wubi\tkhkh\t踌躇\t999\n".write(to: hostDictionary, atomically: true, encoding: .utf8)
+InHostTextInput.shared.cancelForTesting()
+InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+require(InHostTextInput.shared.practiceAvailable, "practice resources available")
+func hostFeed(_ session: ImeSession, _ keys: String) {
+    for scalar in keys.unicodeScalars { _ = session.feed(scalar.value) }
+}
+let practiceHost = InHostTextInput.shared.beginForTesting(.practice)
+require(practiceHost !== nil && practiceHost?.purpose == .practice, "练习字段创建练习会话")
+hostFeed(practiceHost!, "khkh")
+require(practiceHost!.buffer == "khkh", "练习组合缓冲")
+require(practiceHost!.candidates(limit: 7).first?.text == "跟踪", "练习会话忽略日用词库种子")
+practiceHost!.page(1)
+require(practiceHost!.pageIndex == 1, "练习会话可翻页")
+let normalHost = InHostTextInput.shared.beginForTesting(.normal)
+require(normalHost !== nil && normalHost !== practiceHost && normalHost?.purpose == .normal, "普通与练习会话分离")
+require(practiceHost!.buffer.isEmpty && practiceHost!.pageIndex == 0, "切到普通字段先取消练习合成与页码")
+hostFeed(normalHost!, "khkh")
+require(normalHost!.candidates(limit: 7).first?.text == "踌躇", "普通会话读取日用词库")
+let practiceAgain = InHostTextInput.shared.beginForTesting(.practice)
+require(practiceAgain === practiceHost, "切回练习复用独立练习会话")
+require(normalHost!.buffer.isEmpty && practiceAgain!.buffer.isEmpty && practiceAgain!.pageIndex == 0,
+        "切回练习取消普通合成且无旧缓冲/页码")
+let hostDictionaryBefore = try! Data(contentsOf: hostDictionary)
+hostFeed(practiceAgain!, "ytfy")
+if case .committed(let text) = practiceAgain!.feed(50) {
+    require(text == "义务教育", "练习选第二候选")
+} else { require(false, "练习选词应上屏") }
+require(try! Data(contentsOf: hostDictionary) == hostDictionaryBefore, "练习选词不写个人词库")
+hostFeed(normalHost!, "ytfy")
+if case .committed(let text) = normalHost!.feed(50) {
+    require(text == "义务教育", "普通选第二候选")
+} else { require(false, "普通选词应上屏") }
+require(try! Data(contentsOf: hostDictionary) != hostDictionaryBefore, "普通选词写入个人词库")
+
+PassageWindow.shared.buildForTesting()
+require(PassageWindow.shared.practiceInputEnabledForTesting, "跟打框在有资源时启用")
+let firstPassageTarget = PassageWindow.shared.targetForTesting
+PassageWindow.shared.setInputForTesting(firstPassageTarget)
+PassageWindow.shared.submitForTesting()
+require(PassageWindow.shared.roundsForTesting == 1 && PassageWindow.shared.exactForTesting == 1, "跟打计数")
+let closingPractice = InHostTextInput.shared.beginForTesting(.practice)
+hostFeed(closingPractice!, "khkh")
+PassageWindow.shared.closeForTesting()
+require(closingPractice!.buffer.isEmpty, "关闭跟打清空组合")
+require(PassageWindow.shared.targetForTesting == firstPassageTarget, "关闭跟打重置目标")
+require(PassageWindow.shared.inputTextForTesting.isEmpty && PassageWindow.shared.roundsForTesting == 0
+    && PassageWindow.shared.exactForTesting == 0, "关闭跟打清空输入和计数")
+let missingResources = privateRoot.appendingPathComponent("MissingHostResources")
+try? FileManager.default.createDirectory(at: missingResources, withIntermediateDirectories: true)
+InHostTextInput.shared.resourceRootOverrideForTesting = missingResources
+PassageWindow.shared.showCurrentForTesting()
+require(!PassageWindow.shared.practiceInputEnabledForTesting, "缺资源时禁用试打")
+require(PassageWindow.shared.statusTextForTesting.contains("试打已禁用"), "缺资源时提示试打禁用")
+InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+PassageWindow.shared.showCurrentForTesting()
+require(PassageWindow.shared.practiceInputEnabledForTesting, "资源恢复后试打恢复")
+PassageWindow.shared.closeForTesting()
+InHostTextInput.shared.resourceRootOverrideForTesting = nil
+print("PASS host-practice-isolation: separate sessions, buffers, paging, learning and close cleanup")
+
+// T-LOOP-07 / ADR-477：作答框四态装饰键与 ⌘W 关窗。
+func hostKeyEvent(_ text: String, modifiers: NSEvent.ModifierFlags = [], keyCode: UInt16 = 0) -> NSEvent {
+    NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                     windowNumber: 0, context: nil, characters: text,
+                     charactersIgnoringModifiers: text, isARepeat: false, keyCode: keyCode)!
+}
+func makeAnswerView() -> (PracticeAnswerView, () -> [String]) {
+    let view = PracticeAnswerView(frame: NSRect(x: 0, y: 0, width: 240, height: 60))
+    var log: [String] = []
+    view.onLetter = { log.append("letter:\($0)") }
+    view.onComplete = { log.append("complete:\($0)") }
+    view.onAdvance = { log.append("advance") }
+    view.onBack = { log.append("back") }
+    view.onForward = { log.append("forward") }
+    view.onReveal = { log.append("reveal") }
+    return (view, { log })
+}
+let cmdW = hostKeyEvent("w", modifiers: [.command], keyCode: 13)
+let cmdReturn = hostKeyEvent("\r", modifiers: [.command], keyCode: 36)
+let cmdBackspace = hostKeyEvent("\u{7f}", modifiers: [.command], keyCode: 51)
+// 1) 未作答
+do {
+    let (view, log) = makeAnswerView()
+    view.keyDown(with: cmdW)
+    require(view.text.isEmpty && log().isEmpty, "未作答 ⌘W 不录 W")
+    view.keyDown(with: cmdReturn)
+    require(log() == ["reveal"], "未作答 ⌘↩ 看答案")
+    view.keyDown(with: cmdBackspace)
+    require(view.text.isEmpty, "未作答 ⌘⌫ 清空")
+    view.keyDown(with: hostKeyEvent("g"))
+    require(view.text == "g" && log().last == "letter:G", "普通字母仍可作答")
+}
+// 2) 重试
+do {
+    let (view, log) = makeAnswerView()
+    view.capacity = 4
+    view.isAnswered = false
+    view.setActive(true)
+    view.keyDown(with: hostKeyEvent("a"))
+    view.keyDown(with: cmdW)
+    require(view.text == "a" && log().filter { $0.hasPrefix("letter:") } == ["letter:A"], "重试态 ⌘W 不录 W")
+    view.keyDown(with: hostKeyEvent("\u{1b}"))
+    require(view.text.isEmpty, "Esc 仍清空")
+}
+// 3) 回看
+do {
+    let (view, log) = makeAnswerView()
+    view.showAnswer("g")
+    view.keyDown(with: cmdW)
+    require(view.text == "g" && log().isEmpty, "回看态 ⌘W 不录 W、不改展示答案")
+    view.keyDown(with: hostKeyEvent(" "))
+    require(log() == ["advance"], "回看态空格仍前进")
+}
+// 4) 已答
+do {
+    let (view, log) = makeAnswerView()
+    view.capacity = 1
+    view.keyDown(with: hostKeyEvent("g"))
+    require(view.text == "g" && log() == ["letter:G", "complete:g"], "打满自动提交")
+    view.isAnswered = true
+    view.keyDown(with: cmdW)
+    require(!log().contains("letter:W") && view.text == "g", "已答态 ⌘W 不录 W")
+    view.keyDown(with: hostKeyEvent(" "))
+    require(log().last == "advance", "已答态空格仍进位")
+}
+// 窗口级：⌘W 走真实窗口关闭，不依赖作答框是否有焦点。
+let closeURL = stagedDir.appendingPathComponent("command-w.tsv")
+PracticeWindow.shared.prepareForTesting(progressURL: closeURL)
+let closeWindow = PracticeWindow.shared.windowForTesting
+require(closeWindow != nil, "练习窗口已建立")
+let closeHandled = closeWindow?.performKeyEquivalent(with: cmdW) ?? false
+require(closeHandled, "练习窗口把 ⌘W 作为关闭快捷键")
+require(PracticeWindow.shared.windowForTesting == nil, "⌘W 关闭并拆卸练习窗口")
+print("PASS practice-command-keys: four states ignore ⌘W, keep shortcuts, close window")
+
+// T-LOOP-08 / ADR-478：首课「明天」编排与学练用纯逻辑（注入时钟/题目，不写专项进度）。
+require(FirstLessonScript.coreWordCode("明天") == "jegd", "「明天」从核心表查码而非前 800 词")
+let lessonSteps = FirstLessonScript.load()
+require(lessonSteps != nil && !lessonSteps!.isEmpty, "首课编排可加载")
+require(lessonSteps!.allSatisfy { FirstLessonScript.allowedRefs.contains($0.target) }, "首课只引用明/日/月/天/明天")
+require(lessonSteps!.first(where: { $0.id == "practice_ming_1" })?.answer == "je", "明二级简码查 B0 为 JE")
+require(lessonSteps!.first(where: { $0.capability == "root_key" })?.answer == "e", "月所在键查键位为 E")
+require(lessonSteps!.first(where: { $0.target == "明" && $0.kind == .demo })?.roots.map(\.key) == ["J", "E"], "明字根日J月E")
+var lessonEvents: [String] = []
+var lessonClock = 100
+var finishedEvents = 0
+let lesson = FirstLessonSession(receiver: { event in
+    lessonClock += 1
+    switch event {
+    case .demonstrated(let id, let target, _, let short, let full):
+        lessonEvents.append("demonstrated:\(id):\(target):\(short ?? ""):\(full ?? "")")
+    case .firstAttempt(let id, let input, let correct):
+        lessonEvents.append("firstAttempt:\(id):\(input):\(correct)")
+    case .hinted(let id, let level, let message):
+        lessonEvents.append("hinted:\(id):\(level):\(message)")
+    case .revealed(let id, let answer):
+        lessonEvents.append("revealed:\(id):\(answer)")
+    case .retried(let id, let input, let correct):
+        lessonEvents.append("retried:\(id):\(input):\(correct)")
+    case .reviewed(let id, let result):
+        lessonEvents.append("reviewed:\(id):\(result?.rawValue ?? "none")")
+    case .skipped(let id):
+        lessonEvents.append("skipped:\(id)")
+    case .trial(let id, _, _, let matches, _):
+        lessonEvents.append("trial:\(id):\(matches)")
+    case .finished:
+        finishedEvents += 1
+        lessonEvents.append("finished")
+    }
+}, now: { lessonClock })
+require(lesson != nil, "首课会话可创建")
+lesson!.start()
+require(lessonEvents.contains("demonstrated:demo_ming:明:JE:JEG"), "先展示明 JE/JEG 示范")
+require(lesson!.currentStep?.id == "practice_ming_1", "示范后进入第一次 JE")
+require(lesson!.submit("je"), "提交 JE")
+require(lesson!.currentStep?.id == "practice_ming_2", "JE 正确进入下一项")
+require(lesson!.submit("jf"), "先提交错的 JF")
+require(lessonEvents.contains("hinted:practice_ming_2:1:第一位对了。右边是月，找月所在的键。"),
+        "JF 提示第一位对、月所在键")
+require(lesson!.submit("je"), "重试 JE")
+require(lessonEvents.contains("retried:practice_ming_2:je:true"), "重试事件")
+require(lesson!.currentStep?.id == "key_month", "进入月在哪个键")
+require(lesson!.reveal() == "e", "揭答月为 E")
+require(lessonEvents.contains("revealed:key_month:e"), "揭答事件")
+require(lesson!.submit("e"), "揭答后完成")
+require(lesson!.currentStep?.id == "trial_ming", "进入试打明")
+require(lesson!.skip(), "跳过试打明")
+require(lessonEvents.contains("skipped:trial_ming"), "跳过事件")
+require(lesson!.currentStep?.id == "trial_mingtian", "进入试打明天")
+require(lesson!.submit("明天"), "试打明天文字一致")
+require(lessonEvents.contains("trial:trial_mingtian:true"), "试打事件")
+require(lesson!.back() && lesson!.isReviewing, "可以回看")
+require(lessonEvents.contains { $0.hasPrefix("reviewed:") }, "回看事件")
+require(lesson!.submit("x") == false, "回看不重新结算")
+require(lesson!.resume(), "回看后继续")
+let lessonSettlement = lesson!.finish()
+require(finishedEvents == 1, "结算事件只发一次")
+require(lessonSettlement.outcomes.count == 5, "5 个作答/试打项")
+require(lessonSettlement.soloCount == 2 && lessonSettlement.helpCount == 1
+    && lessonSettlement.wrongCount == 1 && lessonSettlement.skipCount == 1, "结算分类正确：\(lessonSettlement.summary)")
+require(lessonSettlement.startedAt == 100 && lessonSettlement.finishedAt > lessonSettlement.startedAt, "注入时钟计时")
+let secondSettlement = lesson!.finish()
+require(secondSettlement.summary == lessonSettlement.summary && finishedEvents == 1, "第二次退出不重复结算")
+let lessonProgressURL = privateRoot.appendingPathComponent("practice.tsv")
+require(!FileManager.default.fileExists(atPath: lessonProgressURL.path), "首课不写专项进度文件")
+// 允许注入自定义题目与时钟。
+var injectedEvents = 0
+let injected = FirstLessonSession(steps: [
+    FirstLessonSession.Step(id: "q1", kind: .quiz, target: "明", capability: "short2",
+                            prompt: "p", answer: "je", fullCode: "jeg", shortCode: "je",
+                            roots: [("日", "J"), ("月", "E")])
+], receiver: { _ in injectedEvents += 1 }, now: { 42 })
+injected?.start()
+require(injected?.currentStep?.id == "q1", "可注入题目")
+require(injected?.submit("je") == true && injected?.finish().startedAt == 42, "注入时钟")
+print("PASS first-lesson: script lookup, JE/JF/retry, reveal, skip, review, single settlement")
+
+// T-LOOP-09 / ADR-479：短课入口与首课交互（离屏冷启动、旧进度、锁定、亮暗、长内容、关窗释放）。
+let lessonUIProgress = stagedDir.appendingPathComponent("lesson-ui.tsv")
+try? FileManager.default.removeItem(at: lessonUIProgress)
+PracticeWindow.shared.prepareForTesting(progressURL: lessonUIProgress)
+let specialtyQuestionBefore = PracticeWindow.shared.questionForTesting
+require(!PracticeWindow.shared.kindEnabledForTesting(.code1), "零记录专项仍锁定")
+PracticeWindow.shared.enterLessonForTesting()
+require(PracticeWindow.shared.isLessonModeForTesting, "短课可从工具栏进入且不等解锁")
+require(!PracticeWindow.shared.lessonKeymapBuiltForTesting, "未开键位图时短课不构造未请求的图")
+require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "短课首屏示范明")
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("键 J")
+    && PracticeWindow.shared.lessonExplanationAXForTesting.contains("键 E"), "示范显示日J月E")
+require(PracticeWindow.shared.lessonAnswerHiddenForTesting, "示范不显示作答框")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("示范"), "示范不计成绩")
+require(PracticeWindow.shared.lessonLayoutToWindowForTesting, "示范版式不越界")
+PracticeWindow.shared.lessonContinueForTesting()
+require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "进入明简码试答")
+require(!PracticeWindow.shared.lessonAnswerHiddenForTesting, "试答显示作答框")
+let unansweredAX = PracticeWindow.shared.lessonExplanationAXForTesting
+require(!unansweredAX.contains("JE") && !unansweredAX.contains("JEG") && !unansweredAX.contains("二级 JE"),
+        "未作答时 AX 树不含答案（实际：\(unansweredAX)）")
+require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty, "未作答作答框为空")
+PracticeWindow.shared.lessonTypeForTesting("je")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"), "JE 独立答对")
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("JE"), "答对后讲解显示 JE")
+require(PracticeWindow.shared.lessonAnswerTextForTesting == "je", "答对停住保留答案等继续")
+PracticeWindow.shared.lessonContinueForTesting()
+// 第二项：先 JF 失败，再 JE 重试
+PracticeWindow.shared.lessonTypeForTesting("jf")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("第一位对了"), "JF 给具体位置提示")
+require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty, "错答清空作答框重试")
+require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "错答停在原题")
+PracticeWindow.shared.lessonTypeForTesting("je")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("重试完成"), "重试完成标记")
+PracticeWindow.shared.lessonContinueForTesting()
+// 揭答后完成：月所在键
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("月"), "进入月所在键")
+PracticeWindow.shared.lessonRevealForTesting()
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("键位 E"), "揭答显示月为 E")
+PracticeWindow.shared.lessonTypeForTesting("e")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("看提示后完成"), "揭答后完成标记帮助")
+PracticeWindow.shared.lessonContinueForTesting()
+// 试打占位可跳过，直到结束
+while PracticeWindow.shared.isLessonModeForTesting
+    && PracticeWindow.shared.lessonQuestionTextForTesting != "明"
+    || PracticeWindow.shared.lessonPromptTextForTesting.contains("试打") {
+    PracticeWindow.shared.lessonContinueForTesting()
+    if PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对") { break }
+    break
+}
+// 直接走完脚本中剩余试打步骤与结束
+for _ in 0..<4 where PracticeWindow.shared.isLessonModeForTesting {
+    if PracticeWindow.shared.lessonNavigationForTesting.last?.title == "跳过" {
+        PracticeWindow.shared.lessonContinueForTesting()
+    } else if PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项" {
+        break
+    } else {
+        break
+    }
+}
+if PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项" {
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对")
+        && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("有提示")
+        && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("跳过"), "结束结算文案")
+}
+PracticeWindow.shared.exitLessonForTesting()
+require(!PracticeWindow.shared.isLessonModeForTesting, "返回专项")
+require(PracticeWindow.shared.questionForTesting == specialtyQuestionBefore, "短课返回恢复原题")
+require(PracticeWindow.shared.navigationForTesting().map(\.title) == ["← 上一题", "看答案", "下一题 →"],
+        "返回后恢复专项导航")
+require(PracticeWindow.shared.navigationForTesting().first?.title == "← 上一题", "恢复专项按钮")
+require(!PracticeWindow.shared.kindEnabledForTesting(.code1), "短课不改变专项解锁")
+let lessonProgressAfter = PracticeProgress(url: lessonUIProgress)
+require(lessonProgressAfter.stats(kind: .code).attempts == 0 && lessonProgressAfter.rows.isEmpty,
+        "短课不写专项进度")
+// 旧进度保留
+let oldProgressURL = stagedDir.appendingPathComponent("lesson-old.tsv")
+let oldProgress = PracticeProgress(url: oldProgressURL)
+oldProgress.record(char: "口", kind: .roots, correct: true, now: 1)
+PracticeWindow.shared.prepareForTesting(progressURL: oldProgressURL)
+let oldQuestion = PracticeWindow.shared.questionForTesting
+PracticeWindow.shared.enterLessonForTesting()
+PracticeWindow.shared.exitLessonForTesting()
+require(PracticeWindow.shared.questionForTesting == oldQuestion, "旧进度短课返回原题")
+require(PracticeProgress(url: oldProgressURL).stats(kind: .roots).attempts == 1, "旧进度不被短课改写")
+// 亮暗 + 长内容 + 关闭释放
+let lightLesson = PracticeWindow.shared.renderLessonForTesting(progressURL: lessonUIProgress, light: true)
+let darkLesson = PracticeWindow.shared.renderLessonForTesting(progressURL: lessonUIProgress, light: false)
+require(lightLesson != nil && darkLesson != nil, "短课亮暗离屏渲染")
+PracticeWindow.shared.enterLessonForTesting()
+let longPrompt = String(repeating: "先看字的左右两边与所在键位，再按顺序敲出对应编码；不要着急，答错会告诉你缺在哪一位。", count: 6)
+require(PracticeWindow.shared.setLessonLongPromptForTesting(longPrompt), "短课长提示不越界")
+require(PracticeWindow.shared.lessonLayoutToWindowForTesting, "长内容滚动布局可用")
+PracticeWindow.shared.closeForTesting()
+require(PracticeWindow.shared.windowForTesting == nil && !PracticeWindow.shared.isLessonModeForTesting,
+        "短课中关窗释放并退出短课")
+print("PASS first-lesson-ui: entry, demo, AX hidden answer, retry, reveal, continue, return, old progress, light/dark, close")
+
+// T-LOOP-10 / ADR-480：首课试打（逐字/整词/合成不提前判/粘贴与帮助/缺资源纯码/关窗取消）。
+func hostCommit(_ session: ImeSession, _ keys: String) -> String? {
+    var committed: String?
+    for scalar in keys.unicodeScalars {
+        if case .committed(let text) = session.feed(scalar.value) { committed = text }
+    }
+    return committed
+}
+func freshLessonWindow(_ name: String) -> URL {
+    let url = stagedDir.appendingPathComponent(name)
+    try? FileManager.default.removeItem(at: url)
+    if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+    PracticeWindow.shared.prepareForTesting(progressURL: url)
+    return url
+}
+func walkToTrialMing() {
+    PracticeWindow.shared.enterLessonForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("jf")
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonRevealForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
+}
+InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+InHostTextInput.shared.cancelForTesting()
+let trialProgressURL = freshLessonWindow("lesson-trial-1.tsv")
+walkToTrialMing()
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明」"), "进入试打明")
+require(PracticeWindow.shared.lessonTrialFieldVisibleForTesting, "试打框可用")
+PracticeWindow.shared.lessonTrialSetInputForTesting("明")
+PracticeWindow.shared.lessonTrialSetComposingForTesting(true)
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("先完成合成"), "合成期间不提前判正文")
+PracticeWindow.shared.lessonTrialSetComposingForTesting(false)
+PracticeWindow.shared.lessonTrialSetInputForTesting("名")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("第 1 个字不一致"), "试打显示首个不一致")
+PracticeWindow.shared.lessonTrialSetInputForTesting("明")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("文字一致")
+    && PracticeWindow.shared.lessonTrialMessageForTesting.contains("不代表掌握五笔"), "文字一致不冒充掌握")
+PracticeWindow.shared.lessonContinueForTesting()
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明天」"), "进入试打明天")
+// 粘贴：文字一致但不计独立回忆
+PracticeWindow.shared.lessonTrialSetInputForTesting("明天", origin: "paste")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("粘贴不计独立"), "粘贴不计独立")
+PracticeWindow.shared.lessonContinueForTesting()
+require(PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项", "试打后结束")
+PracticeWindow.shared.lessonContinueForTesting() // 完成并回专项
+require(!PracticeWindow.shared.isLessonModeForTesting, "试打结束回专项")
+// 拼音兜底 + 整词自动上屏分别展示帮助/完成
+_ = freshLessonWindow("lesson-trial-2.tsv")
+walkToTrialMing()
+PracticeWindow.shared.lessonTrialSetInputForTesting("明", origin: "pinyin")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("拼音兜底"), "拼音兜底有标记")
+PracticeWindow.shared.lessonContinueForTesting()
+let dictBeforeTrial = try! Data(contentsOf: hostDictionary)
+PracticeWindow.shared.lessonTrialSetInputForTesting("明天")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("文字一致"), "整词试打文字一致")
+require(try! Data(contentsOf: hostDictionary) == dictBeforeTrial, "试打不改个人词库")
+PracticeWindow.shared.lessonContinueForTesting()
+PracticeWindow.shared.lessonContinueForTesting()
+require(!PracticeWindow.shared.isLessonModeForTesting, "整词试打后可回专项")
+// 真实练习会话输入路径：简码/全码/拼音/整词自动上屏与逐字
+let inputSession = InHostTextInput.shared.beginForTesting(.practice)!
+require(hostCommit(inputSession, "je ") == "明", "简码 JE 空格得明")
+inputSession.reset()
+require(hostCommit(inputSession, "jeg ") == "明", "全码 JEG 空格得明")
+inputSession.reset()
+for scalar in "ming".unicodeScalars { _ = inputSession.feed(scalar.value) }
+let mingIndex = inputSession.candidates(limit: 9).firstIndex(where: { $0.text == "明" })
+require(mingIndex != nil, "拼音 ming 候选含明")
+require(inputSession.select(mingIndex!) == "明", "拼音候选选择明")
+inputSession.reset()
+require(hostCommit(inputSession, "jegd") == "明天", "整词 JEGD 自动上屏明天")
+inputSession.reset()
+require(hostCommit(inputSession, "je ") == "明", "逐字第一段")
+require(hostCommit(inputSession, "gd ") == "天", "逐字第二段")
+// 缺资源：纯码步骤仍可走到试打，但试打框禁用并提示
+let missingHost = privateRoot.appendingPathComponent("MissingTrialResources")
+try? FileManager.default.createDirectory(at: missingHost, withIntermediateDirectories: true)
+_ = freshLessonWindow("lesson-trial-missing.tsv")
+InHostTextInput.shared.resourceRootOverrideForTesting = missingHost
+walkToTrialMing()
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明」"), "缺资源仍走到纯码之后的试打")
+require(!PracticeWindow.shared.lessonTrialFieldVisibleForTesting, "缺资源禁用试打框")
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("缺少练习码表"), "缺资源提示只允许纯码")
+InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+PracticeWindow.shared.exitLessonForTesting()
+// 关窗取消试打组合
+_ = freshLessonWindow("lesson-trial-close.tsv")
+walkToTrialMing()
+let composingSession = InHostTextInput.shared.beginForTesting(.practice)!
+for scalar in "ming".unicodeScalars { _ = composingSession.feed(scalar.value) }
+require(composingSession.buffer == "ming", "关窗前正在合成")
+PracticeWindow.shared.closeForTesting()
+require(composingSession.buffer.isEmpty, "关窗取消练习字段合成")
+require(PracticeWindow.shared.windowForTesting == nil, "关窗释放")
+InHostTextInput.shared.resourceRootOverrideForTesting = nil
+print("PASS first-lesson-trial: short/full/pinyin/auto-commit, per-char, retry, paste, missing resources, close cancel")

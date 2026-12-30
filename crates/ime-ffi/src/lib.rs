@@ -9,6 +9,9 @@
 //! - 不联网（`verify-no-network` 仍须通过）。
 
 #![deny(unsafe_op_in_unsafe_fn)]
+// C ABI entry points validate pointers inside catch_unwind; the crate exposes
+// them as safe extern "C" functions by contract (see ime.h).
+#![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 mod config;
 mod data;
@@ -17,10 +20,12 @@ mod samples;
 mod session;
 mod variant;
 
+pub use config::{ime_config_init, ime_config_set};
 pub use error::{
-    IME_ERR_INVALID_INPUT, IME_ERR_INVALID_UTF8, IME_ERR_IO, IME_ERR_LOCKED, IME_ERR_NOT_FOUND,
-    IME_ERR_NULL, IME_ERR_PANIC, IME_ERR_PARSE, IME_ERR_UNKNOWN_KEY, IME_OK,
+    IME_ERR_DISABLED, IME_ERR_INVALID_INPUT, IME_ERR_INVALID_UTF8, IME_ERR_IO, IME_ERR_LOCKED,
+    IME_ERR_NOT_FOUND, IME_ERR_NULL, IME_ERR_PANIC, IME_ERR_PARSE, IME_ERR_UNKNOWN_KEY, IME_OK,
 };
+pub use session::*;
 pub use session::{IME_KEY_COMMITTED, IME_KEY_CONSUMED, IME_KEY_PASS_THROUGH, IME_SELECT_PARTIAL};
 
 /// FFI ABI 版本：宿主启动时应调用 [`ime_abi_version`] 校验；不匹配应拒绝使用。

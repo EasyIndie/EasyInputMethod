@@ -26,6 +26,7 @@ extern "C" {
 #define IME_ERR_LOCKED      -7  /* 配置文件被锁 */
 #define IME_ERR_PANIC       -8  /* 内部 panic（绝不应发生） */
 #define IME_ERR_NOT_FOUND   -9  /* 未找到精确用户词条 */
+#define IME_ERR_DISABLED    -10 /* 该会话用途禁用此操作（练习会话禁用个人词库） */
 
 /* ── ABI 版本 ───────────────────────────────────────── */
 /* 宿主启动时应校验；主版本不匹配应拒绝使用（避免结构体布局不一致）。 */
@@ -74,6 +75,11 @@ ImeSession*  ime_session_new(void);
 ImeSession*  ime_session_new_with_data(const char* wubi_path,
                                        const char* pinyin_chars_path,
                                        const char* pinyin_words_path);
+/* M2 practice purpose: same loaders/configuration, never reads or writes the
+ * personal dictionary. Dictionary add/remove/import/export return IME_ERR_DISABLED. */
+ImeSession*  ime_session_new_for_practice(const char* wubi_path,
+                                          const char* pinyin_chars_path,
+                                          const char* pinyin_words_path);
 void         ime_session_free(ImeSession* session);
 int32_t      ime_session_key(ImeSession* session, uint32_t codepoint); /* IME_KEY_* 或负错误码 */
 const char*  ime_session_buffer(ImeSession* session);   /* 借用组合缓冲区（UTF-8） */

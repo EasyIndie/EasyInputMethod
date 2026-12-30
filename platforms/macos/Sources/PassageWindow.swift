@@ -21,6 +21,7 @@ final class PassageWindow: NSObject, NSWindowDelegate {
     func show() {
         if window == nil { build() }
         guard let window else { return }
+        showCurrent()
         WindowPlacement.place(window)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -53,8 +54,8 @@ final class PassageWindow: NSObject, NSWindowDelegate {
         input.placeholderString = "照着上面的短句输入，回车判定"
         input.setAccessibilityLabel("跟打输入")
         input.setAccessibilityHelp("输入上面的短句，回车判定；下一句会清空输入")
-        // ADR-363：跟打输入要打汉字，宿主内用进程内组合（同一引擎）而不是系统输入法。
-        InHostTextInput.shared.attach(input)
+        // ADR-363/474：跟打输入走练习专用进程内组合，从构造起隔离个人词库。
+        InHostTextInput.shared.attach(input, purpose: .practice)
         input.target = self
         input.action = #selector(submit)
         content.addSubview(input)
@@ -98,9 +99,23 @@ final class PassageWindow: NSObject, NSWindowDelegate {
         input.stringValue = ""
         resultLabel.stringValue = ""
         resultLabel.textColor = .labelColor
+        updatePracticeAvailability()
+    }
+
+    private func updatePracticeAvailability() {
+        let available = InHostTextInput.shared.practiceAvailable
+        input.isEnabled = available
+        if available {
+            input.placeholderString = "照着上面的短句输入，回车判定"
+        } else {
+            input.placeholderString = "缺少练习码表，暂不可试打"
+            resultLabel.stringValue = "暂时没有可用的练习码表，试打已禁用"
+            resultLabel.textColor = .secondaryLabelColor
+        }
     }
 
     @objc private func submit() {
+        guard input.isEnabled else { return }
         let typed = input.stringValue
         guard !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         rounds += 1
@@ -132,6 +147,39 @@ final class PassageWindow: NSObject, NSWindowDelegate {
         input.stringValue = ""
         resultLabel.stringValue = ""
         resultLabel.textColor = .labelColor
+        updatePracticeAvailability()
         window?.makeFirstResponder(input)
     }
+
+    func windowWillClose(_ notification: Notification) {
+        InHostTextInput.shared.cancel()
+        target = PassageBank.sentences.first ?? ""
+        rounds = 0
+        exact = 0
+        input.stringValue = ""
+        resultLabel.stringValue = ""
+        resultLabel.textColor = .labelColor
+        progressLabel.stringValue = ""
+    }
+
+    // MARK: - Offscreen test hooks
+
+    func buildForTesting() {
+        if window == nil { build() }
+    }
+
+    func showCurrentForTesting() { showCurrent() }
+    func setInputForTesting(_ value: String) { input.stringValue = value }
+    func submitForTesting() { submit() }
+    func nextForTesting() { nextSentence() }
+    func closeForTesting() {
+        windowWillClose(Notification(name: NSWindow.willCloseNotification, object: window))
+    }
+    var practiceInputEnabledForTesting: Bool { input.isEnabled }
+    var targetForTesting: String { target }
+    var inputTextForTesting: String { input.stringValue }
+    var roundsForTesting: Int { rounds }
+    var exactForTesting: Int { exact }
+    var statusTextForTesting: String { resultLabel.stringValue }
+    var progressTextForTesting: String { progressLabel.stringValue }
 }
