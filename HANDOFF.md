@@ -1,15 +1,15 @@
 ## 0. 元信息
 
-- 2026-12-30 / pi（对比页 favicon：PR #418 已合入 main `fd4dbbd`，Pages 52559870899 已部署并回读图标与三页链接）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-30 / pi（ADR-464 macOS runner 显式版本策略已提交 dev，PR #435 待合入；对比报告 #420–#434 仍为下一批入口）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
-- `make verify`、`make benchmark-test`（54 例）、`make macos-offline-tests`（427 例）通过；PR #416 四项通过，macOS 无运行器，暂缓关闭，无开放 dev PR。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
+- `make verify`、`make macos-offline-tests`（79 文件 / 432 例）通过；PR #435 待 ARM64 macOS runner 验证并合入。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 913 行 `460bb53ccf3b`，`practice.tsv` 2 行 `620d25a0adb0`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
+| **air**（arm64 / macOS 27.2.1，2026-12-29） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 933 行 `69ecb2368541`，`practice.tsv` 2 行 `620d25a0adb0`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`） |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
 pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原地换包，配置和词库未变，备份相对于用户的 Lampyris 数据目录。
@@ -18,13 +18,15 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 [长期竞品对比](benchmark/comparison.md) ADR-462：`benchmark/comparison.json` 单一源生成 Markdown 与 `site/benchmark.html`，首页/标准页导航与页脚已接入；生成器校验 schema/证据/生成物一致，Pages 工作流部署前运行 `--check`，站点回归新增对比页自包含与同步检查。
 
-站点 favicon：首页、标准页、对比页统一声明 `favicon.ico`、64×64 `assets/favicon.png` 与 `apple-touch-icon`；图标源自现有 `assets/lampyris-icon.png`，站点回归断言 ICO/PNG 魔数与三页链接。
+站点对比页与图标（ADR-463）：`site/benchmark.html` 改为关键数字卡片、横向条形图、真实应用通过矩阵与简化建议，详细表格留在 Markdown 报告；`comparison.json` 的 `site` 配置引用已有行并经生成器校验。favicon 由 `tools/make-favicon.swift` 以 22% 圆角生成 64×64 PNG/ICO 与 180×180 apple-touch-icon（RGBA 透明角），三页统一引用；站点回归断言透明通道、链接、图表结构与无大表。
 
 [空格提交路径](benchmark/commit.md) panel.Oy0tWA 回调拆分与隔离探针：快速档空格首次回调 7.02 ms，其中候选窗刷新排队；词库可写较只读多约 1.65 ms，另有一次清预编辑 IPC 1.7–2.4 ms。未改产品。
 
 [扩展跨应用](benchmark/cross.md) cross.eS8CmA：Xcode 源编辑器四款 10/10、Squirrel 因默认 Xcode ASCII 阻塞；Chrome 搜索框与表格单元格五款均 10/10，合计 140/140，输入源与微明配置已还原。
 
 [持续输入与能量记账](benchmark/endurance.md) panel.lfoQOD：五款固定顺序各 400 键约 63 s；萤火虫 CPU 13.545 s、能量 2.297 J、磁盘写入 3.13 MiB，均为五款最高或并列最高；正文全部正确，已还原。
+
+[CI 运行机](docs/决策记录.md) ADR-464：所有 macOS 工作流固定显式 `macos-26`，验收/发布保留 `runner` 手动覆盖；试跑 `macos-26-intel` 拿机 3–77 秒但离线回归 6–12 分钟并触发超时，未采用为日常门禁。
 
 [系统选源跨应用复测](benchmark/cross.md) cross.QOBrdy 双轮完成，四款预热与正式任务 120/120，微明 6 次回显字母后按 Shift 补测 cross.DCBaHe 30/30，切换轨迹、语言检查与配置均还原。
 
@@ -69,7 +71,9 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 3. 未决
 
-- [ ] 对比页与 favicon 已上线（Pages 52559870899，`/benchmark.html`、`/favicon.ico`、`/assets/favicon.png`、三页 icon 声明均回读 200/正确类型）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
+- [ ] PR #435（ADR-464，显式 macOS runner 版本）待当前 head 的 `check` / `macos` / `fuzz` / `dco` 全绿后合入；本轮 ARM64 运行机仍有排队，需以实际拿机/耗时复核。
+
+- [ ] 对比页与圆角 favicon 已上线（Pages 52562673571，`/benchmark.html` 图表结构、`/favicon.ico`、`/assets/favicon.png`、`/assets/apple-touch-icon.png` 均回读 200 且 PNG 为 RGBA）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
 
 - [ ] 模拟系统快捷键与真实菜单切换尚未逐项对照；跨应用微明仍先启用 Shift 切中文（ADR-457），不视为默认体验通过。
 
@@ -95,6 +99,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 4. 下一步
 
+- 已按 2026-12-29 对比基线创建 GitHub issues #420–#434，并建立 4 个里程碑：**M1 日常输入体验**（#420–#425）、**M2 学·练·用闭环**（#429、#431、#432）、**M3 隐私与可信度**（#426–#428、#430、#433）、**M4 平台与生态预研**（#434）。先推进 M1 的 #420/#421/#422；M2 做学习迁移与薄弱字练习联动；M3 完成兼容性、独立账户/长时/能耗与隐私验证；M4 仅在 macOS 体验达标后调研跨平台，不启动实现。产品代码未改。
+
 - 对比报告与站点页已完成并上线（ADR-462，PR #417 → main `c0db3fb`，Pages 52559185283）。产品代码未改；下一步由用户决定是否按 ADR-459 修复空格提交/候选窗刷新/词库写入，或继续独立账户与更多应用对照；投键前提醒。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
@@ -119,9 +125,19 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
+- 2026-12-30 / pi：ADR-464 固定 macOS 工作流显式版本（`macos-26`）；PR #435 实测 `macos-26-intel` 拿机 3–77 秒但离线回归 6–12 分钟且超时频发，已保留 ARM64 日常门禁并附 runner 策略回归；`make verify` 与离线回归 79 文件 / 432 例通过，待 PR #435 合入。
+
+- 2026-12-30 / pi 收尾：工作树 clean，dev 与 origin 同步；下次直接从 M1 的 #420/#421/#422 开始，按 issue 逐项开批次与验证。
+
+- 2026-12-30 / pi：将后续发力点也拆入 issues（#431–#434：学习迁移评测、薄弱字练习联动、公开隐私验证入口、跨平台预研）并建立 M1–M4 里程碑，现有 #420–#430 全部归属；先推进 M1。
+
+- 2026-12-30 / pi：将对比报告待办拆为 GitHub issues #420–#430（3 P0 / 6 P1 / 2 P2），完成竞品差异化分析：五笔优先+拼音兜底、本地学练用闭环、离线可审计、轻量兼容为优势；优先补空格提交、词库写入、工作场景整词和连续输入成本。
+
 - 2026-12-29 / pi：ADR-462 长期竞品对比基线生成 Markdown 与站点对比页；PR #417 合入 main `c0db3fb`，Pages 52559185283 部署成功，回读 `/benchmark.html`、首页/标准页入口和 CSS 均 200，离线回归 427 例与 `make verify` 通过。
 
 - 2026-12-30 / pi：站点全部页面补齐本地 favicon（ICO 与 64×64 PNG），生成器/站点回归更新；PR #418 合入 main `fd4dbbd`，Pages 52559870899 部署成功，三页 icon 声明与两份图标均回读 200。
+
+- 2026-12-30 / pi：对比页改为用户向图表摘要（数字卡片/条形图/兼容矩阵/简化建议），详细技术表格留在 Markdown；增加圆角 favicon 生成工具与透明图标；PR #419 合入 main `88b72a2`，Pages 52562673571 成功，回归与 `make verify` 通过。
 
 - 2026-12-29 / pi：ADR-459–461 定位空格提交路径；Xcode/搜索框/表格 140/140，Squirrel Xcode 默认 ASCII 阻塞；五款 400 键持续输入完成并还原，进程能量记账 2.297 J/3.13 MiB 写入最高。
 
