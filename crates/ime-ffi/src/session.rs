@@ -79,6 +79,7 @@ pub struct ImeSession {
     ffi_candidates: Vec<ImeCandidate>,
     /// 组合缓冲区的 NUL 结尾视图（借用给 C/Swift），随会话变更刷新。
     ffi_buffer: Option<CString>,
+    batch_learning: bool,
     dictionary: Option<ime_dict::Store>,
     dictionary_read_failed: bool,
     dictionary_write_failed: bool,
@@ -192,6 +193,7 @@ impl ImeSession {
             session,
             ffi_candidates: Vec::new(),
             ffi_buffer: None,
+            batch_learning: false,
             dictionary: None,
             dictionary_read_failed: false,
             dictionary_write_failed: false,
@@ -287,6 +289,8 @@ impl ImeSession {
         let code: String = c.code.chars().filter(|c| !c.is_whitespace()).collect();
         let result = if preferred && scheme == "wubi" {
             store.learn_preferred(&code, &c.text, input)
+        } else if self.batch_learning {
+            store.stage(scheme, &code, &c.text)
         } else {
             store.learn(scheme, &code, &c.text)
         };
@@ -690,6 +694,31 @@ pub extern "C" fn ime_session_set_now(session: *mut ImeSession, local_seconds: i
 }
 
 #[no_mangle]
+pub extern "C" fn ime_session_batch_learning(session: *mut ImeSession) -> i32 {
+    catch_status(|| {
+        // SAFETY: the caller owns a live session.
+        let s = unsafe { session.as_mut().ok_or(IME_ERR_NULL)? };
+        s.batch_learning = true;
+        Ok(IME_OK)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn ime_session_flush_learning(session: *mut ImeSession) -> i32 {
+    catch_status(|| {
+        // SAFETY: the caller owns a live session.
+        let s = unsafe { session.as_mut().ok_or(IME_ERR_NULL)? };
+        if let Some(store) = s.dictionary.as_mut() {
+            if store.flush().is_err() {
+                s.dictionary_write_failed = true;
+                return Err(IME_ERR_IO);
+            }
+        }
+        Ok(IME_OK)
+    })
+}
+
+#[no_mangle]
 pub extern "C" fn ime_session_dictionary_error(session: *mut ImeSession) -> i32 {
     catch_value(
         || {
@@ -833,7 +862,7 @@ pub extern "C" fn ime_session_dictionary_export(
         }
         s.ensure_dictionary();
         let store = s.dictionary.as_mut().ok_or(IME_ERR_IO)?;
-        let refresh = store.refresh();
+        let refresh = store.flush().and_then(|_| store.refresh());
         s.dictionary_read_failed = refresh.is_err();
         let result = refresh.and_then(|_| store.export(path));
         s.dictionary_operation_error = result.as_ref().err().map(ToString::to_string);
@@ -990,7 +1019,13 @@ pub extern "C" fn ime_session_focus_out(session: *mut ImeSession) {
         // SAFETY：契约见模块注释。
         let s = unsafe { session.as_mut().ok_or(IME_ERR_NULL)? };
         s.session.focus_out();
-        s.dictionary = None;
+        if let Some(store) = s.dictionary.as_mut() {
+            if store.flush().is_err() {
+                s.dictionary_write_failed = true;
+            } else {
+                s.dictionary = None;
+            }
+        }
         s.refresh();
         Ok(IME_OK)
     });

@@ -157,6 +157,10 @@ final class ImeSession {
         }
         guard let created else { return nil }
         self.handle = created
+        _ = ime_session_batch_learning(created)
+        termination = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.flushLearning() }
     }
 
     /// Try a complete tier at a time. Never discard a working session for sample data.
@@ -207,7 +211,18 @@ final class ImeSession {
         self.handle = handle
     }
 
+    private var termination: NSObjectProtocol?
+    private var learningTimer: Timer?
+
+    private func flushLearning() {
+        learningTimer?.invalidate()
+        learningTimer = nil
+        if let handle { _ = ime_session_flush_learning(handle) }
+    }
+
     deinit {
+        learningTimer?.invalidate()
+        if let termination { NotificationCenter.default.removeObserver(termination) }
         if let handle {
             ime_session_free(handle)
         }
@@ -417,6 +432,10 @@ final class ImeSession {
     /// 取已上屏文本（无内容返回空串）。
     func commit() -> String {
         guard let handle else { return "" }
+        learningTimer?.invalidate()
+        learningTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: false) {
+            [weak self] _ in self?.flushLearning()
+        }
         let s = ime_session_commit(handle)
         defer { ime_string_free(s) }
         guard let data = s.data else { return "" }

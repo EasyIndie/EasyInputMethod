@@ -201,6 +201,8 @@ pub struct Store {
     stamp: Option<FileStamp>,
     /// 写入后尚未 fsync（写入路径不 fsync，T-MVP-07）。
     dirty: bool,
+    pending: Entries,
+    selections: usize,
 }
 impl Store {
     pub fn load(path: impl Into<PathBuf>) -> io::Result<Self> {
@@ -211,12 +213,15 @@ impl Store {
             path,
             entries,
             dirty: false,
+            pending: Entries::new(),
+            selections: 0,
         })
     }
     pub fn entries(&self) -> &Entries {
         &self.entries
     }
     pub fn reload(&mut self) -> io::Result<()> {
+        self.publish()?;
         let (entries, stamp) = snapshot(&self.path)?;
         self.entries = entries;
         self.stamp = stamp;
@@ -229,6 +234,7 @@ impl Store {
         Ok(())
     }
     fn update(&mut self, change: impl FnOnce(&Entries) -> io::Result<Changes>) -> io::Result<()> {
+        self.publish()?;
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -276,6 +282,53 @@ impl Store {
         }
         Ok(())
     }
+    /// Stage ordinary selections locally. Explicit edits always publish first.
+    pub fn stage(&mut self, scheme: &str, code: &str, text: &str) -> io::Result<()> {
+        validate(scheme, code, text)?;
+        if self.selections >= 32 {
+            self.publish()?;
+        }
+        let key = (scheme.to_owned(), code.to_owned(), text.to_owned());
+        if self.entries.len() >= MAX_ENTRIES && !self.entries.contains_key(&key) {
+            return Err(invalid());
+        }
+        let value = Arc::make_mut(&mut self.entries)
+            .entry(key.clone())
+            .or_default();
+        *value = value.saturating_add(1);
+        *self.pending.entry(key).or_default() += 1;
+        self.selections += 1;
+        if self.selections == 32 {
+            self.publish()?;
+        }
+        Ok(())
+    }
+
+    /// Rebase deltas under the same file lock used for immediate edits.
+    fn publish(&mut self) -> io::Result<()> {
+        if self.pending.is_empty() {
+            return Ok(());
+        }
+        let mut disk = Self::load(&self.path)?;
+        disk.update(|entries| {
+            Ok(self
+                .pending
+                .iter()
+                .map(|(key, delta)| {
+                    let count = entries.get(key).copied().unwrap_or_default();
+                    (key.clone(), Some(count.saturating_add(*delta)))
+                })
+                .collect())
+        })?;
+        self.entries = disk.entries.clone();
+        self.stamp = disk.stamp.clone();
+        self.dirty = true;
+        disk.dirty = false;
+        self.pending.clear();
+        self.selections = 0;
+        Ok(())
+    }
+
     pub fn learn(&mut self, scheme: &str, code: &str, text: &str) -> io::Result<()> {
         validate(scheme, code, text)?;
         let key = (scheme.into(), code.into(), text.into());
@@ -366,6 +419,7 @@ impl Store {
     /// 把已写入的数据 fsync 到磁盘（写入路径平时不 fsync，T-MVP-07）。
     /// 会话结束 / 导出后调用；`Drop` 也会兜底调用一次。
     pub fn flush(&mut self) -> io::Result<()> {
+        self.publish()?;
         if !self.dirty {
             return Ok(());
         }
@@ -387,6 +441,35 @@ impl Drop for Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn batches_rebase_retry_and_survive_reopen() {
+        let dir = std::env::temp_dir().join(format!("ime-batch-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("user.tsv");
+        let mut a = Store::load(&path).unwrap();
+        let mut b = Store::load(&path).unwrap();
+        let key = ("wubi".into(), "g".into(), "一".into());
+        for _ in 0..31 {
+            a.stage("wubi", "g", "一").unwrap();
+        }
+        assert_eq!(a.entries()[&key], 31);
+        assert!(!path.exists());
+        b.learn("wubi", "g", "一").unwrap();
+        let lock = path.with_extension("lock");
+        fs::write(&lock, "").unwrap();
+        assert!(a.stage("wubi", "g", "一").is_err());
+        assert_eq!(read(&path).unwrap()[&key], 1);
+        fs::remove_file(lock).unwrap();
+        a.flush().unwrap();
+        b.refresh().unwrap();
+        assert_eq!(b.entries()[&key], 33);
+        a.stage("wubi", "g", "一").unwrap();
+        drop(a);
+        assert_eq!(Store::load(&path).unwrap().entries()[&key], 34);
+        drop(b);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn adversarial_corpus_is_handled_without_panicking() {
         let long_number = "9".repeat(1000);
