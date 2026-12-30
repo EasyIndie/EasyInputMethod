@@ -1156,3 +1156,111 @@ PracticeWindow.shared.closeForTesting()
 require(PracticeWindow.shared.windowForTesting == nil && !PracticeWindow.shared.isLessonModeForTesting,
         "短课中关窗释放并退出短课")
 print("PASS first-lesson-ui: entry, demo, AX hidden answer, retry, reveal, continue, return, old progress, light/dark, close")
+
+// T-LOOP-10 / ADR-480：首课试打（逐字/整词/合成不提前判/粘贴与帮助/缺资源纯码/关窗取消）。
+func hostCommit(_ session: ImeSession, _ keys: String) -> String? {
+    var committed: String?
+    for scalar in keys.unicodeScalars {
+        if case .committed(let text) = session.feed(scalar.value) { committed = text }
+    }
+    return committed
+}
+func freshLessonWindow(_ name: String) -> URL {
+    let url = stagedDir.appendingPathComponent(name)
+    try? FileManager.default.removeItem(at: url)
+    if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+    PracticeWindow.shared.prepareForTesting(progressURL: url)
+    return url
+}
+func walkToTrialMing() {
+    PracticeWindow.shared.enterLessonForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("jf")
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonRevealForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
+}
+InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+InHostTextInput.shared.cancelForTesting()
+let trialProgressURL = freshLessonWindow("lesson-trial-1.tsv")
+walkToTrialMing()
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明」"), "进入试打明")
+require(PracticeWindow.shared.lessonTrialFieldVisibleForTesting, "试打框可用")
+PracticeWindow.shared.lessonTrialSetInputForTesting("明")
+PracticeWindow.shared.lessonTrialSetComposingForTesting(true)
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("先完成合成"), "合成期间不提前判正文")
+PracticeWindow.shared.lessonTrialSetComposingForTesting(false)
+PracticeWindow.shared.lessonTrialSetInputForTesting("名")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("第 1 个字不一致"), "试打显示首个不一致")
+PracticeWindow.shared.lessonTrialSetInputForTesting("明")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("文字一致")
+    && PracticeWindow.shared.lessonTrialMessageForTesting.contains("不代表掌握五笔"), "文字一致不冒充掌握")
+PracticeWindow.shared.lessonContinueForTesting()
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明天」"), "进入试打明天")
+// 粘贴：文字一致但不计独立回忆
+PracticeWindow.shared.lessonTrialSetInputForTesting("明天", origin: "paste")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("粘贴不计独立"), "粘贴不计独立")
+PracticeWindow.shared.lessonContinueForTesting()
+require(PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项", "试打后结束")
+PracticeWindow.shared.lessonContinueForTesting() // 完成并回专项
+require(!PracticeWindow.shared.isLessonModeForTesting, "试打结束回专项")
+// 拼音兜底 + 整词自动上屏分别展示帮助/完成
+_ = freshLessonWindow("lesson-trial-2.tsv")
+walkToTrialMing()
+PracticeWindow.shared.lessonTrialSetInputForTesting("明", origin: "pinyin")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("拼音兜底"), "拼音兜底有标记")
+PracticeWindow.shared.lessonContinueForTesting()
+let dictBeforeTrial = try! Data(contentsOf: hostDictionary)
+PracticeWindow.shared.lessonTrialSetInputForTesting("明天")
+PracticeWindow.shared.lessonTrialSubmitForTesting()
+require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("文字一致"), "整词试打文字一致")
+require(try! Data(contentsOf: hostDictionary) == dictBeforeTrial, "试打不改个人词库")
+PracticeWindow.shared.lessonContinueForTesting()
+PracticeWindow.shared.lessonContinueForTesting()
+require(!PracticeWindow.shared.isLessonModeForTesting, "整词试打后可回专项")
+// 真实练习会话输入路径：简码/全码/拼音/整词自动上屏与逐字
+let inputSession = InHostTextInput.shared.beginForTesting(.practice)!
+require(hostCommit(inputSession, "je ") == "明", "简码 JE 空格得明")
+inputSession.reset()
+require(hostCommit(inputSession, "jeg ") == "明", "全码 JEG 空格得明")
+inputSession.reset()
+for scalar in "ming".unicodeScalars { _ = inputSession.feed(scalar.value) }
+let mingIndex = inputSession.candidates(limit: 9).firstIndex(where: { $0.text == "明" })
+require(mingIndex != nil, "拼音 ming 候选含明")
+require(inputSession.select(mingIndex!) == "明", "拼音候选选择明")
+inputSession.reset()
+require(hostCommit(inputSession, "jegd") == "明天", "整词 JEGD 自动上屏明天")
+inputSession.reset()
+require(hostCommit(inputSession, "je ") == "明", "逐字第一段")
+require(hostCommit(inputSession, "gd ") == "天", "逐字第二段")
+// 缺资源：纯码步骤仍可走到试打，但试打框禁用并提示
+let missingHost = privateRoot.appendingPathComponent("MissingTrialResources")
+try? FileManager.default.createDirectory(at: missingHost, withIntermediateDirectories: true)
+_ = freshLessonWindow("lesson-trial-missing.tsv")
+InHostTextInput.shared.resourceRootOverrideForTesting = missingHost
+walkToTrialMing()
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明」"), "缺资源仍走到纯码之后的试打")
+require(!PracticeWindow.shared.lessonTrialFieldVisibleForTesting, "缺资源禁用试打框")
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("缺少练习码表"), "缺资源提示只允许纯码")
+InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+PracticeWindow.shared.exitLessonForTesting()
+// 关窗取消试打组合
+_ = freshLessonWindow("lesson-trial-close.tsv")
+walkToTrialMing()
+let composingSession = InHostTextInput.shared.beginForTesting(.practice)!
+for scalar in "ming".unicodeScalars { _ = composingSession.feed(scalar.value) }
+require(composingSession.buffer == "ming", "关窗前正在合成")
+PracticeWindow.shared.closeForTesting()
+require(composingSession.buffer.isEmpty, "关窗取消练习字段合成")
+require(PracticeWindow.shared.windowForTesting == nil, "关窗释放")
+InHostTextInput.shared.resourceRootOverrideForTesting = nil
+print("PASS first-lesson-trial: short/full/pinyin/auto-commit, per-char, retry, paste, missing resources, close cancel")

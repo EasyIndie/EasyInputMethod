@@ -797,18 +797,17 @@ final class FirstLessonSession {
     func submit(_ input: String) -> Bool {
         guard let step = currentStep, step.kind != .demo else { return false }
         if step.kind == .trial {
-            let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-            let matches = trimmed == step.target
-            let mismatch = matches ? nil : Self.firstMismatch(expected: step.target, actual: trimmed)
-            receiver(.trial(stepID: step.id, target: step.target, input: trimmed,
-                            matches: matches, firstMismatch: mismatch))
+            let judged = PassageBank.judge(target: step.target, typed: input)
+            let matches = judged.isExact && judged.total > 0
+            receiver(.trial(stepID: step.id, target: step.target, input: input,
+                            matches: matches, firstMismatch: matches ? nil : judged.firstMismatch))
             if matches {
                 let result: ItemResult = wrongFirst || trialMismatch
                     ? .wrong
                     : ((hintLevel > 0 || revealed) ? .help : .solo)
                 complete(step, result: result)
             } else {
-                if firstAttempt == nil { firstAttempt = trimmed }
+                if firstAttempt == nil { firstAttempt = input }
                 trialMismatch = true
                 wrongFirst = true
             }

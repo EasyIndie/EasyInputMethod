@@ -31,6 +31,8 @@ final class InHostTextInput {
         weak var activeEditor: NSTextView?
         weak var activeField: NSTextField?
         weak var anchorField: NSTextField?
+        var pendingCommitNotification = false
+        var lastCommittedSource: CandidateSource?
 
         init(purpose: InHostFieldPurpose) {
             self.purpose = purpose
@@ -159,12 +161,14 @@ final class InHostTextInput {
         // 非组合态只从字母起手：数字、标点、空格按普通文本输入放行。
         if !session.isComposing, !(scalar.isASCII && scalar.properties.isAlphabetic) { return false }
 
+        let preview = session.candidates(limit: 9)
         let outcome = state.selection.feed(feedCodepoint(scalar, session: session), to: session)
         switch outcome {
         case .consumed:
             refresh(editor, session: session, state: state)
             return true
         case .committed(let text):
+            state.lastCommittedSource = preview.first(where: { $0.text == text })?.source
             commit(text, to: editor, state: state)
             return true
         case .passThrough:
@@ -228,11 +232,13 @@ final class InHostTextInput {
         guard let scalar = typedScalar(event) else { return .ignored }
         if !session.isComposing, !(scalar.isASCII && scalar.properties.isAlphabetic) { return .ignored }
         if !session.isComposing, flags.contains(.shift) { return .ignored }
+        let preview = session.candidates(limit: 9)
         switch state.selection.feed(feedCodepoint(scalar, session: session), to: session) {
         case .consumed:
             refreshAnchored(state: state)
             return .consumed
         case .committed(let text):
+            state.lastCommittedSource = preview.first(where: { $0.text == text })?.source
             // 分段选词（ADR-330）可能只上屏前半段；余码继续组合，候选保持可见。
             if session.isComposing {
                 refreshAnchored(state: state)
@@ -388,6 +394,7 @@ final class InHostTextInput {
         clearMarked(editor)
         state.candidates?.hide()
         state.selection.reset()
+        state.pendingCommitNotification = !text.isEmpty
         guard !text.isEmpty else { return }
         editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
@@ -410,6 +417,32 @@ final class InHostTextInput {
             state.activeField = nil
         }
         activePurpose = nil
+    }
+
+    /// 当前字段是否仍在组合（供试打回车前阻止提前判正文）。
+    func isComposing(field: NSTextField) -> Bool {
+        for state in states.values where state.activeField === field || state.anchorField === field {
+            return state.session?.isComposing ?? false
+        }
+        return false
+    }
+
+    /// 消费一次由宿主内输入法提交引起的内容变化，区分粘贴/外部写入。
+    func takeCompositionCommit(for field: NSTextField) -> Bool {
+        for state in states.values where state.activeField === field || state.anchorField === field {
+            if state.pendingCommitNotification {
+                state.pendingCommitNotification = false
+                return true
+            }
+        }
+        return false
+    }
+
+    func lastCommittedSource(for field: NSTextField) -> CandidateSource? {
+        for state in states.values where state.activeField === field || state.anchorField === field {
+            return state.lastCommittedSource
+        }
+        return nil
     }
 
     // MARK: - Offscreen test hooks

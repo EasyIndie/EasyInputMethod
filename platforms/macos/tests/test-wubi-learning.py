@@ -32,6 +32,8 @@ class WubiLearningTests(unittest.TestCase):
             # 词组题库（ADR-334）读随包码表
             shutil.copyfile(ROOT / "data/generated/wubi86-core.tsv", resources / "wubi86-core.tsv")
             shutil.copyfile(ROOT / "data/lessons/first-lesson-v1.tsv", resources / "first-lesson-v1.tsv")
+            shutil.copyfile(ROOT / "data/generated/pinyin-chars.tsv", resources / "pinyin-chars.tsv")
+            shutil.copyfile(ROOT / "data/generated/pinyin-core.tsv", resources / "pinyin-core.tsv")
             # 三级简码题库（ADR-345/361）读随包权威表
             shutil.copyfile(ROOT / "data/sources/wubi86-level3-codes.tsv",
                             resources / "wubi86-level3-codes.tsv")

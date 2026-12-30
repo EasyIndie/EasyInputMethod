@@ -52,7 +52,7 @@ final class PracticeGlyphView: NSView {
 ///
 /// 布局用**翻转坐标**从顶部往下排，避免手动从底部算高度导致文字出界（报告 260）：
 /// 题型切换 → 题干 → 提示 → 作答区 → 反馈 → 按钮 → 进度。
-final class PracticeWindow: NSObject, NSWindowDelegate {
+final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     static let shared = PracticeWindow()
     static let contentWidth: CGFloat = 720
     static let margin: CGFloat = 24
@@ -196,6 +196,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     private var lessonStepID: String?
     private var lessonTotalSteps = 0
     private var lessonReturnState: LessonReturnState?
+    private let lessonTrialField = NSTextField()
+    private var lessonTrialPaste = false
+    private var lessonTrialUsedPinyin = false
+    private var lessonTrialMessage = ""
+    private var lessonTrialForceComposingForTesting = false
 
     /// 题库规模缓存：只有一级简码题库可能小于 30，其余题库均 >30（ADR-350）。
     private var bankSizeCache: [PracticeKind: Int] = [:]
@@ -289,6 +294,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     /// 需要跨窗口留住的状态只有进度与题目位置，它们在 `PracticeProgress` / `PracticeSession` 里；
     /// 视图片面按需重建即可，与设置、符号面板的做法一致。
     func windowWillClose(_ notification: Notification) {
+        InHostTextInput.shared.cancel()
         HostFocus.restorePreviousApplication(afterClosing: notification.object as? NSWindow)
         dismantle()
     }
@@ -316,6 +322,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         lessonHoldingStep = nil
         lessonFeedback = ""
         lessonReturnState = nil
+        lessonTrialField.stringValue = ""
+        lessonTrialField.isHidden = true
+        lessonTrialPaste = false
+        lessonTrialUsedPinyin = false
+        lessonTrialMessage = ""
         restoreSpecialtyControls()
         // 键位图面板是最大的一块（实测约 7 MiB），关窗一并放掉；
         // 「是否显示」与口诀开关是显示偏好，按原样留到下次开窗（面板按需重建）。
@@ -415,6 +426,17 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             if self.lessonMode { self.revealLesson() } else { self.revealAnswer() }
         }
         content.addSubview(answerView)
+
+        lessonTrialField.font = .systemFont(ofSize: 16)
+        lessonTrialField.placeholderString = "输入文字，按回车核对"
+        lessonTrialField.setAccessibilityLabel("试打输入")
+        lessonTrialField.setAccessibilityHelp("先完成中文合成，再按回车核对文字；不读取原文稿")
+        lessonTrialField.delegate = self
+        lessonTrialField.target = self
+        lessonTrialField.action = #selector(submitTrialField)
+        lessonTrialField.isHidden = true
+        InHostTextInput.shared.attach(lessonTrialField, purpose: .practice)
+        content.addSubview(lessonTrialField)
 
         strokeTitle.font = .systemFont(ofSize: 11)
         strokeTitle.textColor = .secondaryLabelColor
@@ -1025,6 +1047,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         lessonHoldingStep = nil
         lessonRevealedStepID = nil
         lessonStepID = nil
+        lessonTrialField.stringValue = ""
+        lessonTrialField.isHidden = true
+        lessonTrialPaste = false
+        lessonTrialUsedPinyin = false
+        lessonTrialMessage = ""
         configureLessonControls()
         kindControl.isHidden = true
         strokeTitle.isHidden = true
@@ -1054,6 +1081,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         lessonRevealedStepID = nil
         lessonStepID = nil
         lessonReturnState = nil
+        lessonTrialField.stringValue = ""
+        lessonTrialField.isHidden = true
+        lessonTrialPaste = false
+        lessonTrialUsedPinyin = false
+        lessonTrialMessage = ""
         restoreSpecialtyControls()
         kindControl.isHidden = false
         progressBar.isHidden = false
@@ -1151,7 +1183,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             lessonDemo = nil
             lessonFeedback = "现在自己试一次。"
             renderLesson()
-            if lessonSession?.currentStep != nil { window?.makeFirstResponder(answerView) }
+            if lessonSession?.currentStep?.kind == .trial,
+               InHostTextInput.shared.practiceAvailable {
+                window?.makeFirstResponder(lessonTrialField)
+            } else if lessonSession?.currentStep != nil {
+                window?.makeFirstResponder(answerView)
+            }
             return
         }
         if lessonAwaitingContinue {
@@ -1159,7 +1196,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             lessonHoldingStep = nil
             lessonFeedback = ""
             renderLesson()
-            if lessonSession?.currentStep != nil { window?.makeFirstResponder(answerView) }
+            if lessonSession?.currentStep?.kind == .trial,
+               InHostTextInput.shared.practiceAvailable {
+                window?.makeFirstResponder(lessonTrialField)
+            } else if lessonSession?.currentStep != nil {
+                window?.makeFirstResponder(answerView)
+            }
             return
         }
         guard let session = lessonSession else { return }
@@ -1176,6 +1218,43 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         } else {
             _ = session.finish()
             renderLesson()
+        }
+    }
+
+    @objc private func submitTrialField() {
+        guard lessonMode, !lessonShowingDemo, !lessonAwaitingContinue,
+              let session = lessonSession, let step = session.currentStep,
+              step.kind == .trial else { return }
+        guard InHostTextInput.shared.practiceAvailable else {
+            lessonFeedback = "缺少练习码表，试打不可用；可跳过或回专项。"
+            renderLesson()
+            return
+        }
+        if lessonTrialForceComposingForTesting || InHostTextInput.shared.isComposing(field: lessonTrialField) {
+            lessonFeedback = "先完成合成，再按回车核对文字。"
+            renderLesson()
+            return
+        }
+        let text = lessonTrialField.stringValue
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            lessonFeedback = "先输入文字，再按回车核对。"
+            renderLesson()
+            return
+        }
+        if lessonTrialPaste || lessonTrialUsedPinyin { _ = session.requestHint() }
+        lessonHoldingStep = step
+        lessonStepID = step.id
+        _ = session.submit(text)
+        renderLesson()
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        guard let field = notification.object as? NSTextField, field === lessonTrialField else { return }
+        if InHostTextInput.shared.takeCompositionCommit(for: field) {
+            lessonTrialUsedPinyin = InHostTextInput.shared.lastCommittedSource(for: field) == .pinyin
+            lessonTrialPaste = false
+        } else if !InHostTextInput.shared.isComposing(field: field) {
+            lessonTrialPaste = true
         }
     }
 
@@ -1208,9 +1287,14 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         case .trial(_, let target, let input, let matches, let mismatch):
             if matches {
                 lessonAwaitingContinue = true
-                lessonFeedback = "文字一致：\(target)"
+                var message = "文字一致：\(target)（只说明文字匹配，不代表掌握五笔）"
+                if lessonTrialPaste { message += " · 粘贴不计独立" }
+                else if lessonTrialUsedPinyin { message += " · 用了拼音兜底" }
+                lessonTrialMessage = message
+                lessonFeedback = message
             } else {
-                lessonFeedback = "第 \((mismatch ?? 0) + 1) 个字不一致（输入：\(input)）"
+                lessonTrialMessage = "第 \((mismatch ?? 0) + 1) 个字不一致（输入：\(input)），可修改后重打。"
+                lessonFeedback = lessonTrialMessage
             }
         case .finished(let settlement):
             lessonFeedback = settlement.summary
@@ -1233,6 +1317,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             questionLabel.text = demo.target
             promptLabel.stringValue = lessonDemoPrompt
             answerView.isHidden = true
+            lessonTrialField.isHidden = true
             explanation.isHidden = false
             let hint = LearningHints.hint(for: demo.target)
             explanation.show(char: demo.target, roots: demo.roots, recognition: nil,
@@ -1255,25 +1340,38 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             glyphCaption.stringValue = "短课 · \(lessonCapabilityTitle(step.capability))"
             questionLabel.text = step.target
             promptLabel.stringValue = step.prompt
-            answerView.isHidden = false
-            answerView.showAnswer(step.answer)
-            explanation.isHidden = false
-            let hint = LearningHints.hint(for: step.target)
-            explanation.show(char: step.target, roots: step.roots,
-                             recognition: hint?.recognition,
-                             code: hint?.code ?? step.fullCode ?? "",
-                             short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
-                             target: lessonAnswerTarget(step), revealsAnswer: true)
-            let outcome = session.outcomesInOrder.last(where: { $0.stepID == step.id })
-            let resultText: String
-            switch outcome?.result {
-            case .solo: resultText = "独立答对"
-            case .help: resultText = "看提示后完成"
-            case .wrong: resultText = "重试完成"
-            case .skip: resultText = "已跳过"
-            case nil: resultText = "完成"
+            if step.kind == .trial {
+                answerView.isHidden = true
+                let available = InHostTextInput.shared.practiceAvailable
+                lessonTrialField.isHidden = !available
+                lessonTrialField.isEnabled = available
+                explanation.isHidden = false
+                explanation.showPlaceholder(lessonTrialMessage.isEmpty ? "文字一致" : lessonTrialMessage)
+                feedbackLabel.stringValue = lessonTrialMessage.isEmpty
+                    ? "文字一致。空格或继续下一项。"
+                    : lessonTrialMessage + "。空格或继续下一项。"
+            } else {
+                lessonTrialField.isHidden = true
+                answerView.isHidden = false
+                answerView.showAnswer(step.answer)
+                explanation.isHidden = false
+                let hint = LearningHints.hint(for: step.target)
+                explanation.show(char: step.target, roots: step.roots,
+                                 recognition: hint?.recognition,
+                                 code: hint?.code ?? step.fullCode ?? "",
+                                 short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
+                                 target: lessonAnswerTarget(step), revealsAnswer: true)
+                let outcome = session.outcomesInOrder.last(where: { $0.stepID == step.id })
+                let resultText: String
+                switch outcome?.result {
+                case .solo: resultText = "独立答对"
+                case .help: resultText = "看提示后完成"
+                case .wrong: resultText = "重试完成"
+                case .skip: resultText = "已跳过"
+                case nil: resultText = "完成"
+                }
+                feedbackLabel.stringValue = "\(resultText)。空格或继续下一项。"
             }
-            feedbackLabel.stringValue = "\(resultText)。空格或继续下一项。"
             revealButton.isHidden = true
             forwardButton.title = "继续"
             forwardButton.isEnabled = true
@@ -1290,6 +1388,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
                 answerView.isAnswered = false
                 answerView.setActive(true)
                 if step.kind != .trial { answerView.capacity = max(1, step.answer.count) }
+                if step.kind == .trial {
+                    lessonTrialField.stringValue = ""
+                    lessonTrialPaste = false
+                    lessonTrialUsedPinyin = false
+                    lessonTrialMessage = ""
+                }
             }
             glyphCaption.isHidden = false
             glyphCaption.stringValue = "短课 · \(lessonCapabilityTitle(step.capability))"
@@ -1297,12 +1401,21 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
             promptLabel.stringValue = step.prompt
             if step.kind == .trial {
                 answerView.isHidden = true
+                let available = InHostTextInput.shared.practiceAvailable
+                lessonTrialField.isHidden = !available
+                lessonTrialField.isEnabled = available
+                if available {
+                    lessonTrialField.placeholderString = "输入「\(step.target)」，完成合成后按回车核对"
+                }
                 explanation.isHidden = false
-                explanation.showPlaceholder("试打输入将在下一步接入；当前可跳过或回专项。")
+                explanation.showPlaceholder(available
+                    ? "先完成中文合成，再按回车核对文字；合成中不会提前判分。"
+                    : "缺少练习码表，试打不可用；仍可完成纯码练习或跳过。")
                 revealButton.isHidden = true
                 forwardButton.title = "跳过"
                 forwardButton.isEnabled = true
             } else {
+                lessonTrialField.isHidden = true
                 answerView.isHidden = false
                 explanation.isHidden = false
                 let hint = LearningHints.hint(for: step.target)
@@ -1335,6 +1448,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         questionLabel.text = "明"
         promptLabel.stringValue = "本组首课完成"
         answerView.isHidden = true
+        lessonTrialField.isHidden = true
         explanation.isHidden = false
         explanation.showPlaceholder("回去写字时试试刚才学过的「明」。")
         revealButton.isHidden = true
@@ -1372,6 +1486,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
                                    width: inner - Gap.cardPadding * 2, height: Gap.promptHeight)
         y += Gap.promptHeight + Gap.afterPrompt
         answerView.frame = NSRect(x: margin, y: y, width: inner, height: Gap.codeAnswerHeight)
+        lessonTrialField.frame = NSRect(x: margin, y: y, width: inner, height: 28)
         y += Gap.codeAnswerHeight + Gap.afterAnswer
         explanation.frame = NSRect(x: margin, y: y, width: inner, height: PracticeExplanationView.height)
         y += PracticeExplanationView.height + Gap.afterExplanation
@@ -1652,6 +1767,20 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     var lessonNavigationForTesting: [(title: String, enabled: Bool)] {
         [backButton, revealButton, forwardButton].map { ($0.title, $0.isEnabled) }
     }
+    var lessonTrialFieldVisibleForTesting: Bool {
+        !lessonTrialField.isHidden && lessonTrialField.isEnabled
+    }
+    var lessonTrialFieldTextForTesting: String { lessonTrialField.stringValue }
+    func lessonTrialSetInputForTesting(_ text: String, origin: String = "typed") {
+        lessonTrialField.stringValue = text
+        lessonTrialPaste = origin == "paste"
+        lessonTrialUsedPinyin = origin == "pinyin"
+    }
+    func lessonTrialSubmitForTesting() { submitTrialField() }
+    func lessonTrialSetComposingForTesting(_ composing: Bool) {
+        lessonTrialForceComposingForTesting = composing
+    }
+    var lessonTrialMessageForTesting: String { feedbackLabel.stringValue }
     var lessonLayoutToWindowForTesting: Bool {
         guard let content, let window else { return false }
         let bounds = content.bounds
