@@ -18,8 +18,8 @@ use ime_table::CodeTableEngine;
 use crate::variant::VariantMap;
 
 use crate::error::{
-    catch_ptr, catch_status, catch_value, cstr_arg, IME_ERR_INVALID_INPUT, IME_ERR_IO,
-    IME_ERR_NULL, IME_OK,
+    catch_ptr, catch_status, catch_value, cstr_arg, IME_ERR_DISABLED, IME_ERR_INVALID_INPUT,
+    IME_ERR_IO, IME_ERR_NULL, IME_OK,
 };
 use crate::samples;
 
@@ -80,6 +80,8 @@ pub struct ImeSession {
     /// 组合缓冲区的 NUL 结尾视图（借用给 C/Swift），随会话变更刷新。
     ffi_buffer: Option<CString>,
     batch_learning: bool,
+    /// Fixed at construction: practice sessions never touch the personal dictionary.
+    practice: bool,
     dictionary: Option<ime_dict::Store>,
     dictionary_read_failed: bool,
     dictionary_write_failed: bool,
@@ -194,6 +196,7 @@ impl ImeSession {
             ffi_candidates: Vec::new(),
             ffi_buffer: None,
             batch_learning: false,
+            practice: false,
             dictionary: None,
             dictionary_read_failed: false,
             dictionary_write_failed: false,
@@ -233,6 +236,10 @@ impl ImeSession {
     }
 
     fn ensure_dictionary(&mut self) {
+        if self.practice {
+            self.dictionary = None;
+            return;
+        }
         if self.dictionary.is_none() {
             match ime_dict::Store::load(crate::config::user_dictionary_path()) {
                 Ok(store) => {
@@ -246,6 +253,9 @@ impl ImeSession {
         }
     }
     fn personalize(&mut self) {
+        if self.practice {
+            return;
+        }
         let Some(store) = self.dictionary.as_mut() else {
             return;
         };
@@ -271,6 +281,10 @@ impl ImeSession {
         });
     }
     fn learn(&mut self, candidate: Option<ime_core::Candidate>, preferred: bool, input: &str) {
+        if self.practice {
+            let _ = self.session.take_assembled();
+            return;
+        }
         let Some(c) = candidate else {
             return;
         };
@@ -357,11 +371,11 @@ pub extern "C" fn ime_session_new() -> *mut ImeSession {
 /// - `pinyin_words_path`：拼音词表 TSV；为 `NULL` 时只用字表（单音节）。
 ///
 /// 任一路径非法、文件不存在或解析失败，返回 `NULL`（不 panic）。
-#[no_mangle]
-pub extern "C" fn ime_session_new_with_data(
+fn new_with_data_from_paths(
     wubi_path: *const c_char,
     pinyin_chars_path: *const c_char,
     pinyin_words_path: *const c_char,
+    practice: bool,
 ) -> *mut ImeSession {
     catch_ptr(|| {
         // SAFETY：契约见 `cstr_arg`。
@@ -386,12 +400,29 @@ pub extern "C" fn ime_session_new_with_data(
                 32,
             )))
         };
-        Ok(Box::into_raw(ImeSession::from_engines(
-            InputMode::Mixed,
-            Some(wubi),
-            pinyin,
-        )))
+        let mut s = ImeSession::from_engines(InputMode::Mixed, Some(wubi), pinyin);
+        s.practice = practice;
+        Ok(Box::into_raw(s))
     })
+}
+
+#[no_mangle]
+pub extern "C" fn ime_session_new_with_data(
+    wubi_path: *const c_char,
+    pinyin_chars_path: *const c_char,
+    pinyin_words_path: *const c_char,
+) -> *mut ImeSession {
+    new_with_data_from_paths(wubi_path, pinyin_chars_path, pinyin_words_path, false)
+}
+
+/// 创建练习用途会话：复用加载器与配置，永不读写个人词库。
+#[no_mangle]
+pub extern "C" fn ime_session_new_for_practice(
+    wubi_path: *const c_char,
+    pinyin_chars_path: *const c_char,
+    pinyin_words_path: *const c_char,
+) -> *mut ImeSession {
+    new_with_data_from_paths(wubi_path, pinyin_chars_path, pinyin_words_path, true)
 }
 
 /// 释放会话；`NULL` 为安全 no-op。
@@ -764,6 +795,10 @@ pub extern "C" fn ime_session_dictionary_add(
         s.dictionary_operation_error = None;
         let (scheme, code, text) = unsafe { (cstr_arg(scheme)?, cstr_arg(code)?, cstr_arg(text)?) };
         ime_dict::validate(scheme, code, text).map_err(|_| IME_ERR_INVALID_INPUT)?;
+        if s.practice {
+            s.dictionary_operation_error = Some("练习会话禁用个人词库操作".into());
+            return Err(IME_ERR_DISABLED);
+        }
         s.ensure_dictionary();
         let result = s
             .dictionary
@@ -790,6 +825,10 @@ pub extern "C" fn ime_session_dictionary_remove(
         s.dictionary_operation_error = None;
         let (scheme, code, text) = unsafe { (cstr_arg(scheme)?, cstr_arg(code)?, cstr_arg(text)?) };
         ime_dict::validate(scheme, code, text).map_err(|_| IME_ERR_INVALID_INPUT)?;
+        if s.practice {
+            s.dictionary_operation_error = Some("练习会话禁用个人词库操作".into());
+            return Err(IME_ERR_DISABLED);
+        }
         s.ensure_dictionary();
         s.dictionary
             .as_mut()
@@ -821,6 +860,10 @@ pub extern "C" fn ime_session_dictionary_import(
         let s = unsafe { session.as_mut().ok_or(IME_ERR_NULL)? };
         s.dictionary_operation_error = None;
         let path = std::path::Path::new(unsafe { cstr_arg(path)? });
+        if s.practice {
+            s.dictionary_operation_error = Some("练习会话禁用个人词库操作".into());
+            return Err(IME_ERR_DISABLED);
+        }
         if !path.is_file() {
             return Err(IME_ERR_IO);
         }
@@ -850,6 +893,10 @@ pub extern "C" fn ime_session_dictionary_export(
         let s = unsafe { session.as_mut().ok_or(IME_ERR_NULL)? };
         s.dictionary_operation_error = None;
         let path = std::path::Path::new(unsafe { cstr_arg(path)? });
+        if s.practice {
+            s.dictionary_operation_error = Some("练习会话禁用个人词库操作".into());
+            return Err(IME_ERR_DISABLED);
+        }
         let profile = crate::config::user_dictionary_path();
         let config = profile.with_file_name("config.toml");
         if path == config

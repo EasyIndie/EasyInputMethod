@@ -1,8 +1,8 @@
 ## 0. 元信息
 
-- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：**M2 A 批完成**，下一张 T-LOOP-05（B 批）**。M3/M4 未启动。
+- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：**M2 A 批完成（PR #440 合入 main c4f8870），B 批进行中：T-LOOP-05 完成，下一张 T-LOOP-06**。M3/M4 未启动。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
-- 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`（17 例合成计分）；T-LOOP-02 补 B0 简码槽与核心表逐条比对、7 个一级非前缀字和「方 YYGN」勘误，L4 3755 字无退步；T-LOOP-03 冻结 D28 样本（SHA 3c271462…）并跑通 aaa1c20 工程基线两次独立回放 72/72（可达/恢复/逐字）；T-LOOP-04 跑通七键序与 0/1/2/4/8 目标矩阵（3 轮×2 新根、重启一致、规则模拟全部吻合、简码保护反例与合成词库删改导入）；A 批 4/4 卡完成。M1 离线回归 79 文件 / 432 例属历史结果，未重跑。
+- 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`（17 例合成计分）；T-LOOP-02 补 B0 简码槽与核心表逐条比对、7 个一级非前缀字和「方 YYGN」勘误，L4 3755 字无退步；T-LOOP-03 冻结 D28 样本（SHA 3c271462…）并跑通 aaa1c20 工程基线两次独立回放 72/72（可达/恢复/逐字）；T-LOOP-04 跑通七键序与 0/1/2/4/8 目标矩阵（3 轮×2 新根、重启一致、规则模拟全部吻合、简码保护反例与合成词库删改导入）；A 批 4/4 卡完成；B 批 T-LOOP-05 新增 `ime_session_new_for_practice` 与 `IME_ERR_DISABLED`（ADR-475），FFI 隔离回归通过，未改宿主接线。M1 离线回归 79 文件 / 432 例属历史结果，未重跑。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
@@ -116,7 +116,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 4. 下一步
 
-- A 批完成，B 批从 [T-LOOP-05](docs/tasks/T-LOOP-05.md) 开始（01–04 已归档）；先读 [M2 执行交接](docs/M2执行交接.md) 与该卡，按卡跑定向测试、make verify 与批次收口 make macos-offline-tests。
+- B 批从 [T-LOOP-06](docs/tasks/T-LOOP-06.md) 继续（01–05 已归档）；先读 [M2 执行交接](docs/M2执行交接.md) 与该卡，按卡跑定向测试、make verify，B 批收口跑 make macos-offline-tests。
 - 已装 1.6.6，规划时输入源 ABC，保持接手时实况；候选包只保留在 `benchmark/out/acceptance-52754907130/`，未安装。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
@@ -142,6 +142,8 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-30 / DeepSeek：PR #440 合入 main `c4f8870`，M2 A 批 01–04 完成并同步 dev。完成 T-LOOP-05（ADR-475：`ime_session_new_for_practice` 固定用途，练习会话不加载/不写个人词库，跳过学习/个性化/组词，词库增删导入导出返回 `IME_ERR_DISABLED`；integration 阳性对照与禁用回归通过）；下一张 T-LOOP-06。
 
 - 2026-12-30 / DeepSeek：完成 M2 T-LOOP-04 同码换位解释与恢复（`learning_replay.swift`，七键序+0/1/2/4/8 轨迹，3 轮×2 新根与重启一致，全部排序通过规则模拟，简码保护反例成立，合成同码词库精确删除/导出/导入/新根恢复同序；证据写入 choices.md 与 FAQ §2.3）。A 批 01–04 全部完成并归档；下一步 B 批 T-LOOP-05。
 

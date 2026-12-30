@@ -26,6 +26,8 @@ pub const IME_ERR_LOCKED: i32 = -7;
 pub const IME_ERR_PANIC: i32 = -8;
 /// The exact user entry does not exist.
 pub const IME_ERR_NOT_FOUND: i32 = -9;
+/// The operation is disabled for this session purpose (practice dictionaries).
+pub const IME_ERR_DISABLED: i32 = -10;
 
 /// 兜底执行：任何 panic 都转为 [`IME_ERR_PANIC`]。
 pub fn catch_status<F>(f: F) -> i32
