@@ -2,13 +2,13 @@
 
 [任务卡](../docs/tasks/T-LOOP-18.md) · [设计](../docs/M2学练用.md) · [迁移协议](transfer.md) · [试点材料](../docs/experiments/m2-pilot/README.md)
 
-本报告只记录**离屏/合成/隔离**证据；本轮没有获得新的换包与占用键鼠授权，未执行签名候选实机复测，不使用 M1 授权、旧包或离屏结果顶替实机结论。
+**工程验收未通过**。首课与复习已在签名候选实测。课程可达性另列失败项。按 ADR-489，真人试点独立推进。
 
 ## 当前执行身份
 
-- 工程验证树：`dev` `5149661`（含 M2 A–D 批次；签名候选必须从合并后的明确 `main` 构建，本轮未构建/安装候选包）。
-- 设备：air / arm64 / macOS 27.2.1；沿用已安装 1.6.6，不对日用输入法换包或切源。
-- 数据边界：只用临时私有根与隔离夹具；本轮未投放系统按键、未改日用配置/词库/输入源。
+- 签名候选来自 main `a53ece9`，与 `5a55b91` 的 platforms、crates、data 相同。
+- 设备为 arm64 Mac，日用版本为 1.6.6。
+- 用户授权实机换包与键鼠操作。使用私有根，恢复后核对执行文件、日用数据与输入源。
 
 ## 逐项结果
 
@@ -21,8 +21,9 @@
 | 首课/课程/复习/词组短句工程路径 | PASS（离屏） | `test-wubi-learning.py` 覆盖 L0–L7、D30 生成器覆盖/留出排除、复习摘要与指定字、同码/短句/重试/清除；`test-learning-consistency.py` |
 | 签名候选从明确 main 构建与摘要核对 | PASS（授权后执行） | 候选来自 main `a53ece9`（与 `f31606d` 产品路径 diff 为空）签名/公证验收包 run `52812585284`：ZIP SHA `71ec8af963ef…`，应用执行 SHA `220f7bb6a450…e84d3f`，Developer ID + 公证票据 + Gatekeeper accepted；签名验证/包摘要核对通过 |
 | 实机换包、占用键鼠、L0→兜底→复习→清除→重启 | PASS（授权后执行） | 隔离私有根 `platforms/macos/build/accept-m2-a53ece9`：开窗、专项错答 A→重试 P→空格进位、⌘W 关闭回 TextEdit 输入 `wq`→你、短课 JE/JF 重试/月/试打 `ming` 选明「文字一致 · 用了拼音兜底」、复习显示原因并 JE 独立答对、重置删除 practice.tsv/weak-chars.tsv/practice-review.tsv、重启后复习空态；证据 `steps.tsv`、各 `.ax`、`00-pre.txt`、`99-post.txt` |
-| 人工 VoiceOver 听测 | BLOCKED（待人工） | AX 树标签/焦点与 `axobserve` 可用性已检查；**人耳逐项听读**未由代理执行，保留待人工确认 |
-| M1 质量样本 33 项回归 | BLOCKED（harness） | `quality-samples.sh` 本轮在 TextEdit 创建阶段报「测试窗口ID重复 -2700」，未进入输入质量断言；不归因于候选功能，未用历史 33/33 顶替 |
+| VoiceOver 自动反馈 | FAIL（实际系统音频） | 两次 JF 错答均未听到屏幕上的月部件提示，JE 重试与进位未听到结果和新题。主观听感另验 |
+| 双速与持续输入 | 回放完成 | 两档各两轮正文正确，400 键持续输入完成。下列为本机测量，不推断跨版本性能变化 |
+| M1 质量样本 33 项回归 | PASS | 新建独立空白窗口防止复用原窗口，保留路径、ID、前台检查。quality-samples.sh 实测 33/33，失败和阻塞均为 0 |
 | 候选恢复与身份核对 | PASS | 验收后由签名备份恢复 1.6.6，执行 SHA 回到 `daa0e8fa792a…`，输入源 `cn.jokerhub.inputmethod.Lampyris.default`；真实 config `58083b86…`、user-dictionary `40f18a09…`（1111 行）、practice `620d25a0…` 与开始一致，weak/review 仍不存在；`make verify-no-network` 通过 |
 
 ## 授权实机复测（2026-12-30，T-LOOP-18）
@@ -40,7 +41,30 @@
   6. 复习：工具栏复习显示待复习「明」，原因「上次需要提示或已到复习时间」；输入 JE → 「独立答对」，摘要推进 `code2 stage1 solo`。
   7. 清除与重启：重置确认框列出三文件，确认后私有根 `practice.tsv`、`weak-chars.tsv`、`practice-review.tsv` 全部删除（config/user-dictionary 保留）；重启宿主后复习显示「暂时没有待复习的字」并露出「指定一个字」空态。
   8. 恢复：关闭测试文档、撤销私有根环境，使用签名备份换回 1.6.6 执行 SHA `daa0e8fa…`；输入源仍 `cn.jokerhub.inputmethod.Lampyris.default`；真实 config/user-dictionary/practice SHA 与 pre 完全一致，weak/review 仍不存在；`lsof -nP -a -p <host> -i` 无外联；`make verify-no-network` 通过。
-- 未完成/限制：**人工 VoiceOver 听测**需人耳执行（AX 标签/焦点已自动核对，不冒充听测）；`quality-samples.sh` 因 TextEdit 创建窗口 ID 重复（-2700）在 harness 阶段 BLOCKED，未把它算作候选 PASS；T-LOOP-19 真人 T0–T3 仍无参与者数据。
+- 12 月 30 日当轮限制（复测见下节）：**人工 VoiceOver 听测**需人耳执行（AX 标签/焦点已自动核对，不冒充听测）；`quality-samples.sh` 因 TextEdit 创建窗口 ID 重复（-2700）在 harness 阶段 BLOCKED，未把它算作候选 PASS；T-LOOP-19 真人 T0–T3 仍无参与者数据。
+
+## AI 工程验收（2026-12-31，ADR-489）
+
+### 实机复测
+
+- 使用同一签名候选，私有根和测试文稿分离。本机证据在忽略目录 `benchmark/out/`。质量回归 `m1.lohNuk/quality` 的 preflight 绑定执行 SHA，包含双拼、弱字、切源和失焦恢复。
+- `m1.PBLn2t/speed.json` 按慢、快两档，各 100 次。空格中位 2.205 / 2.395 ms，P95 3.02 / 3.20 ms。字母中位 2.45 / 2.56 ms，P95 3.51 / 4.12 ms。首键最大 26.67 ms。本轮没有同期旧包配对。
+- 同目录 `soak.json` 记录 400 键、64.59 秒、123 次采样，CPU 1.954 秒，能量 0.232 J，写入 114688 字节，内存峰值 32.02 MiB。
+- 旁白实测从「明」示范进入首题，JF 错答、JE 重试、继续到独立题、再次 JF。焦点在编码输入框，系统音频能听到「空，两位」「编码输入」和操作帮助，重复提示输入方法。未听到「第一位对了。右边是月，找月所在的键」、重试成功或独立题题干。独立题作答前的可访问文本和所采音频未发现 JE 泄漏。只评自动播报，不据此判定手动遍历不可读。复验时应能仅凭朗读知道当前题、错因和进位结果。未收录个人音频到仓库。
+
+### 课程逻辑通过，窗口验收失败
+
+运行 `python3 platforms/macos/tests/test-wubi-learning.py`。按提示解答、先错后对、直接答对三条路径分别走 L0 和 L1–L7 的 146 个教学组，共 441 次会话。每步核对题序、错误留题、结算数量和首答标记。模型直接接收标准答案，不能证明用户能通过键盘输入这些答案。五个定位组单独检查推荐规则。既有调度夹具覆盖遗忘后答错、提前复习、时间回拨、阶段上限及重启。
+
+另查离屏窗口产物 `platforms/macos/build/mvp-full-ui-review/course-audit.tsv`。逐个单元进入、核对示范、继续、向实际作答控件发送换例答案，记录字段和反馈。脚本通过只说明取证成功，以下三项须单独验收。
+
+| 检查 | 实测 | 修复后复验标准 |
+|---|---|---|
+| 菜单与连续学习 | FAIL。PracticeWindow 只列 L1–L5，按 firstGroup 进入，146 组中只能直接进入 5 组。定位、L6/L7 训练会话没有窗口入口 | 从窗口进入各组，完成后能继续，验证五题定位、同码选词、短句改错与返回 |
+| 拆根 | FAIL。L3「休」要求「亻木」，PracticeAnswerView 只收英文字母，发送根序后字段仍空。其余首组戋 G、地 F、好 G、土 FFFF 均反馈独立答对 | 用实际可选字根完成「休」和重复根「林」，验证错序、撤销、重试、跳过及无障碍标签 |
+| 示范 | FAIL。五组 demoMatches 均为 false。示范从首课脚本按 ID 查找，找不到课程组时回退到同一段通用说明 | 展示每组对应的示范文案，逐组对照课程资源，未作答时检查是否泄漏换例答案 |
+
+以上失败均需要修复后复验。合成演练不测人的记忆、迁移或主观听感，独立的 T-LOOP-19 未启动。
 
 ## 已执行命令
 
@@ -55,6 +79,6 @@ python3 platforms/macos/tests/test-learning-consistency.py
 
 ## 恢复点与下一步
 
-- 实机验收恢复命令：待明确 main 签名候选与本轮授权后，按 `.agents/skills/iterate-macos-ime/SKILL.md` 与报告 345 执行；先核对包/执行 SHA、输入源、配置与词库摘要。
+- 修复后复验需绑定合入 main 的新签名候选，不沿用本轮结论。
 - 任何授权缺失、失焦/泄漏/资源不符或摘要不一致：停止并保留原因，记录 BLOCKED，不补写 PASS。
 - M2 真人迁移试点材料见 [docs/experiments/m2-pilot/README.md](../docs/experiments/m2-pilot/README.md)，当前无明确同意参与者，T-LOOP-19 保持 BLOCKED；#431/#432/#429 不因本报告关闭。
