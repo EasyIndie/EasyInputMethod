@@ -12,6 +12,12 @@ import ime
 final class LampyrisInputController: IMKInputController {
     private var session: ImeSession?
     private var candidateWindow: CandidateWindow?
+    private var initialDisplay: Timer?
+
+    private func cancelInitialDisplay() {
+        initialDisplay?.invalidate()
+        initialDisplay = nil
+    }
     private var candidateSelection = CandidateSelectionState()
     private var autoPhrase = AutoPhraseRule()
     private var candidateCount = 7
@@ -136,6 +142,7 @@ final class LampyrisInputController: IMKInputController {
     }
 
     private func finishComposition(_ textClient: (any IMKTextInput)?) {
+        cancelInitialDisplay()
         candidateWindow?.hide()
         candidateSelection.reset()
         autoPhrase.reset()
@@ -887,6 +894,9 @@ final class LampyrisInputController: IMKInputController {
             return false
         }
         activeClient = client
+        if initialDisplay != nil, [48, 123, 124, 125, 126].contains(event.keyCode), session.isComposing {
+            showCandidates(client, session: session)
+        }
         session.markKeyWhileShift()
         if let mode = ImeConfig.string("mode"), session.mode != mode {
             session.setMode(mode)
@@ -965,7 +975,9 @@ final class LampyrisInputController: IMKInputController {
         // 上屏前先记下「此刻给出的候选」：上屏后据此判断选中的是不是拼音候选（ADR-335）。
         // 字母键只会继续组合、不会选词，不取；其余键才可能上屏，此时多取一次本页候选（至多 9 条）。
         let isLetter = scalar.isASCII && scalar.properties.isAlphabetic
-        let offered = session.isComposing && !isLetter ? session.candidates(limit: candidateCount) : []
+        let composing = session.isComposing
+        let offered = composing && !isLetter && ImeConfig.bool("practice.collect_weak_chars")
+            ? session.candidates(limit: candidateCount) : []
         let trace = PerfTrace.shared.begin()
         // 日期/时间候选需要当下的本地时间；双拼与五笔模式不生成（ADR-342）。
         if session.mode != "wubi" {
@@ -978,12 +990,28 @@ final class LampyrisInputController: IMKInputController {
             PerfTrace.shared.measure(trace, phase: .preedit) {
                 updateMarked(client, session.buffer)
             }
+            cancelInitialDisplay()
+            if !composing, isLetter, session.isComposing, trace == nil,
+               candidateWindow?.isVisible != true, !NSWorkspace.shared.isVoiceOverEnabled {
+                if candidateWindow == nil { candidateWindow = configuredCandidateWindow() }
+                initialDisplay = Timer.scheduledTimer(withTimeInterval: 0.045, repeats: false) {
+                    [weak self, weak client, weak session] timer in
+                    guard let self, self.initialDisplay === timer else { return }
+                    self.initialDisplay = nil
+                    guard let client, self.activeClient === client, let session,
+                          self.session === session, session.isComposing,
+                          Self.isOwnInputSourceCurrent() else { return }
+                    self.showCandidates(client, session: session)
+                }
+                return true
+            }
             let shown = showCandidates(client, session: session, trace: trace)
             PerfTrace.shared.finish(trace, engine: engineStamp, candidates: shown, committed: false)
             return true
         case .committed(let text):
             PerfTrace.shared.measure(trace, phase: .commit) {
-                commit(text, to: client)
+                cancelInitialDisplay()
+                commit(text, to: client, replaceMarked: composing && codepoint == 32)
             }
             PerfTrace.shared.measure(trace, phase: .hide) {
                 candidateWindow?.hide()
@@ -1030,8 +1058,8 @@ final class LampyrisInputController: IMKInputController {
         updateMarked(client, "")
     }
 
-    private func commit(_ text: String, to client: IMKTextInput) {
-        clearMarked(client)
+    private func commit(_ text: String, to client: IMKTextInput, replaceMarked: Bool = false) {
+        if !replaceMarked || text.isEmpty { clearMarked(client) }
         guard !text.isEmpty else { return }
         client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         // ADR-291：屏幕阅读器需要知道上屏结果（报告203 里按空格不播报）。
@@ -1089,6 +1117,7 @@ final class LampyrisInputController: IMKInputController {
     private func showCandidates(
         _ client: IMKTextInput, session: ImeSession, trace: PerfTrace.Marks? = nil
     ) -> Int {
+        cancelInitialDisplay()
         let candidates = PerfTrace.shared.measure(trace, phase: .candidateData) {
             session.candidates(limit: candidateCount)
         }
