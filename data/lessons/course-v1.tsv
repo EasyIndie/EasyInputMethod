@@ -1,7 +1,7 @@
 # 萤火虫 M2 课程编排 v1（项目自编，CC-BY-SA-4.0，ADR-486 / T-LOOP-16）
 # 只引用随包 B0 / 键位布局 / 核心词表，排除 D28 迁移留出样本；答案由宿主实时解析，不在此硬编码。
 # unit	group	step	kind	ref	capability	prompt
-# 覆盖：L1 键 25/25；L2 一级简码 25/25；L4 识别码格 15/15；L5 键名字 25/25；成字字根 74；组数 145
+# 覆盖：L1 键 25/25；L2 一级简码 25/25；L4 识别码格 15/15；L5 键名字 25/25；成字字根 74；L6 词 4 组；L7 句/片段 2 组；组数 151
 # gap L5 multi-roots B0 仅存至多 4 根实例，超过四根取码无已核验例字；保留缺口不猜
 L1	l1-key-G	demo	demo	王	root_key	先看键名「王」在 G 键；记住键名字形。
 L1	l1-key-G	quiz	quiz	戋	root_key	换一个同键字根「戋」，它在哪个键？
@@ -283,6 +283,18 @@ L5	l5-four-roots	demo	demo	照	code	四根取齐「照」JVKO：按第一、二�
 L5	l5-four-roots	quiz	quiz	就	code	换一个四根字，打出完整码。
 L5	l5-key-vs-code	demo	demo	木	root_key	木在 S 键：先分清字根键位。
 L5	l5-key-vs-code	quiz	quiz	书	code	换成「书」：这次问的是完整码，不是只找键。
+L6	l6-phrase-2	demo	demo	学习	phrase	两字 2+2：学习 IPNU；明天 JE+GD。
+L6	l6-phrase-2	quiz	quiz	明天	phrase	换一个词「明天」，先试整词再确认文字。
+L6	l6-phrase-3	demo	demo	计算机	phrase	三字 1+1+2：计算机 Y+T+SM。
+L6	l6-phrase-3	quiz	quiz	天安门	phrase	换一个三字词「天安门」，前两字首码、末字前两码。
+L6	l6-phrase-4	demo	demo	工作计划	phrase	四字各取首码：工作计划 A+W+Y+A。
+L6	l6-phrase-4	quiz	quiz	人民政府	phrase	换一个四字词「人民政府」，各取首码。
+L6	l6-same-code	demo	demo	中路	phrase	同码 khkh：看候选文字选「中路」，不背数字位。
+L6	l6-same-code	quiz	quiz	踌躇	phrase	再看同码另一个词「踌躇」，按文字确认。
+L7	l7-sentence-ming	demo	demo	明天记得早起。	trial	整句跟打：保留标点，只看文字是否一致。
+L7	l7-sentence-ming	quiz	trial	明天上午有一个会议。	trial	换一个含「明天」的整句，先看文字再核对。
+L7	l7-fragment-ming	demo	demo	明天	trial	先练已核验词片段「明天」，不按任意位置截句。
+L7	l7-fragment-ming	quiz	trial	学习	trial	换一个已核验词片段「学习」，再试整句。
 placement	placement-p1	quiz	choice	回	split	「回」的外框用哪个字根，根序是什么？
 placement	placement-p2	quiz	choice	好	split	「好」的有序字根是哪两个？
 placement	placement-p3	quiz	choice	明	recognition	「明」的末码（识别码）是什么字母？

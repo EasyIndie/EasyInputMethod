@@ -1905,3 +1905,135 @@ do {
             "全部答对去 L7")
 }
 print("PASS practice-course: L1–L5 coverage, groups<=5, demo≠quiz, split/recognition/word validation, placement recommend, course session, missing data fallback")
+
+// T-LOOP-17 / ADR-487：词组贡献、同码、翻页/取消/逐字/拼音重试、短句迁移与回去写字。
+do {
+    // 二三四字贡献核对核心词表。
+    let learn = PhraseTraining.verify(word: "学习")
+    require(learn?.code == "ipnu" && learn?.contributions.map { "\($0.glyph)\($0.code)" } == ["学IP", "习NU"],
+            "学习 IPNU 贡献")
+    let computer = PhraseTraining.verify(word: "计算机")
+    require(computer?.code == "ytsm"
+        && computer?.contributions.map { "\($0.glyph)\($0.code)" } == ["计Y", "算T", "机SM"],
+        "计算机 YTSM 贡献")
+    let plan = PhraseTraining.verify(word: "工作计划")
+    require(plan?.code == "awya"
+        && plan?.contributions.map { "\($0.glyph)\($0.code)" } == ["工A", "作W", "计Y", "划A"],
+        "工作计划 AWYA 贡献")
+    require(PhraseTraining.verify(word: "中") == nil && PhraseTraining.verify(word: "不存在") == nil,
+            "非 2–4 字或未核验词不造贡献")
+    let zhognlu = PhraseTraining.verify(word: "中路")
+    let chouchu = PhraseTraining.verify(word: "踌躇")
+    require(zhognlu?.code == "khkh" && chouchu?.code == "khkh", "同码中路/踌躇 khkh 经核验")
+    // 课程 L6/L7 复用首课会话，答案与核心词表一致。
+    guard let course17 = LessonCourse.load() else { fatalError("课程资料") }
+    let l6Groups = course17.groups(for: "L6")
+    require(l6Groups.count == 4, "L6 覆盖两/三/四字与同码")
+    let l6Steps = l6Groups.compactMap { course17.steps(for: $0) }.flatMap { $0 }
+    require(l6Steps.contains { $0.target == "学习" && $0.answer == "ipnu" }
+        && l6Steps.contains { $0.target == "计算机" && $0.answer == "ytsm" }
+        && l6Steps.contains { $0.target == "工作计划" && $0.answer == "awya" }, "L6 课程词码")
+    let l7Groups = course17.groups(for: "L7")
+    require(l7Groups.count == 2, "L7 片段与整句")
+    let sentenceSteps = course17.steps(for: l7Groups.first { $0.id == "l7-sentence-ming" }!)!
+    require(sentenceSteps.contains { $0.kind == .trial && $0.target == "明天上午有一个会议。" },
+            "L7 整句步骤")
+    var l7Finished = 0
+    let l7Session = FirstLessonSession(steps: sentenceSteps, receiver: { event in
+        if case .finished = event { l7Finished += 1 }
+    })
+    l7Session?.start()
+    require(l7Session?.currentStep?.kind == .trial, "L7 示范后进入整句试打")
+    if let target = l7Session?.currentStep?.target {
+        require(l7Session?.submit(target) == true, "L7 整句文字一致提交")
+    }
+    require(l7Session?.finish().soloCount == 1 && l7Finished == 1, "L7 整句结算一次")
+    // 选目标看文字；翻页、取消、改逐字、拼音兜底均有重试路线。
+    let candidates = [
+        PhraseTarget(text: "学习", code: "ipnu"),
+        PhraseTarget(text: "计算机", code: "ytsm"),
+        PhraseTarget(text: "工作计划", code: "awya"),
+        PhraseTarget(text: "中路", code: "khkh"),
+        PhraseTarget(text: "踌躇", code: "khkh"),
+    ]
+    let phraseSession = PhrasePracticeSession(candidates: candidates, pageSize: 2)
+    require(phraseSession.visibleTexts == ["学习", "计算机"], "第一页按文字显示")
+    phraseSession.nextPage()
+    require(phraseSession.visibleTexts == ["工作计划", "中路"], "翻到第二页")
+    phraseSession.previousPage()
+    require(phraseSession.visibleTexts == ["学习", "计算机"], "翻回第一页")
+    require(phraseSession.selectVisible(at: 1)?.text == "计算机", "当前页按可见文字选")
+    require(phraseSession.select(byVisibleText: "踌躇"), "按文字选同码非当前页目标")
+    require(!phraseSession.submit("ipnu"), "错词码不进位")
+    require(phraseSession.route == .retry && phraseSession.feedback.contains("逐字"), "错词给重试路线")
+    phraseSession.cancel()
+    require(phraseSession.route == .cancelled, "可取消")
+    phraseSession.retry()
+    phraseSession.switchToPerChar()
+    require(phraseSession.route == .perChar, "可改逐字")
+    phraseSession.switchToPinyin()
+    require(phraseSession.route == .pinyin, "可改拼音兜底")
+    require(phraseSession.submitFallback(text: "踌躇") && phraseSession.route == .whole, "拼音兜底完成并回正")
+    require(phraseSession.submit("KHkh"), "同码按文字确认成功")
+    // 短句选择：D20 句长升序、下一次换句；缺句回退词，再缺回退字，无匹配返回 nil。
+    guard let firstMaterial = SentencePractice.chooseMaterial(target: "明天", after: nil) else { fatalError("明天句") }
+    guard case .sentence(let firstSentence) = firstMaterial else { fatalError("优先整句") }
+    require(firstSentence == "明天记得早起。", "句长升序原序平手：\(firstSentence)")
+    guard let secondMaterial = SentencePractice.chooseMaterial(target: "明天", after: firstSentence) else { fatalError("下次句") }
+    guard case .sentence(let secondSentence) = secondMaterial else { fatalError("下次整句") }
+    require(secondSentence != firstSentence && secondSentence.contains("明天"), "下一次优先换句")
+    let wordFallback = SentencePractice.chooseMaterial(target: "学习", after: nil, sentences: [])
+    if case .word(let w, let c) = wordFallback {
+        require(w.contains("学习") && c.count == 4, "缺句回退已核验词")
+    } else { fatalError("词回退") }
+    require(SentencePractice.chooseMaterial(target: "呢", after: nil, sentences: []) == .character("呢", "knxn"),
+            "缺句缺词回退裸字")
+    require(SentencePractice.chooseMaterial(target: "𠀀", after: nil, sentences: []) == nil, "无匹配返回空不造目标")
+    // 短句自测：错词恢复、标点、已上屏、长内容、错位只带回题面可练字、结束清空。
+    let sentenceSession = SentenceTrainingSession(target: "明天记得早起。")
+    let wrongWord = sentenceSession.submit("明天记的早起。")
+    require(!wrongWord.isExact && wrongWord.firstMismatch == 3, "错词定位第4字")
+    require(sentenceSession.carryBack() == "得", "错位带回题面可练字")
+    let punctMissing = sentenceSession.submit("明天记得早起")
+    require(!punctMissing.isExact && punctMissing.firstMismatch == 6, "标点也算一个字")
+    sentenceSession.retry()
+    require(sentenceSession.typed.isEmpty && sentenceSession.lastResult == nil, "重试清空")
+    let exact = sentenceSession.submit("明天记得早起。")
+    require(exact.isExact && sentenceSession.committed && sentenceSession.attempts == 3, "重试后文字一致")
+    let attemptsAfterCommit = sentenceSession.attempts
+    _ = sentenceSession.submit("明天记得早起。")
+    require(sentenceSession.attempts == attemptsAfterCommit, "已上屏不重复提交")
+    let auto = SentenceTrainingSession(target: "明天上午有一个会议。")
+    require(auto.autoCommitted("明天上午有一个会议。") && auto.committed && auto.attempts == 1,
+            "已自动上屏不再敲空格")
+    require(auto.submit("明天上午有一个会议。").isExact && auto.attempts == 1, "自动上屏后不重复计数")
+    auto.finish()
+    require(auto.finished && auto.typed.isEmpty && auto.lastResult == nil && !auto.committed, "结束清空")
+    let longTarget = String(repeating: "明天记得早起。", count: 20)
+    let longSession = SentenceTrainingSession(target: longTarget)
+    let wrongLong = String(repeating: "明天记得早起。", count: 10) + "错" + String(repeating: "明天记得早起。", count: 10)
+    let longResult = longSession.submit(wrongLong)
+    require(!longResult.isExact && longResult.total == longTarget.count
+        && longResult.firstMismatch == 70, "长内容不截断并定位首差异")
+    require(SentencePractice.carryBack(sentence: "明天。", mismatchIndex: 99) == nil, "题面外错位不带回")
+    // 生产代码不引用盲测样本或实测编号。
+    let practiceText = (try? String(contentsOf: URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("platforms/macos/Sources/Practice.swift"), encoding: .utf8)) ?? ""
+    require(!practiceText.contains("transfer-samples") && !practiceText.contains("m1-holdout")
+        && !practiceText.contains("benchmark/learning"), "生产代码不引用盲测编号/样本")
+    // 三种入口互切：课程/短课/复习离开后回专项，不残留模式。
+    PracticeWindow.shared.prepareForTesting(progressURL: stagedDir.appendingPathComponent("entry-switch.tsv"))
+    PracticeWindow.shared.enterCourseForTesting("L1")
+    require(PracticeWindow.shared.isLessonModeForTesting, "课程入口")
+    PracticeWindow.shared.leaveCourseForTesting()
+    PracticeWindow.shared.enterLessonForTesting()
+    require(PracticeWindow.shared.isLessonModeForTesting, "短课入口")
+    PracticeWindow.shared.leaveCourseForTesting()
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.isReviewModeForTesting, "复习入口")
+    PracticeWindow.shared.exitReviewForTesting()
+    require(!PracticeWindow.shared.isLessonModeForTesting && !PracticeWindow.shared.isReviewModeForTesting,
+            "三种入口互切后回专项")
+}
+print("PASS practice-phrase-sentence: contributions, same-code, look-at-text/page/cancel/per-char/pinyin, D20 sentence/fallback, long/punct/committed/retry/clear, entries")

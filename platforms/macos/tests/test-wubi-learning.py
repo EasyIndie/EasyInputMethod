@@ -74,8 +74,15 @@ class WubiLearningTests(unittest.TestCase):
         self.assertGreaterEqual(gaps, 1)
         rows = [line.split("\t") for line in text.splitlines() if line and not line.startswith("#")]
         held = module.load_holdout()
-        self.assertEqual({r[0] for r in rows if r[0] in {"L1", "L2", "L3", "L4", "L5"}},
-                         {"L1", "L2", "L3", "L4", "L5"})
+        self.assertEqual({r[0] for r in rows if r[0] in {"L1", "L2", "L3", "L4", "L5", "L6", "L7"}},
+                         {"L1", "L2", "L3", "L4", "L5", "L6", "L7"})
+        # L6/L7 预排目标与 D28 盲测词/句分开，生产代码不引用盲测编号。
+        self.assertTrue(any(r[0] == "L6" and r[4] == "学习" for r in rows))
+        self.assertTrue(any(r[0] == "L6" and r[4] == "计算机" for r in rows))
+        self.assertTrue(any(r[0] == "L7" and "明天" in r[4] for r in rows))
+        production = (ROOT / "platforms/macos/Sources/Practice.swift").read_text(encoding="utf-8")
+        self.assertNotIn("transfer-samples", production)
+        self.assertNotIn("m1-holdout", production)
         # 每个非定位组：示范与换例不同，且组内目标数 <=5。
         groups = {}
         for r in rows:

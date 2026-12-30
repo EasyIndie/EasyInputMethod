@@ -81,6 +81,27 @@ def load_holdout() -> set[str]:
     return held
 
 
+def load_core():
+    out = []
+    for raw in CORE.read_text(encoding="utf-8").splitlines():
+        if raw.startswith("#") or not raw.strip():
+            continue
+        f = raw.split("\t")
+        if len(f) >= 3 and len(f[0]) == 4 and 2 <= len(f[1]) <= 4:
+            try:
+                out.append((f[0].lower(), f[1], int(f[2])))
+            except ValueError:
+                pass
+    return out
+
+
+def load_sentences():
+    import re
+    text = (ROOT / "platforms/macos/Sources/PassageBank.swift").read_text(encoding="utf-8")
+    block = text.split("static let sentences: [String] = [", 1)[1].split("]", 1)[0]
+    return re.findall(r'"([^"]+)"', block)
+
+
 def build_rows():
     b0 = load_b0()
     by_char = {r["char"]: r for r in b0}
@@ -249,6 +270,82 @@ def build_rows():
     # B0 最多 4 根，验证不了「超过四根取第一、二、三、末」的实例，明确留缺口。
     gaps.append(("L5", "multi-roots", "B0 仅存至多 4 根实例，超过四根取码无已核验例字；保留缺口不猜"))
 
+    # L6：二/三/四字词与同码词；贡献同时符合核心词条与逐字码。
+    core = load_core()
+    core_by_word = {}
+    for code, word, weight in core:
+        core_by_word.setdefault(word, code)
+
+    def verified_phrase_word(word, allow_held=False):
+        code = core_by_word.get(word)
+        if not code or len(code) != 4 or not (2 <= len(word) <= 4):
+            return False
+        if not allow_held and any(not usable(ch) for ch in word):
+            return False
+        spans = {2: [2, 2], 3: [1, 1, 2], 4: [1, 1, 1, 1]}[len(word)]
+        pos = 0
+        built = []
+        for ch, span in zip(word, spans):
+            r = by_char.get(ch)
+            if not r or len(r["code"]) < span:
+                return False
+            built.append(r["code"][:span].lower())
+            pos += span
+        return "".join(built) == code
+
+    if verified_phrase_word("学习", allow_held=True) and verified_phrase_word("明天", allow_held=True):
+        add_group("L6", "l6-phrase-2", [
+            ("demo", "demo", "学习", "phrase", "两字 2+2：学习 IPNU；明天 JE+GD。"),
+            ("quiz", "quiz", "明天", "phrase", "换一个词「明天」，先试整词再确认文字。"),
+        ])
+    else:
+        gaps.append(("L6", "l6-phrase-2", "两字词核心词条或逐字贡献未通过核验"))
+    three_quiz = next((w for code, w, weight in sorted(core, key=lambda r: (-r[2], r[0], r[1]))
+                       if len(w) == 3 and w != "计算机" and verified_phrase_word(w)), None)
+    if verified_phrase_word("计算机", allow_held=True) and three_quiz:
+        add_group("L6", "l6-phrase-3", [
+            ("demo", "demo", "计算机", "phrase", "三字 1+1+2：计算机 Y+T+SM。"),
+            ("quiz", "quiz", three_quiz, "phrase", f"换一个三字词「{three_quiz}」，前两字首码、末字前两码。"),
+        ])
+    else:
+        gaps.append(("L6", "l6-phrase-3", "三字词缺少不同换例或核验失败"))
+    four_quiz = next((w for code, w, weight in sorted(core, key=lambda r: (-r[2], r[0], r[1]))
+                      if len(w) == 4 and w != "工作计划" and verified_phrase_word(w)
+                      and w not in {"没有", "不是", "不能", "不同", "具有", "有关", "不会", "还有"}), None)
+    if verified_phrase_word("工作计划", allow_held=True) and four_quiz:
+        add_group("L6", "l6-phrase-4", [
+            ("demo", "demo", "工作计划", "phrase", "四字各取首码：工作计划 A+W+Y+A。"),
+            ("quiz", "quiz", four_quiz, "phrase", f"换一个四字词「{four_quiz}」，各取首码。"),
+        ])
+    else:
+        gaps.append(("L6", "l6-phrase-4", "四字词缺少不同换例"))
+    if verified_phrase_word("中路") and verified_phrase_word("踌躇")             and core_by_word.get("中路") == core_by_word.get("踌躇") == "khkh":
+        add_group("L6", "l6-same-code", [
+            ("demo", "demo", "中路", "phrase", "同码 khkh：看候选文字选「中路」，不背数字位。"),
+            ("quiz", "quiz", "踌躇", "phrase", "再看同码另一个词「踌躇」，按文字确认。"),
+        ])
+    else:
+        gaps.append(("L6", "l6-same-code", "同码例词未通过核验"))
+
+    # L7：D20 已核验词片段与整句；缺句由模型回退词或字。
+    sentences = load_sentences()
+    l7_demo_sentence = "明天记得早起。"
+    l7_quiz_sentence = next((s for s in sentences if "明天" in s and s != l7_demo_sentence), None)
+    if l7_demo_sentence in sentences and l7_quiz_sentence:
+        add_group("L7", "l7-sentence-ming", [
+            ("demo", "demo", l7_demo_sentence, "trial", "整句跟打：保留标点，只看文字是否一致。"),
+            ("quiz", "trial", l7_quiz_sentence, "trial", "换一个含「明天」的整句，先看文字再核对。"),
+        ])
+    else:
+        gaps.append(("L7", "l7-sentence-ming", "D20 缺少含目标的不同整句"))
+    if verified_phrase_word("明天") and verified_phrase_word("学习"):
+        add_group("L7", "l7-fragment-ming", [
+            ("demo", "demo", "明天", "trial", "先练已核验词片段「明天」，不按任意位置截句。"),
+            ("quiz", "trial", "学习", "trial", "换一个已核验词片段「学习」，再试整句。"),
+        ])
+    else:
+        gaps.append(("L7", "l7-fragment-ming", "缺少可核验词片段"))
+
     # §2 定位题：只读引用，不保存等级。
     placement = [
         ("p1", "回", "split", "「回」的外框用哪个字根，根序是什么？"),
@@ -268,7 +365,7 @@ def build_rows():
         "# unit\tgroup\tstep\tkind\tref\tcapability\tprompt",
         f"# 覆盖：L1 键 {len([r for r in rows if r[1].startswith('l1-key-') and r[2] == 'demo'])}/25；"
         f"L2 一级简码 {len(ordered_short1)}/25；L4 识别码格 {len({r[1] for r in rows if r[0] == 'L4' and r[1].startswith('l4-rec-')})}/15；"
-        f"L5 键名字 {len(key_names)}/25；成字字根 {len(standalone)}；组数 {len(set((r[0], r[1]) for r in rows))}",
+        f"L5 键名字 {len(key_names)}/25；成字字根 {len(standalone)}；L6 词 {len([r for r in rows if r[0] == 'L6' and r[2] == 'demo'])} 组；L7 句/片段 {len([r for r in rows if r[0] == 'L7' and r[2] == 'demo'])} 组；组数 {len(set((r[0], r[1]) for r in rows))}",
     ]
     for unit, group, reason in gaps:
         header.append(f"# gap {unit} {group} {reason}")

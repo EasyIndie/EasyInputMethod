@@ -1368,12 +1368,12 @@ enum FirstLessonScript {
 
     static func makeStep(id: String, kind: FirstLessonSession.StepKind, ref: String,
                          capability: String, prompt: String) -> FirstLessonSession.Step? {
-        if kind == .trial {
+        if kind == .trial || capability == "trial" {
             let resolved: String?
             if ref.count == 1 {
                 resolved = LearningHints.hint(for: ref)?.short2 ?? LearningHints.hint(for: ref)?.code
             } else {
-                resolved = coreWordCode(ref)
+                resolved = coreWordCode(ref) ?? (PassageBank.sentences.contains(ref) ? ref : nil)
             }
             guard let resolved, !resolved.isEmpty else { return nil }
             return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
@@ -1498,7 +1498,7 @@ struct LessonCourse {
     let groups: [Group]
     let gaps: [String]
 
-    static let units = ["L1", "L2", "L3", "L4", "L5"]
+    static let units = ["L1", "L2", "L3", "L4", "L5", "L6", "L7"]
 
     static func load() -> LessonCourse? {
         let name = "course-v1", ext = "tsv"
@@ -1646,6 +1646,273 @@ enum LessonPlacement {
             if !correct { return unit }
         }
         return "L7"
+    }
+}
+
+/// M2 词组、同码、短句与回去写字（T-LOOP-17 / ADR-487）。
+struct PhraseVerification {
+    let word: String
+    let code: String
+    let contributions: [(glyph: String, code: String)]
+}
+
+struct PhraseTarget: Equatable {
+    let text: String
+    let code: String
+}
+
+enum PracticeMaterial: Equatable {
+    case sentence(String)
+    case word(String, String)
+    case character(String, String)
+}
+
+enum PhraseTraining {
+    static func verify(word: String) -> PhraseVerification? {
+        let chars = word.map(String.init)
+        guard (2...4).contains(chars.count),
+              let core = FirstLessonScript.coreWordCode(word)?.uppercased(),
+              core.count == 4 else { return nil }
+        let spans: [Int]
+        switch chars.count {
+        case 2: spans = [2, 2]
+        case 3: spans = [1, 1, 2]
+        default: spans = [1, 1, 1, 1]
+        }
+        var contributions: [(glyph: String, code: String)] = []
+        var joined = ""
+        for (char, span) in zip(chars, spans) {
+            guard let single = LearningHints.hint(for: char)?.code, single.count >= span else { return nil }
+            let part = String(single.prefix(span)).uppercased()
+            contributions.append((glyph: char, code: part))
+            joined += part
+        }
+        guard joined == core else { return nil }
+        return PhraseVerification(word: word, code: core.lowercased(), contributions: contributions)
+    }
+
+    static func coreWordCode(_ word: String) -> String? { FirstLessonScript.coreWordCode(word) }
+
+    /// 从核心词表找包含目标的已核验 2–4 字词；不按任意位置截句。
+    static func verifiedWord(containing target: String) -> (text: String, code: String)? {
+        let name = "wubi86-core.tsv"
+        let bundle = Bundle.main
+        let candidates = [bundle.resourceURL?.appendingPathComponent(name),
+                          bundle.bundleURL.appendingPathComponent("Resources/\(name)"),
+                          bundle.bundleURL.deletingLastPathComponent().appendingPathComponent("Resources/\(name)")]
+        guard let url = candidates.compactMap({ $0 })
+            .first(where: { FileManager.default.fileExists(atPath: $0.path) }),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        var best: (word: String, code: String, weight: Int)?
+        for raw in text.split(separator: "\n") where !raw.hasPrefix("#") {
+            let fields = raw.split(separator: "\t")
+            guard fields.count >= 3, fields[0].count == 4,
+                  let weight = Int(fields[2]) else { continue }
+            let word = String(fields[1])
+            guard (2...4).contains(word.count), word.contains(target) else { continue }
+            let code = String(fields[0]).lowercased()
+            guard let verified = verify(word: word), verified.code.lowercased() == code else { continue }
+            if best == nil || weight > best!.weight || (weight == best!.weight && word < best!.word) {
+                best = (word, code, weight)
+            }
+        }
+        return best.map { ($0.word, $0.code) }
+    }
+}
+
+/// 组词/同码练习：先看候选文字选目标，翻页、取消、改逐字、拼音兜底都有重试路线。
+final class PhrasePracticeSession {
+    enum Route: String { case whole, perChar, pinyin, cancelled, retry }
+
+    let pageSize: Int
+    private let pages: [[PhraseTarget]]
+    private(set) var pageIndex = 0
+    private(set) var selected: PhraseTarget?
+    private(set) var route: Route = .whole
+    private(set) var attempts = 0
+    private(set) var feedback = ""
+
+    init(candidates: [PhraseTarget], pageSize: Int = 2) {
+        self.pageSize = max(1, pageSize)
+        var grouped: [[PhraseTarget]] = []
+        var index = 0
+        while index < candidates.count {
+            let end = min(candidates.count, index + self.pageSize)
+            grouped.append(Array(candidates[index..<end]))
+            index = end
+        }
+        self.pages = grouped
+    }
+
+    var visibleTexts: [String] { pages.indices.contains(pageIndex) ? pages[pageIndex].map(\.text) : [] }
+    var pageCount: Int { pages.count }
+
+    @discardableResult
+    func select(byVisibleText text: String) -> Bool {
+        guard let found = pages.flatMap({ $0 }).first(where: { $0.text == text }) else { return false }
+        selected = found
+        route = .whole
+        attempts = 0
+        feedback = "看文字选目标：\(found.text)"
+        return true
+    }
+
+    @discardableResult
+    func selectVisible(at position: Int) -> PhraseTarget? {
+        guard pages.indices.contains(pageIndex), pages[pageIndex].indices.contains(position) else { return nil }
+        let target = pages[pageIndex][position]
+        selected = target
+        route = .whole
+        attempts = 0
+        feedback = "按当前页文字确认：\(target.text)"
+        return target
+    }
+
+    func nextPage() { guard !pages.isEmpty else { return }; pageIndex = (pageIndex + 1) % pages.count }
+    func previousPage() { guard !pages.isEmpty else { return }; pageIndex = (pageIndex + pages.count - 1) % pages.count }
+
+    func cancel() {
+        guard selected != nil else { return }
+        route = .cancelled
+        attempts += 1
+        feedback = "已取消本次合成；可重试、翻页或改逐字/拼音。"
+    }
+
+    func retry() {
+        guard selected != nil else { return }
+        route = .whole
+        feedback = "重试：先看候选文字，再确认。"
+    }
+
+    func switchToPerChar() {
+        guard selected != nil else { return }
+        route = .perChar
+        feedback = "改为逐字输入：不会的字可先兜底。"
+    }
+
+    func switchToPinyin() {
+        guard selected != nil else { return }
+        route = .pinyin
+        feedback = "改为拼音兜底：先把话写完。"
+    }
+
+    @discardableResult
+    func submit(_ input: String) -> Bool {
+        guard let selected else { return false }
+        attempts += 1
+        if input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == selected.code.lowercased() {
+            route = .whole
+            feedback = "文字一致：\(selected.text)（只说明文字匹配，不代表掌握五笔）"
+            return true
+        }
+        route = .retry
+        feedback = "词码不对：看候选文字，可改逐字或拼音兜底。"
+        return false
+    }
+
+    @discardableResult
+    func submitFallback(text input: String) -> Bool {
+        guard let selected, route == .pinyin || route == .perChar || route == .cancelled else { return false }
+        attempts += 1
+        if input.trimmingCharacters(in: .whitespacesAndNewlines) == selected.text {
+            route = .whole
+            feedback = "兜底完成：\(selected.text)；可稍后回练。"
+            return true
+        }
+        route = .retry
+        feedback = "兜底文字不一致：重新输入或回练。"
+        return false
+    }
+}
+
+
+enum SentencePractice {
+    static func carryBack(sentence: String, mismatchIndex: Int) -> String? {
+        let compact = Array(sentence.filter { !$0.isWhitespace })
+        guard compact.indices.contains(mismatchIndex) else { return nil }
+        let ch = String(compact[mismatchIndex])
+        guard let hint = LearningHints.hint(for: ch), !hint.isUnknown, !hint.isPartial else { return nil }
+        return ch
+    }
+
+    /// D20 句长升序、原序平手；优先换句，缺句回退核心词或裸字；无匹配返回 nil。
+    static func chooseMaterial(target: String, after previous: String? = nil,
+                               sentences: [String] = PassageBank.sentences) -> PracticeMaterial? {
+        let matches = sentences.enumerated().filter { $0.element.contains(target) && $0.element != previous }
+            .sorted { lhs, rhs in
+                let lc = lhs.element.filter { !$0.isWhitespace }.count
+                let rc = rhs.element.filter { !$0.isWhitespace }.count
+                return lc != rc ? lc < rc : lhs.offset < rhs.offset
+            }
+        if let first = matches.first { return .sentence(first.element) }
+        if let word = PhraseTraining.verifiedWord(containing: target) { return .word(word.text, word.code) }
+        if let hint = LearningHints.hint(for: target), hint.quality == "full",
+           let code = hint.code, !code.isEmpty {
+            return .character(target, code.lowercased())
+        }
+        return nil
+    }
+}
+
+/// 短句/自测组会话：只为文字一致与重试路线，不读外部文稿、不自动发送按键。
+final class SentenceTrainingSession {
+    let target: String
+    private(set) var typed = ""
+    private(set) var attempts = 0
+    private(set) var committed = false
+    private(set) var finished = false
+    private(set) var lastResult: PassageBank.Result?
+
+    init(target: String) { self.target = target }
+
+    @discardableResult
+    func submit(_ text: String) -> PassageBank.Result {
+        if committed, let lastResult { return lastResult }
+        let result = PassageBank.judge(target: target, typed: text)
+        typed = text
+        attempts += 1
+        lastResult = result
+        if result.isExact { committed = true }
+        return result
+    }
+
+    /// 已自动上屏：不再敲空格，不重复追加文本。
+    @discardableResult
+    func autoCommitted(_ text: String) -> Bool {
+        if committed { return true }
+        let result = PassageBank.judge(target: target, typed: text)
+        typed = text
+        attempts += 1
+        lastResult = result
+        if result.isExact {
+            committed = true
+            return true
+        }
+        return false
+    }
+
+    func retry() {
+        guard !committed else { return }
+        typed = ""
+        lastResult = nil
+    }
+
+    func nextTarget() -> String? {
+        guard let material = SentencePractice.chooseMaterial(target: "明天", after: target) else { return nil }
+        if case .sentence(let next) = material, next != target { return next }
+        return nil
+    }
+
+    func carryBack() -> String? {
+        guard let mismatch = lastResult?.firstMismatch else { return nil }
+        return SentencePractice.carryBack(sentence: target, mismatchIndex: mismatch)
+    }
+
+    func finish() {
+        typed = ""
+        committed = false
+        lastResult = nil
+        finished = true
     }
 }
 
