@@ -54,6 +54,25 @@ final class PracticeAnswerView: NSView {
 
     override func keyDown(with event: NSEvent) {
         guard let characters = event.charactersIgnoringModifiers else { return }
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let command = flags.contains(.command)
+        let systemModified = flags.contains(.command) || flags.contains(.control)
+            || flags.contains(.option)
+        let first = characters.unicodeScalars.first?.value ?? 0
+        // ⌘↩ 看答案；⌘⌫ 一次清空（ADR-477：修饰键不再变成字母答案）。
+        if command, first == 0x0D {
+            onReveal?()
+            return
+        }
+        if command, first == 0x7F {
+            clear()
+            return
+        }
+        // 其它 ⌘/⌃/⌥ 组合交给响应链（如 ⌘W 关窗），绝不录入 W 等字母。
+        if systemModified {
+            super.keyDown(with: event)
+            return
+        }
         // 回看/前进与「看答案」：键盘优先，不要求回到工具栏点按钮。
         switch event.keyCode {
         case 123:
@@ -65,15 +84,6 @@ final class PracticeAnswerView: NSView {
             onForward?()
             return
         default: break
-        }
-        if event.modifierFlags.contains(.command), (0x0D...0x0D).contains(characters.unicodeScalars.first?.value ?? 0) {
-            onReveal?()
-            return
-        }
-        // ⌘⌫ 一次清空
-        if event.modifierFlags.contains(.command), (0x7F...0x7F).contains(characters.unicodeScalars.first?.value ?? 0) {
-            clear()
-            return
         }
         for scalar in characters.unicodeScalars {
             switch scalar.value {

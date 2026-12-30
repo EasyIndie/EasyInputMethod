@@ -901,3 +901,78 @@ require(PassageWindow.shared.practiceInputEnabledForTesting, "资源恢复后试
 PassageWindow.shared.closeForTesting()
 InHostTextInput.shared.resourceRootOverrideForTesting = nil
 print("PASS host-practice-isolation: separate sessions, buffers, paging, learning and close cleanup")
+
+// T-LOOP-07 / ADR-477：作答框四态装饰键与 ⌘W 关窗。
+func hostKeyEvent(_ text: String, modifiers: NSEvent.ModifierFlags = [], keyCode: UInt16 = 0) -> NSEvent {
+    NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                     windowNumber: 0, context: nil, characters: text,
+                     charactersIgnoringModifiers: text, isARepeat: false, keyCode: keyCode)!
+}
+func makeAnswerView() -> (PracticeAnswerView, () -> [String]) {
+    let view = PracticeAnswerView(frame: NSRect(x: 0, y: 0, width: 240, height: 60))
+    var log: [String] = []
+    view.onLetter = { log.append("letter:\($0)") }
+    view.onComplete = { log.append("complete:\($0)") }
+    view.onAdvance = { log.append("advance") }
+    view.onBack = { log.append("back") }
+    view.onForward = { log.append("forward") }
+    view.onReveal = { log.append("reveal") }
+    return (view, { log })
+}
+let cmdW = hostKeyEvent("w", modifiers: [.command], keyCode: 13)
+let cmdReturn = hostKeyEvent("\r", modifiers: [.command], keyCode: 36)
+let cmdBackspace = hostKeyEvent("\u{7f}", modifiers: [.command], keyCode: 51)
+// 1) 未作答
+do {
+    let (view, log) = makeAnswerView()
+    view.keyDown(with: cmdW)
+    require(view.text.isEmpty && log().isEmpty, "未作答 ⌘W 不录 W")
+    view.keyDown(with: cmdReturn)
+    require(log() == ["reveal"], "未作答 ⌘↩ 看答案")
+    view.keyDown(with: cmdBackspace)
+    require(view.text.isEmpty, "未作答 ⌘⌫ 清空")
+    view.keyDown(with: hostKeyEvent("g"))
+    require(view.text == "g" && log().last == "letter:G", "普通字母仍可作答")
+}
+// 2) 重试
+do {
+    let (view, log) = makeAnswerView()
+    view.capacity = 4
+    view.isAnswered = false
+    view.setActive(true)
+    view.keyDown(with: hostKeyEvent("a"))
+    view.keyDown(with: cmdW)
+    require(view.text == "a" && log().filter { $0.hasPrefix("letter:") } == ["letter:A"], "重试态 ⌘W 不录 W")
+    view.keyDown(with: hostKeyEvent("\u{1b}"))
+    require(view.text.isEmpty, "Esc 仍清空")
+}
+// 3) 回看
+do {
+    let (view, log) = makeAnswerView()
+    view.showAnswer("g")
+    view.keyDown(with: cmdW)
+    require(view.text == "g" && log().isEmpty, "回看态 ⌘W 不录 W、不改展示答案")
+    view.keyDown(with: hostKeyEvent(" "))
+    require(log() == ["advance"], "回看态空格仍前进")
+}
+// 4) 已答
+do {
+    let (view, log) = makeAnswerView()
+    view.capacity = 1
+    view.keyDown(with: hostKeyEvent("g"))
+    require(view.text == "g" && log() == ["letter:G", "complete:g"], "打满自动提交")
+    view.isAnswered = true
+    view.keyDown(with: cmdW)
+    require(!log().contains("letter:W") && view.text == "g", "已答态 ⌘W 不录 W")
+    view.keyDown(with: hostKeyEvent(" "))
+    require(log().last == "advance", "已答态空格仍进位")
+}
+// 窗口级：⌘W 走真实窗口关闭，不依赖作答框是否有焦点。
+let closeURL = stagedDir.appendingPathComponent("command-w.tsv")
+PracticeWindow.shared.prepareForTesting(progressURL: closeURL)
+let closeWindow = PracticeWindow.shared.windowForTesting
+require(closeWindow != nil, "练习窗口已建立")
+let closeHandled = closeWindow?.performKeyEquivalent(with: cmdW) ?? false
+require(closeHandled, "练习窗口把 ⌘W 作为关闭快捷键")
+require(PracticeWindow.shared.windowForTesting == nil, "⌘W 关闭并拆卸练习窗口")
+print("PASS practice-command-keys: four states ignore ⌘W, keep shortcuts, close window")

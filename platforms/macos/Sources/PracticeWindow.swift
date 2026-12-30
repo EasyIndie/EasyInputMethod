@@ -1221,9 +1221,35 @@ private final class FlippedView: NSView {
 }
 
 /// 练习窗口：识别码题型答完后没有作答框持焦点，← / → / 空格 在窗口级兑底（ADR-362/371）。
+/// ⌘W 由窗口关闭，不交给作答框当字母（ADR-477）。
 private final class PracticePanel: NSWindow {
     var onKey: ((NSEvent) -> Bool)?
+
+    private func isCloseCommand(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard flags == [.command] else { return false }
+        let text = (event.charactersIgnoringModifiers ?? "").lowercased()
+        return event.keyCode == 13 || text == "w"
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if isCloseCommand(event) {
+            performClose(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
     override func keyDown(with event: NSEvent) {
+        if isCloseCommand(event) {
+            performClose(nil)
+            return
+        }
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags.contains(.command) || flags.contains(.control) || flags.contains(.option) {
+            super.keyDown(with: event)
+            return
+        }
         if onKey?(event) == true { return }
         super.keyDown(with: event)
     }
