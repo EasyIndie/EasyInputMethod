@@ -158,7 +158,7 @@ echo "posted to $1"
         result = subprocess.run(
             ["/bin/bash", self.probe / "quality-samples.sh"], cwd=home,
             env=dict(PATH=str(home / "bin"), HOME=str(home), OUT=str(out), FAULT=fault, LANG="en_US.UTF-8"),
-            capture_output=True, text=True, timeout=90,
+            capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         if (home / "created").exists():
@@ -193,7 +193,7 @@ printf '{"text":"%s","current_source":"%s"}\n' "$text" "$3"
                 ["/bin/sh", self.probe / "acceptance-auto.sh"], cwd=self.home,
                 env=dict(PATH=str(self.home / "bin"), HOME=str(self.home), SUPPORT=str(self.home),
                          OUT=str(self.home / "auto"), FAULT=fault),
-                capture_output=True, text=True, timeout=30,
+                capture_output=True, text=True, timeout=15,
             )
             self.assertEqual(result.returncode, code, result.stdout + result.stderr)
             self.assertEqual(json.loads(result.stdout.splitlines()[-1])["result"], "FAIL" if code else "PASS")
@@ -232,7 +232,7 @@ if [ "$FAULT" = early ]; then exit 5; fi
                 result = subprocess.run(
                     ["/bin/sh", self.probe / "type-session.sh", "wqiy"],
                     env=dict(PATH=str(tools), HOME=str(home), FAULT=fault),
-                    capture_output=True, text=True, timeout=20)
+                    capture_output=True, text=True, timeout=6)
                 self.assertEqual(result.returncode, code, result.stdout + result.stderr)
                 self.assertEqual((home / "sent").read_text().splitlines(), ["wqiy"] * count)
                 activations = home / "activations"
@@ -258,7 +258,7 @@ echo 'mode=mixed punctuation=chinese full_width=half chinese_variant=simplified'
             result = subprocess.run(
                 ["/bin/bash", self.probe / "soak-session.sh"], cwd=home,
                 env=dict(PATH=str(home / "bin"), HOME=str(home), ISOLATE="0", FAULT=fault,
-                         OUT=str(home / "soak"), MINUTES="1"), capture_output=True, text=True, timeout=20)
+                         OUT=str(home / "soak"), MINUTES="1"), capture_output=True, text=True, timeout=8)
             self.assertEqual(result.returncode, 78, result.stdout + result.stderr)
             self.assertNotIn('"PASS"', result.stdout)
             self.assertEqual((home / "attempted").exists(), fault == "delivery")
@@ -271,7 +271,7 @@ echo 'mode=mixed punctuation=chinese full_width=half chinese_variant=simplified'
         result = subprocess.run(
             ["/bin/sh", self.probe / "acceptance-full.sh"], cwd=self.home,
             env=dict(PATH=str(self.home / "bin"), HOME=str(self.home), OUT=str(self.home / "full")),
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, timeout=15,
         )
         self.assertEqual(result.returncode, 78, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout.splitlines()[-1])["result"], "BLOCKED")
@@ -286,7 +286,7 @@ echo 'mode=mixed punctuation=chinese full_width=half chinese_variant=simplified'
             ["/bin/sh", self.probe / "acceptance-full.sh"], cwd=home,
             env=dict(PATH=str(home / "bin"), HOME=str(home), OUT=str(home / "full"),
                      SKIP_MEMORY="1", SOAK_MINUTES="30", SKIP_SOAK="0"),
-            capture_output=True, text=True, timeout=20)
+            capture_output=True, text=True, timeout=5)
         self.assertEqual(result.returncode, 78, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout.splitlines()[-1])["result"], "BLOCKED")
         self.assertEqual((home / "auto").read_text(), "0\n")

@@ -10,9 +10,9 @@ class CiRunnerPolicyTests(unittest.TestCase):
     def read(self, name):
         return (WORKFLOWS / name).read_text(encoding='utf-8')
 
-    def test_required_macos_job_uses_intel_pool(self):
+    def test_required_macos_job_pins_arm64(self):
         text = self.read('ci.yml')
-        self.assertIn("lane == 'docs' && 'ubuntu-latest' || 'macos-26-intel'", text)
+        self.assertIn("lane == 'docs' && 'ubuntu-latest' || 'macos-26'", text)
 
     def test_nightly_and_specialized_workflows_pin_primary_arch(self):
         self.assertIn('runs-on: macos-26\n', self.read('macos-nightly.yml'))

@@ -37,7 +37,7 @@ class WubiLearningTests(unittest.TestCase):
             environment = {**os.environ, "CARGO_NET_OFFLINE": "true",
                            "CLANG_MODULE_CACHE_PATH": (os.environ.get('LAMPYRIS_SWIFT_MODULE_CACHE') or str(temporary / 'module-cache'))}
             commands = [
-                (["cargo", "build", "--release", "-p", "ime-ffi"], 180),
+                (["cargo", "build", "--release", "-p", "ime-ffi"], 60),
                 (["swiftc", "-warnings-as-errors", "-I", str(ROOT / "crates/ime-ffi/include"),
                   str(temporary / "main.swift"),
                   str(ROOT / "platforms/macos/tests/LocalAcceptanceEvidence.swift"),
@@ -45,8 +45,8 @@ class WubiLearningTests(unittest.TestCase):
                     ["ImeSession.swift", "Config.swift", "CandidateWindow.swift", "InHostTextInput.swift", "WindowPlacement.swift", "CaretPlacement.swift",
                      "LearningHints.swift", "Practice.swift", "PracticeWindow.swift", "PassageBank.swift", "PassageWindow.swift", "PracticeAnswerView.swift", "PracticeExplanationView.swift", "RootNotes.swift", *KEYMAP_SOURCES]],
                   str(ROOT / "target/release/libime_ffi.a"), "-framework", "AppKit",
-                  "-o", str(temporary / "probe")], 300),
-                ([str(temporary / "probe"), str(temporary), str(output)], 120),
+                  "-o", str(temporary / "probe")], 90),
+                ([str(temporary / "probe"), str(temporary), str(output)], 30),
             ]
             for command, timeout in commands:
                 if command[0] == str(temporary / "probe"):

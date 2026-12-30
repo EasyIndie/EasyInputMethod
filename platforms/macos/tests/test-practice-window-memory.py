@@ -43,13 +43,13 @@ class PracticeWindowMemoryTests(unittest.TestCase):
             sources = [str(ROOT / ("modules/keymap/Sources" if name in KEYMAP_SOURCES
                                    else "platforms/macos/Sources") / name) for name in SOURCES]
             commands = [
-                (["cargo", "build", "--release", "-p", "ime-ffi"], 180),
+                (["cargo", "build", "--release", "-p", "ime-ffi"], 120),
                 # -O：内存量级要贴近发布包，debug 的 ARC/临时对象会把信号淹没。
                 (["swiftc", "-O", "-warnings-as-errors", "-I", str(ROOT / "crates/ime-ffi/include"),
                   str(temporary / "main.swift"), *sources,
                   str(ROOT / "target/release/libime_ffi.a"), "-framework", "AppKit",
-                  "-o", str(temporary / "probe")], 300),
-                ([str(temporary / "probe"), str(work)], 180),
+                  "-o", str(temporary / "probe")], 180),
+                ([str(temporary / "probe"), str(work)], 120),
             ]
             result = None
             for command, timeout in commands:
