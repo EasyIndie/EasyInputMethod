@@ -1,8 +1,8 @@
 ## 0. 元信息
 
-- 2026-12-30 / pi（ADR-464 macOS runner 显式版本策略已提交 dev，PR #435 待合入；对比报告 #420–#434 仍为下一批入口）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-30 / pi（ADR-464 已随 PR #435 合入 main `ac1d1df`，dev 同步；main CI `52687513233` 与 Acceptance `52687513313` 均成功）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
-- `make verify`、`make macos-offline-tests`（79 文件 / 432 例）通过；PR #435 待 ARM64 macOS runner 验证并合入。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
+- `make verify`、`make macos-offline-tests`（79 文件 / 432 例）通过；PR #435 五项检查通过并合入 main `ac1d1df`。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
@@ -26,7 +26,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 [持续输入与能量记账](benchmark/endurance.md) panel.lfoQOD：五款固定顺序各 400 键约 63 s；萤火虫 CPU 13.545 s、能量 2.297 J、磁盘写入 3.13 MiB，均为五款最高或并列最高；正文全部正确，已还原。
 
-[CI 运行机](docs/决策记录.md) ADR-464：所有 macOS 工作流固定显式 `macos-26`，验收/发布保留 `runner` 手动覆盖；试跑 `macos-26-intel` 拿机 3–77 秒但离线回归 6–12 分钟并触发超时，未采用为日常门禁。
+[CI 运行机](docs/决策记录.md) ADR-464（PR #435，main `ac1d1df`）：所有 macOS 工作流固定显式 `macos-26`，验收/发布保留 `runner` 手动覆盖；试跑 `macos-26-intel` 拿机 3–77 秒但离线回归 6–12 分钟并触发超时，未采用为日常门禁。
 
 [系统选源跨应用复测](benchmark/cross.md) cross.QOBrdy 双轮完成，四款预热与正式任务 120/120，微明 6 次回显字母后按 Shift 补测 cross.DCBaHe 30/30，切换轨迹、语言检查与配置均还原。
 
@@ -70,8 +70,6 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 | [IT-22](docs/tasks/T-ITER-22-coverage.md) | 双档回放、脚本反例和亮暗 30 张对比度通过。N2 第 17、18 项旧包失败，签名候选 33/33 通过。原始记录在 air 的 `/tmp/lampyris-340.mpzKBs/{live7,candidate1}`，临时文件可能被系统回收 |
 
 ## 3. 未决
-
-- [ ] PR #435（ADR-464，显式 macOS runner 版本）待当前 head 的 `check` / `macos` / `fuzz` / `dco` 全绿后合入；本轮 ARM64 运行机仍有排队，需以实际拿机/耗时复核。
 
 - [ ] 对比页与圆角 favicon 已上线（Pages 52562673571，`/benchmark.html` 图表结构、`/favicon.ico`、`/assets/favicon.png`、`/assets/apple-touch-icon.png` 均回读 200 且 PNG 为 RGBA）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
 
@@ -125,7 +123,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
-- 2026-12-30 / pi：ADR-464 固定 macOS 工作流显式版本（`macos-26`）；PR #435 实测 `macos-26-intel` 拿机 3–77 秒但离线回归 6–12 分钟且超时频发，已保留 ARM64 日常门禁并附 runner 策略回归；`make verify` 与离线回归 79 文件 / 432 例通过，待 PR #435 合入。
+- 2026-12-30 / pi：ADR-464 固定 macOS 工作流显式版本（`macos-26`）；PR #435 五项检查通过（macos 拿机 3 秒、tooling lane 4m28s），已合入 main `ac1d1df` 并同步 dev；main CI 重跑成功（4m02s），Acceptance 重跑成功（11m12s，含排队）。Intel 池试跑拿机 3–77 秒但离线回归 6–12 分钟且超时频发，未采用为日常门禁。
 
 - 2026-12-30 / pi 收尾：工作树 clean，dev 与 origin 同步；下次直接从 M1 的 #420/#421/#422 开始，按 issue 逐项开批次与验证。
 

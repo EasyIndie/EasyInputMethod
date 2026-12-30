@@ -831,7 +831,7 @@ final class CandidateWindow: NSObject {
     private var lastAnnouncement: (text: String, at: Date)?
     /// 本次组合是否已经播报过输入编码（ADR-300）：只在组合开始时报一次。
     private var announcedSessionStart = false
-    private(set) var announcedTexts: [String] = []
+    var observeAnnouncement: ((String) -> Void)?
     private var themeTimer: Timer?
     private var available = NSSize(width: 640, height: 800)
     private var arrangedSize: NSSize?
@@ -892,7 +892,7 @@ final class CandidateWindow: NSObject {
         if let lastAnnouncement, lastAnnouncement.text == text,
            now.timeIntervalSince(lastAnnouncement.at) < 0.25 { return }
         lastAnnouncement = (text, now)
-        announcedTexts.append(text)
+        observeAnnouncement?(text)
         if element == nil {
             guard panel.isVisible, renderedCount > 0 else { return }
         }
@@ -1147,7 +1147,7 @@ final class CandidateWindow: NSObject {
         warningLabel.setAccessibilityLabel(self.warning)
         pageLabel.stringValue = self.pageCount > 1 ? "\(self.pageIndex + 1)/\(self.pageCount)" : ""
         pageLabel.setAccessibilityLabel("第\(self.pageIndex + 1)页，共\(self.pageCount)页")
-        for label in labels {
+        for label in labels.dropFirst(candidates.count) {
             label.onClick = nil
             label.setAccessibilityElement(false)
             label.isHidden = true
@@ -1509,7 +1509,7 @@ final class CandidateWindow: NSObject {
         let frame = CaretPlacement.frame(CaretPlacement.Request(
             caret: caret, panelSize: panel.frame.size, visible: area,
             preferBelow: true, align: .leading, gap: Self.gap))
-        panel.setFrameOrigin(frame.origin)
+        if panel.frame.origin != frame.origin { panel.setFrameOrigin(frame.origin) }
     }
     func hide() {
         if panel.isVisible { ImeDiag.log(.hidden) }

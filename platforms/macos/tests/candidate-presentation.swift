@@ -42,6 +42,8 @@ guard paddedCell.drawingRect(forBounds: NSRect(x: 7, y: 11, width: 64, height: 2
         == NSRect(x: 13, y: 13, width: 52, height: 22)
 else { fail("normal candidate padding unchanged") }
 let window = CandidateWindow()
+var announcedTexts: [String] = []
+window.observeAnnouncement = { announcedTexts.append($0) }
 let caret = NSRect(x: 16, y: 20, width: 2, height: 20)
 let area = NSRect(x: 0, y: 0, width: 320, height: 300)
 let values = [ImeCandidate(text: "你", code: "wq", source: .codeTable, isPrefix: false),
@@ -619,17 +621,17 @@ else { fail("no announcement without a candidate") }
 // ADR-291：驱动窗口自己更新一次，确认播报真的从 update 里发出（AXAnnouncementRequested 只投递给辅助技术，观察器收不到）。
 window.update(candidates: values, pageIndex: 0, pageCount: 1, input: "wq")
 // ADR-300：组合开始要显式播报输入编码，不能只靠 AXValueChanged。
-guard window.announcedTexts.first == "编码 wq" else {
-    fail("window announces the input code when a composition starts: \(window.announcedTexts)")
+guard announcedTexts.first == "编码 wq" else {
+    fail("window announces the input code when a composition starts: \(announcedTexts)")
 }
-let announcedBefore = window.announcedTexts.count
+let announcedBefore = announcedTexts.count
 window.update(candidates: values, pageIndex: 0, pageCount: 1, selectedIndex: 1, input: "wq")
-guard window.announcedTexts.count > announcedBefore,
-      window.announcedTexts.last?.hasPrefix("第2项") == true
-else { fail("window announces the newly selected candidate: \(window.announcedTexts)") }
+guard announcedTexts.count > announcedBefore,
+      announcedTexts.last?.hasPrefix("第2项") == true
+else { fail("window announces the newly selected candidate: \(announcedTexts)") }
 window.update(candidates: values, pageIndex: 1, pageCount: 2, selectedIndex: 1, input: "wq")
-guard window.announcedTexts.last?.hasPrefix("第2页") == true else {
-    fail("window announces page changes: \(window.announcedTexts)")
+guard announcedTexts.last?.hasPrefix("第2页") == true else {
+    fail("window announces page changes: \(announcedTexts)")
 }
 guard window.candidateContainerIsAccessibilityElementForTesting,
       window.accessibilitySelectedCandidatesForTesting.first?.hasPrefix("第2项") == true
@@ -639,6 +641,6 @@ else {
 LocalAcceptanceEvidence.record("candidate.announcements",
     expected: "选中项变化/翻页才播报第N项与第M页，新组合与空候选不播报",
     actual: ["selection": selection ?? "nil", "page": page ?? "nil",
-             "window": window.announcedTexts.suffix(2).joined(separator: " / ")])
+             "window": announcedTexts.suffix(2).joined(separator: " / ")])
 
 print("PASS candidate-presentation: native body/AX, real FFI paging, bounds/long content, light/dark, fallback, non-key panel, stale actions, state chips/HUD, content phases")

@@ -228,11 +228,11 @@ notes = "项目独立编写433项；292训练项参与已有来源选词，69探
 [[derived]]
 id = "wubi-core-v2"
 path = "data/generated/wubi86-core.tsv"
-source_ids = ["D3", "D10", "D15", "D16", "D17"]
+source_ids = ["D3", "D4", "D5", "D10", "D15", "D16", "D17"]
 license = "CC-BY-SA-4.0"
-sha256 = "342d034bf7cfb0f1e20817696695dab5f72239f68af684ce320a9a9c65b17756"
+sha256 = "c9888f28d3828a95172a183af84c11e7ae71dcec83a6fbca812208d380341317"
 generator = "crates/wubi-encoder/examples/generate_core.rs"
-notes = "ADR-227/237/304/345；全量单字+前20000条基础词组+D15训练词+D16自编组合词；保留集不参与生成，TSV预算800000字节；含一级简码 25 条、二级 598 条、三级 3,362 条（D17/D17-bis/D17-ter）"
+notes = "ADR-227/237/304/345；全量单字+前20000条基础词组+D15训练词+D16自编组合词+4369个训练字位双字词（ADR-468–470，D4/D5 仅用于拼音避让）；保留集不参与生成，TSV预算800000字节；含一级简码 25 条、二级 598 条、三级 3,362 条（D17/D17-bis/D17-ter）"
 
 [[derived]]
 id = "wubi-extended-v1"
@@ -508,3 +508,16 @@ sha256 = "0ae313a91d06a5ba2bca9338731556a79c76ad4a4905eb160c2339278da43e8b"
 used_for = ["b0-code-errata"]
 added_at = "2026-11-19"
 notes = "ADR-384/报告 318：只登记「同族 ≥3 字互证 + 规则完整解释」能证明的错码（酶 sgtu→sgtx（status=pending：需引擎码表同步后才生效，见 ADR-384））；不改 D1/D9 源文件，由 build_b0.py --code-errata 覆盖"
+
+[[source]]
+id = "D27"
+name = "M1 文档词语留出 v1"
+path = "data/m1-holdout.tsv"
+url = "https://github.com/EasyIndie/EasyInputMethod/tree/577858d6fafdcca7f2599fa09327f38cc0db2292"
+upstream = "EasyIndie/EasyInputMethod contributors"
+license = "GPL-3.0-or-later"
+risk = "low"
+sha256 = "e80f9933c2cd3a75fab841642d937c966031004e8f9f1b15d2b0d788013dca5f"
+used_for = ["offline-benchmark-only"]
+added_at = "2026-12-30"
+notes = "场景、词语、原文路径；不参与生成或分发"
