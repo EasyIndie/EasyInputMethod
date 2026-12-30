@@ -6,6 +6,32 @@
 import Cocoa
 import ime
 
+/// Coalesce only the first paint in a burst of quick confirmations.
+struct InitialCandidateDisplay {
+    private enum Phase {
+        case idle
+        case waiting(until: TimeInterval)
+        case confirmed(until: TimeInterval)
+    }
+    private var phase = Phase.idle
+
+    mutating func begin(at now: TimeInterval) -> TimeInterval {
+        defer { phase = .waiting(until: now + 0.2) }
+        if case .confirmed(let deadline) = phase, now <= deadline { return 0.165 }
+        return 0.045
+    }
+
+    mutating func confirm(at now: TimeInterval) {
+        guard case .waiting(let deadline) = phase, now <= deadline else {
+            reset()
+            return
+        }
+        phase = .confirmed(until: now + 0.3)
+    }
+
+    mutating func reset() { phase = .idle }
+}
+
 /// Keyboard focus within the currently visible candidate page.
 struct CandidateSelectionState {
     private(set) var index = 0
