@@ -303,6 +303,362 @@ enum Practice {
     }
 }
 
+// MARK: - 拆根与错因反馈（T-LOOP-15 / ADR-485）
+
+struct SplitRootInstance: Equatable {
+    let glyph: String
+    let key: String
+}
+
+struct SplitQuestion: Equatable {
+    let target: String
+    let roots: [SplitRootInstance]
+    let tiles: [String]
+    let distractor: String
+
+    /// 拆根题只面向 `full` 且有至少两个有序根实例的合体字；干扰项取同区不同形、不在答案中的首个可显示根。
+    static func make(for char: String, layout: KeyRootLayout) -> SplitQuestion? {
+        guard let hint = LearningHints.hint(for: char), hint.quality == "full",
+              hint.roots.count >= 2 else { return nil }
+        let roots = hint.roots.map { SplitRootInstance(glyph: $0.glyph, key: $0.key.uppercased()) }
+        guard let distractor = distractor(for: roots, layout: layout) else { return nil }
+        return SplitQuestion(target: char, roots: roots,
+                             tiles: roots.map(\.glyph) + [distractor], distractor: distractor)
+    }
+
+    static func distractor(for roots: [SplitRootInstance], layout: KeyRootLayout) -> String? {
+        guard let first = roots.first, let entry = layout.entries.first(where: { $0.value.keyName == first.glyph || $0.value.roots.contains(first.glyph) })?.value else {
+            return nil
+        }
+        let answerGlyphs = Set(roots.map(\.glyph))
+        let candidates = layout.entries.values
+            .filter { $0.zone == entry.zone }
+            .sorted { $0.position < $1.position }
+        for candidate in candidates {
+            for glyph in [candidate.keyName] + candidate.roots where !glyph.isEmpty {
+                if glyph != first.glyph && !answerGlyphs.contains(glyph) {
+                    return glyph
+                }
+            }
+        }
+        return nil
+    }
+
+    /// 同形多键时绝不按字形猜键：优先取该字逐字记录的有序根实例键。
+    static func rootKey(for glyph: String, hintRoots: [SplitRootInstance],
+                        layout: KeyRootLayout) -> String? {
+        let recorded = hintRoots.filter { $0.glyph == glyph }.map(\.key)
+        if let key = recorded.first { return key }
+        let keys = layout.entries.compactMap { letter, entry -> String? in
+            (entry.keyName == glyph || entry.roots.contains(glyph)) ? String(letter).uppercased() : nil
+        }
+        return keys.count == 1 ? keys[0] : nil
+    }
+
+    var hiddenAccessibilityLabel: String {
+        "拆根题：\(target)。按书写顺序选择字根。"
+    }
+
+    var answerAccessibilityLabel: String {
+        let chain = roots.map { "\($0.glyph)，键 \($0.key)" }.joined(separator: "；")
+        return "答案：\(chain)"
+    }
+
+    var tileAccessibilityLabels: [String] {
+        tiles.enumerated().map { index, glyph in
+            "字根 \(glyph)，第 \(index + 1) 项"
+        }
+    }
+}
+
+struct SplitFeedback: Equatable {
+    let correct: Bool
+    let firstDifference: Int?
+    let clue: String
+    let verification: String
+    let legalAlternatives: [String]
+}
+
+enum SplitTraining {
+    static let missingMessage = "暂时没有核验过的拆法"
+    static let partialMessage = "资料不全：这个字只练已知码，不猜根序"
+
+    static func availabilityMessage(for char: String) -> String {
+        guard let hint = LearningHints.hint(for: char) else { return missingMessage }
+        if hint.isPartial || hint.isUnknown { return partialMessage }
+        if hint.quality != "full" || hint.roots.count < 2 { return missingMessage }
+        return "可按书写顺序拆根"
+    }
+
+    static func feedback(for question: SplitQuestion, selected: [String]) -> SplitFeedback {
+        let expected = question.roots.map(\.glyph)
+        var firstDiff: Int?
+        for index in 0..<max(expected.count, selected.count) {
+            let lhs = index < expected.count ? expected[index] : ""
+            let rhs = index < selected.count ? selected[index] : ""
+            if lhs != rhs { firstDiff = index; break }
+        }
+        guard let firstDiff else {
+            return SplitFeedback(correct: true, firstDifference: nil,
+                                 clue: "根序正确。",
+                                 verification: verification(for: question, selected: selected),
+                                 legalAlternatives: [])
+        }
+        let expectedGlyph = firstDiff < expected.count ? expected[firstDiff] : ""
+        let chosenGlyph = firstDiff < selected.count ? selected[firstDiff] : ""
+        let clue: String
+        if let note = RootNotes.note(for: expectedGlyph) {
+            clue = "第 \(firstDiff + 1) 个根还不对：注意「\(expectedGlyph)」是\(note)的形状。"
+        } else if chosenGlyph.isEmpty {
+            clue = "第 \(firstDiff + 1) 个根还没选。"
+        } else {
+            clue = "第 \(firstDiff + 1) 个根与正确根序不同。"
+        }
+        return SplitFeedback(correct: false, firstDifference: firstDiff, clue: clue,
+                             verification: verification(for: question, selected: selected),
+                             legalAlternatives: [])
+    }
+
+    private static func verification(for question: SplitQuestion, selected: [String]) -> String {
+        let chain = question.roots.map { "\($0.glyph):\($0.key)" }.joined(separator: " ")
+        let hint = LearningHints.hint(for: question.target)
+        var parts = ["根序 \(chain)"]
+        if let code = hint?.code, !code.isEmpty { parts.append("完整码 \(code.uppercased())") }
+        if let rec = hint?.recognition {
+            parts.append("识别码 \(rec.letter)（\(rec.stroke)·\(rec.structure)）")
+        }
+        if let hint, let shorts = hint.shortSummary { parts.append(shorts) }
+        if selected != question.roots.map(\.glyph) {
+            parts.append("你选的是 " + (selected.isEmpty ? "空" : selected.joined(separator: " ")))
+        }
+        return parts.joined(separator: "；")
+    }
+}
+
+enum CodeFeedbackStatus: Equatable {
+    case correct
+    case legalShort(String)
+    case wrong
+}
+
+struct CodeFeedback: Equatable {
+    let status: CodeFeedbackStatus
+    let firstDifference: Int?
+    let clue: String
+    let verification: String
+    let legalAlternatives: [String]
+}
+
+enum PracticeDiagnosis {
+    static func recognitionMeaning(for letter: String) -> (stroke: String, structure: String)? {
+        let rows = ["横": "GFD", "竖": "HJK", "撇": "TRE", "捺": "YUI", "折": "NBV"]
+        let upper = letter.uppercased()
+        for (stroke, row) in rows {
+            guard let index = row.firstIndex(of: Character(upper)) else { continue }
+            let offset = row.distance(from: row.startIndex, to: index)
+            guard offset < Practice.structures.count else { continue }
+            return (stroke, Practice.structures[offset])
+        }
+        return nil
+    }
+
+    /// 完整码/简码反馈：先给差异线索，再给根序、识别码与合法简码核验答案；未知原因不猜。
+    static func codeFeedback(char: String, input: String) -> CodeFeedback? {
+        guard let hint = LearningHints.hint(for: char), let full = hint.code, !full.isEmpty else { return nil }
+        let expected = full.uppercased()
+        let entered = input.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let shorts = [hint.short1, hint.short2, hint.short3].compactMap { $0?.uppercased() }
+            .filter { $0 != expected }
+        let alternatives = ([expected] + shorts).reduce(into: [String]()) { result, code in
+            if !result.contains(code) { result.append(code) }
+        }
+        var verificationParts = [String]()
+        if let roots = Optional(hint.roots), !roots.isEmpty {
+            verificationParts.append("根序 " + roots.map { "\($0.glyph):\($0.key.uppercased())" }.joined(separator: " "))
+        }
+        verificationParts.append("完整码 \(expected)")
+        if let rec = hint.recognition {
+            verificationParts.append("识别码 \(rec.letter)（\(rec.stroke)·\(rec.structure)）")
+        }
+        if !shorts.isEmpty { verificationParts.append("合法简码 " + shorts.joined(separator: " / ")) }
+        let verification = verificationParts.joined(separator: "；")
+
+        if entered == expected {
+            return CodeFeedback(status: .correct, firstDifference: nil, clue: "完整码正确。",
+                                verification: verification, legalAlternatives: alternatives)
+        }
+        if let short = shorts.first(where: { $0 == entered }) {
+            let kind = short == hint.short1 ? "一级" : (short == hint.short2 ? "二级" : "三级")
+            return CodeFeedback(status: .legalShort(short), firstDifference: nil,
+                                clue: "\(short) 是合法\(kind)简码；本题要求完整码，再补 \(expected.count - short.count) 位。",
+                                verification: verification, legalAlternatives: alternatives)
+        }
+        var firstDiff: Int?
+        for index in 0..<max(expected.count, entered.count) {
+            let lhs = index < expected.count ? String(expected[expected.index(expected.startIndex, offsetBy: index)]) : ""
+            let rhs = index < entered.count ? String(entered[entered.index(entered.startIndex, offsetBy: index)]) : ""
+            if lhs != rhs { firstDiff = index; break }
+        }
+        let diff = firstDiff ?? min(expected.count, entered.count)
+        let expectedChar = diff < expected.count ? String(expected[expected.index(expected.startIndex, offsetBy: diff)]) : ""
+        let enteredChar = diff < entered.count ? String(entered[entered.index(entered.startIndex, offsetBy: diff)]) : ""
+        var clue: String
+        let isLast = diff == expected.count - 1 && expected.count >= 3
+            && hint.recognition != nil && diff < entered.count
+        if isLast, let expectedMeaning = recognitionMeaning(for: expectedChar),
+           let enteredMeaning = recognitionMeaning(for: enteredChar) {
+            if expectedMeaning.stroke == enteredMeaning.stroke
+                && expectedMeaning.structure != enteredMeaning.structure {
+                clue = "第 \(diff + 1) 位不同：末笔\(expectedMeaning.stroke)对了，再看结构是\(hint.recognition?.structure ?? expectedMeaning.structure)还是另一种。"
+            } else if expectedMeaning.structure == enteredMeaning.structure
+                        && expectedMeaning.stroke != enteredMeaning.stroke {
+                clue = "第 \(diff + 1) 位不同：结构对了，再看末笔。"
+            } else {
+                clue = "第 \(diff + 1) 位不同：末笔和结构都不同，先看末笔。"
+            }
+        } else if enteredChar.isEmpty {
+            clue = "还差第 \(diff + 1) 位。"
+        } else if isLast {
+            clue = "第 \(diff + 1) 位不同：先看末笔与结构。"
+        } else {
+            clue = "第 \(diff + 1) 位不同：检查这一位的字根键。"
+        }
+        return CodeFeedback(status: .wrong, firstDifference: diff, clue: clue,
+                            verification: verification, legalAlternatives: alternatives)
+    }
+
+    /// 识别码题（末笔/结构）反馈；只给对错对应的一步，不推断用户不会拆字。
+    static func recognitionFeedback(stroke: String, structure: String,
+                                    expected: (letter: String, stroke: String, structure: String)) -> SplitFeedback {
+        let correct = Practice.recognitionLetter(stroke: stroke, structure: structure) == expected.letter
+        if correct {
+            return SplitFeedback(correct: true, firstDifference: nil, clue: "识别码正确。",
+                                 verification: "识别码 \(expected.letter)（\(expected.stroke)·\(expected.structure)）",
+                                 legalAlternatives: [])
+        }
+        let strokeOK = stroke == expected.stroke
+        let structureOK = structure == expected.structure
+        let clue: String
+        if strokeOK && !structureOK {
+            clue = "末笔\(stroke)对了，再看结构。"
+        } else if !strokeOK && structureOK {
+            clue = "结构对了：再看末笔。"
+        } else {
+            clue = "末笔和结构都不同：先看末笔。"
+        }
+        return SplitFeedback(correct: false, firstDifference: 0, clue: clue,
+                             verification: "识别码 \(expected.letter)（\(expected.stroke)·\(expected.structure)）",
+                             legalAlternatives: [])
+    }
+
+    /// 词组贡献反馈：差异定位到贡献该位码的那个字。
+    static func phraseFeedback(word: String, expectedCode: String, input: String) -> SplitFeedback {
+        let expected = expectedCode.uppercased()
+        let entered = input.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let parts = Practice.phraseParts(word: word, code: expected)
+        let contributions = parts.reduce(into: [(glyph: String, range: Range<Int>)]()) { result, part in
+            let offset = result.reduce(0) { $0 + $1.range.count }
+            result.append((part.glyph, offset..<(offset + part.key.count)))
+        }
+        let verification = "词码 \(expected)：" + contributions.map { "\($0.glyph) \(expected.dropFirst($0.range.lowerBound).prefix($0.range.count))" }.joined(separator: " · ") + "；答题 \(entered.isEmpty ? "空" : entered)"
+        var firstDiff: Int?
+        for index in 0..<max(expected.count, entered.count) {
+            let lhs = index < expected.count ? String(expected[expected.index(expected.startIndex, offsetBy: index)]) : ""
+            let rhs = index < entered.count ? String(entered[entered.index(entered.startIndex, offsetBy: index)]) : ""
+            if lhs != rhs { firstDiff = index; break }
+        }
+        guard let firstDiff else {
+            return SplitFeedback(correct: true, firstDifference: nil, clue: "词码正确。",
+                                 verification: verification, legalAlternatives: [])
+        }
+        let index = min(firstDiff, max(0, expected.count - 1))
+        let contributor = contributions.first(where: { $0.range.contains(index) })?.glyph
+        let clue: String
+        if let contributor {
+            clue = "第 \(index + 1) 位词码不同：检查「\(contributor)」贡献的那一段码。"
+        } else {
+            clue = "第 \(index + 1) 位词码不同。"
+        }
+        return SplitFeedback(correct: false, firstDifference: firstDiff, clue: clue,
+                             verification: verification, legalAlternatives: [])
+    }
+}
+
+/// 拆根作答会话：选择/撤销/重试/跳过/揭答/回看，重复根按实例与字形顺序判等。
+final class SplitPracticeSession {
+    struct Snapshot: Equatable {
+        let selected: [String]
+        let wrong: Bool
+        let revealed: Bool
+        let skipped: Bool
+        let attempts: Int
+    }
+
+    let question: SplitQuestion
+    private(set) var selectedIndices: [Int] = []
+    private(set) var firstAnswer: [String]?
+    private(set) var attempts = 0
+    private(set) var wrong = false
+    private(set) var revealed = false
+    private(set) var skipped = false
+    private(set) var history: [Snapshot] = []
+
+    init(question: SplitQuestion) { self.question = question }
+
+    var selectedGlyphs: [String] { selectedIndices.map { question.tiles[$0] } }
+    var isFirstAnswerHidden: Bool { !revealed && firstAnswer == nil }
+    var isComplete: Bool { selectedIndices.count == question.roots.count }
+
+    var accessibilityLabel: String {
+        if revealed || firstAnswer != nil && !wrong {
+            return question.hiddenAccessibilityLabel + "。" + question.answerAccessibilityLabel
+        }
+        return question.hiddenAccessibilityLabel
+    }
+
+    @discardableResult
+    func select(tileIndex: Int) -> SplitFeedback? {
+        guard !skipped, tileIndex >= 0, tileIndex < question.tiles.count,
+              !selectedIndices.contains(tileIndex), selectedIndices.count < question.roots.count else { return nil }
+        selectedIndices.append(tileIndex)
+        guard isComplete else { return nil }
+        attempts += 1
+        let feedback = SplitTraining.feedback(for: question, selected: selectedGlyphs)
+        if firstAnswer == nil { firstAnswer = selectedGlyphs }
+        wrong = !feedback.correct
+        if feedback.correct { revealed = true }
+        history.append(Snapshot(selected: selectedGlyphs, wrong: wrong,
+                                revealed: revealed, skipped: skipped, attempts: attempts))
+        return feedback
+    }
+
+    func undo() {
+        guard !selectedIndices.isEmpty, !revealed else { return }
+        selectedIndices.removeLast()
+    }
+
+    func retry() {
+        guard wrong, !revealed else { return }
+        selectedIndices = []
+        wrong = false
+        skipped = false
+    }
+
+    func reveal() { revealed = true }
+
+    func skip() {
+        skipped = true
+        history.append(Snapshot(selected: selectedGlyphs, wrong: wrong,
+                                revealed: revealed, skipped: true, attempts: attempts))
+    }
+
+    /// 回看历史快照（只读，不重写首答）。
+    func review(at index: Int) -> Snapshot? {
+        guard index >= 0, index < history.count else { return nil }
+        return history[index]
+    }
+}
+
 /// 本地进度（`practice.tsv`）：数据而非配置；有界、原子写、删除即重置。
 final class PracticeProgress {
     struct Row { var attempts: Int; var correct: Int; var lastSeen: Int }
@@ -1010,14 +1366,14 @@ enum FirstLessonScript {
         return steps
     }
 
-    private static func makeStep(id: String, kind: FirstLessonSession.StepKind, ref: String,
-                                 capability: String, prompt: String) -> FirstLessonSession.Step? {
-        if kind == .trial {
+    static func makeStep(id: String, kind: FirstLessonSession.StepKind, ref: String,
+                         capability: String, prompt: String) -> FirstLessonSession.Step? {
+        if kind == .trial || capability == "trial" {
             let resolved: String?
             if ref.count == 1 {
                 resolved = LearningHints.hint(for: ref)?.short2 ?? LearningHints.hint(for: ref)?.code
             } else {
-                resolved = coreWordCode(ref)
+                resolved = coreWordCode(ref) ?? (PassageBank.sentences.contains(ref) ? ref : nil)
             }
             guard let resolved, !resolved.isEmpty else { return nil }
             return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
@@ -1026,30 +1382,66 @@ enum FirstLessonScript {
                                            shortCode: ref.count == 1 ? LearningHints.hint(for: ref)?.short2 : nil,
                                            roots: ref.count == 1 ? (LearningHints.hint(for: ref)?.roots ?? []) : [])
         }
+        if capability == "phrase" {
+            guard (2...4).contains(ref.count), let code = coreWordCode(ref), !code.isEmpty else { return nil }
+            return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
+                                           prompt: prompt, answer: code.lowercased(),
+                                           fullCode: code.uppercased(), shortCode: nil, roots: [])
+        }
+        if capability == "split" {
+            guard let hint = LearningHints.hint(for: ref), hint.quality == "full",
+                  let question = SplitQuestion.make(for: ref, layout: KeyRootLayout.load()) else { return nil }
+            let answer = question.roots.map(\.glyph).joined()
+            return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
+                                           prompt: prompt, answer: answer,
+                                           fullCode: hint.code, shortCode: hint.short2, roots: hint.roots)
+        }
+        if capability == "root_key", ref.count == 1 {
+            let layout = KeyRootLayout.load()
+            let hint = LearningHints.hint(for: ref)
+            var key: String?
+            if let recorded = hint?.roots.first(where: { $0.glyph == ref })?.key, !recorded.isEmpty {
+                key = recorded.uppercased()
+            } else {
+                let matched = layout.entries.compactMap { letter, entry -> String? in
+                    (entry.keyName == ref || entry.roots.contains(ref)) ? String(letter).uppercased() : nil
+                }
+                if matched.count == 1 { key = matched[0] }
+                else if matched.isEmpty, let first = hint?.code?.first { key = String(first).uppercased() }
+            }
+            guard let key else { return nil }
+            return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
+                                           prompt: prompt, answer: key.lowercased(),
+                                           fullCode: hint?.code, shortCode: hint?.short2,
+                                           roots: hint?.roots ?? [])
+        }
         guard ref.count == 1, let hint = LearningHints.hint(for: ref) else { return nil }
         let answer: String
         switch capability {
-        case "short2":
+        case "short1", "code1":
+            guard let short1 = hint.short1 else { return nil }
+            answer = short1
+        case "short2", "code2":
             guard let short2 = hint.short2 else { return nil }
             answer = short2
+        case "short3", "code3":
+            guard let short3 = hint.short3 else { return nil }
+            answer = short3
+        case "code":
+            guard let code = hint.code, !code.isEmpty else { return nil }
+            answer = code
         case "roots":
             guard let short2 = hint.short2 else { return nil }
             answer = short2
-        case "root_key":
-            var key: String?
-            if let found = KeyRootLayout.load().entries.first(where: { $0.value.keyName == ref }) {
-                key = String(found.key)
-            } else if let first = hint.code?.first {
-                key = String(first)
-            }
-            guard let key else { return nil }
-            answer = key
+        case "recognition":
+            guard let letter = hint.recognition?.letter, !letter.isEmpty else { return nil }
+            answer = letter
         default:
             return nil
         }
         return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
                                        prompt: prompt, answer: answer.lowercased(),
-                                       fullCode: hint.code, shortCode: hint.short2,
+                                       fullCode: hint.code, shortCode: hint.short2 ?? hint.short1 ?? hint.short3,
                                        roots: hint.roots)
     }
 
@@ -1081,6 +1473,446 @@ enum FirstLessonScript {
             return String(fields[0]).lowercased()
         }
         return nil
+    }
+}
+
+/// M2 L1–L5 课程编排（T-LOOP-16 / ADR-486）：按需读 `course-v1.tsv`，只构建当前组的步骤。
+struct LessonCourse {
+    struct Row: Equatable {
+        let unit: String
+        let group: String
+        let step: String
+        let kind: String
+        let ref: String
+        let capability: String
+        let prompt: String
+    }
+
+    struct Group: Equatable {
+        let unit: String
+        let id: String
+        let rows: [Row]
+    }
+
+    let rows: [Row]
+    let groups: [Group]
+    let gaps: [String]
+
+    static let units = ["L1", "L2", "L3", "L4", "L5", "L6", "L7"]
+
+    static func load() -> LessonCourse? {
+        let name = "course-v1", ext = "tsv"
+        let bundle = Bundle.main
+        let candidates = [bundle.url(forResource: name, withExtension: ext),
+                          bundle.bundleURL.appendingPathComponent("Resources/\(name).\(ext)"),
+                          bundle.bundleURL.deletingLastPathComponent()
+                              .appendingPathComponent("Resources/\(name).\(ext)")]
+        guard let url = candidates.compactMap({ $0 })
+            .first(where: { FileManager.default.fileExists(atPath: $0.path) }),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return parse(tsv: text)
+    }
+
+    static func parse(tsv: String) -> LessonCourse? {
+        var rows: [Row] = []
+        var gaps: [String] = []
+        var groupOrder: [String] = []
+        var units = Set<String>()
+        for raw in tsv.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = String(raw)
+            if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
+            if line.hasPrefix("#") {
+                if line.hasPrefix("# gap ") { gaps.append(line) }
+                continue
+            }
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            guard fields.count == 7 else { return nil }
+            let row = Row(unit: fields[0], group: fields[1], step: fields[2], kind: fields[3],
+                          ref: fields[4], capability: fields[5], prompt: fields[6])
+            units.insert(row.unit)
+            let key = "\(row.unit)\t\(row.group)"
+            if !groupOrder.contains(key) { groupOrder.append(key) }
+            rows.append(row)
+        }
+        guard !rows.isEmpty, units.contains("placement"),
+              Self.units.allSatisfy({ units.contains($0) }) else { return nil }
+        var groups: [Group] = []
+        for key in groupOrder {
+            let parts = key.split(separator: "\t").map(String.init)
+            let members = rows.filter { $0.unit == parts[0] && $0.group == parts[1] }
+            guard !members.isEmpty, members.count <= PracticeReviewPlanner.maxGroup else { return nil }
+            let targets = Set(members.map(\.ref))
+            guard targets.count <= PracticeReviewPlanner.maxGroup else { return nil }
+            groups.append(Group(unit: parts[0], id: parts[1], rows: members))
+        }
+        return LessonCourse(rows: rows, groups: groups, gaps: gaps)
+    }
+
+    func groups(for unit: String) -> [Group] {
+        groups.filter { $0.unit == unit }
+    }
+
+    func firstGroup(for unit: String) -> Group? { groups(for: unit).first }
+
+    func steps(for group: Group) -> [FirstLessonSession.Step]? {
+        var out: [FirstLessonSession.Step] = []
+        for row in group.rows {
+            guard let kind = FirstLessonSession.StepKind(rawValue: row.kind),
+                  let step = FirstLessonScript.makeStep(id: "\(row.group):\(row.step):\(row.ref)",
+                                                        kind: kind, ref: row.ref,
+                                                        capability: row.capability, prompt: row.prompt)
+            else { return nil }
+            out.append(step)
+        }
+        return out
+    }
+
+    var coverageSummary: String {
+        let l1 = rows.filter { $0.group.hasPrefix("l1-key-") && $0.step == "demo" }.count
+        let l2 = rows.filter { $0.group.hasPrefix("l2-short1-") && $0.step == "demo" }.count
+        let l4 = Set(rows.filter { $0.group.hasPrefix("l4-rec-") }.map { $0.group }).count
+        var keyNames = Set<String>()
+        for row in rows where row.group.hasPrefix("l5-keyname-") { keyNames.insert(row.ref) }
+        return "L1 键 \(l1)/25 · L2 一级简码 \(l2)/25 · L4 识别码格 \(l4)/15 · L5 键名字 \(keyNames.count)/25"
+    }
+}
+
+/// §2 五项定位题（只给一次建议，不保存等级；T-LOOP-16）。
+enum LessonPlacement {
+    struct Question: Equatable {
+        let id: String
+        let ref: String
+        let prompt: String
+        let answer: String
+        let options: [String]
+        let unit: String
+    }
+
+    static let order = [("p1", "L1"), ("p2", "L3"), ("p3", "L4"), ("p4", "L6"), ("p5", "L7")]
+
+    static func questions(course: LessonCourse = LessonCourse.load() ?? LessonCourse(rows: [], groups: [], gaps: [])) -> [Question] {
+        var out: [Question] = []
+        let layout = KeyRootLayout.load()
+        for (index, (pid, unit)) in order.enumerated() {
+            guard let row = course.rows.first(where: { $0.unit == "placement" && $0.group == "placement-\(pid)" }),
+                  let question = makeQuestion(id: pid, ref: row.ref, prompt: row.prompt, unit: unit,
+                                              layout: layout) else { continue }
+            if index == 0 || out.count == index { out.append(question) }
+        }
+        return out
+    }
+
+    private static func makeQuestion(id: String, ref: String, prompt: String, unit: String,
+                                     layout: KeyRootLayout) -> Question? {
+        switch id {
+        case "p1":
+            guard let q = SplitQuestion.make(for: ref, layout: layout) else { return nil }
+            let answer = q.roots.map(\.glyph).joined()
+            let reversed = q.roots.reversed().map(\.glyph).joined()
+            let options = reversed == answer ? [answer] : [answer, reversed]
+            return Question(id: id, ref: ref, prompt: prompt, answer: answer, options: options, unit: unit)
+        case "p2":
+            guard let q = SplitQuestion.make(for: ref, layout: layout) else { return nil }
+            let answer = q.roots.map(\.glyph).joined()
+            let reversed = q.roots.reversed().map(\.glyph).joined()
+            let options = reversed == answer ? [answer] : [answer, reversed]
+            return Question(id: id, ref: ref, prompt: prompt, answer: answer, options: options, unit: unit)
+        case "p3":
+            guard let hint = LearningHints.hint(for: ref), let rec = hint.recognition else { return nil }
+            let answer = rec.letter.lowercased()
+            let other = answer == "g" ? "f" : "g"
+            return Question(id: id, ref: ref, prompt: prompt, answer: answer,
+                            options: [answer, other], unit: unit)
+        case "p4":
+            guard let code = FirstLessonScript.coreWordCode(ref), code.count == 4 else { return nil }
+            let other = String(code.prefix(3)) + (code.last == "u" ? "g" : "u")
+            return Question(id: id, ref: ref, prompt: prompt, answer: code.lowercased(),
+                            options: [code.lowercased(), other], unit: unit)
+        case "p5":
+            let original = "明天记得早起。"
+            let wrong = "明天记得早走。"
+            return Question(id: id, ref: ref, prompt: prompt, answer: original,
+                            options: [original, wrong], unit: unit)
+        default:
+            return nil
+        }
+    }
+
+    /// 第一项失误按顺序建议 L1/L3/L4/L6/L7；全部答对去 L7；没有作答从 L0 起。
+    static func recommend(answers: [String: Bool]) -> String {
+        if answers.isEmpty { return "L0" }
+        for (pid, unit) in order {
+            guard let correct = answers[pid] else { return unit }
+            if !correct { return unit }
+        }
+        return "L7"
+    }
+}
+
+/// M2 词组、同码、短句与回去写字（T-LOOP-17 / ADR-487）。
+struct PhraseVerification {
+    let word: String
+    let code: String
+    let contributions: [(glyph: String, code: String)]
+}
+
+struct PhraseTarget: Equatable {
+    let text: String
+    let code: String
+}
+
+enum PracticeMaterial: Equatable {
+    case sentence(String)
+    case word(String, String)
+    case character(String, String)
+}
+
+enum PhraseTraining {
+    static func verify(word: String) -> PhraseVerification? {
+        let chars = word.map(String.init)
+        guard (2...4).contains(chars.count),
+              let core = FirstLessonScript.coreWordCode(word)?.uppercased(),
+              core.count == 4 else { return nil }
+        let spans: [Int]
+        switch chars.count {
+        case 2: spans = [2, 2]
+        case 3: spans = [1, 1, 2]
+        default: spans = [1, 1, 1, 1]
+        }
+        var contributions: [(glyph: String, code: String)] = []
+        var joined = ""
+        for (char, span) in zip(chars, spans) {
+            guard let single = LearningHints.hint(for: char)?.code, single.count >= span else { return nil }
+            let part = String(single.prefix(span)).uppercased()
+            contributions.append((glyph: char, code: part))
+            joined += part
+        }
+        guard joined == core else { return nil }
+        return PhraseVerification(word: word, code: core.lowercased(), contributions: contributions)
+    }
+
+    static func coreWordCode(_ word: String) -> String? { FirstLessonScript.coreWordCode(word) }
+
+    /// 从核心词表找包含目标的已核验 2–4 字词；不按任意位置截句。
+    static func verifiedWord(containing target: String) -> (text: String, code: String)? {
+        let name = "wubi86-core.tsv"
+        let bundle = Bundle.main
+        let candidates = [bundle.resourceURL?.appendingPathComponent(name),
+                          bundle.bundleURL.appendingPathComponent("Resources/\(name)"),
+                          bundle.bundleURL.deletingLastPathComponent().appendingPathComponent("Resources/\(name)")]
+        guard let url = candidates.compactMap({ $0 })
+            .first(where: { FileManager.default.fileExists(atPath: $0.path) }),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        var best: (word: String, code: String, weight: Int)?
+        for raw in text.split(separator: "\n") where !raw.hasPrefix("#") {
+            let fields = raw.split(separator: "\t")
+            guard fields.count >= 3, fields[0].count == 4,
+                  let weight = Int(fields[2]) else { continue }
+            let word = String(fields[1])
+            guard (2...4).contains(word.count), word.contains(target) else { continue }
+            let code = String(fields[0]).lowercased()
+            guard let verified = verify(word: word), verified.code.lowercased() == code else { continue }
+            if best == nil || weight > best!.weight || (weight == best!.weight && word < best!.word) {
+                best = (word, code, weight)
+            }
+        }
+        return best.map { ($0.word, $0.code) }
+    }
+}
+
+/// 组词/同码练习：先看候选文字选目标，翻页、取消、改逐字、拼音兜底都有重试路线。
+final class PhrasePracticeSession {
+    enum Route: String { case whole, perChar, pinyin, cancelled, retry }
+
+    let pageSize: Int
+    private let pages: [[PhraseTarget]]
+    private(set) var pageIndex = 0
+    private(set) var selected: PhraseTarget?
+    private(set) var route: Route = .whole
+    private(set) var attempts = 0
+    private(set) var feedback = ""
+
+    init(candidates: [PhraseTarget], pageSize: Int = 2) {
+        self.pageSize = max(1, pageSize)
+        var grouped: [[PhraseTarget]] = []
+        var index = 0
+        while index < candidates.count {
+            let end = min(candidates.count, index + self.pageSize)
+            grouped.append(Array(candidates[index..<end]))
+            index = end
+        }
+        self.pages = grouped
+    }
+
+    var visibleTexts: [String] { pages.indices.contains(pageIndex) ? pages[pageIndex].map(\.text) : [] }
+    var pageCount: Int { pages.count }
+
+    @discardableResult
+    func select(byVisibleText text: String) -> Bool {
+        guard let found = pages.flatMap({ $0 }).first(where: { $0.text == text }) else { return false }
+        selected = found
+        route = .whole
+        attempts = 0
+        feedback = "看文字选目标：\(found.text)"
+        return true
+    }
+
+    @discardableResult
+    func selectVisible(at position: Int) -> PhraseTarget? {
+        guard pages.indices.contains(pageIndex), pages[pageIndex].indices.contains(position) else { return nil }
+        let target = pages[pageIndex][position]
+        selected = target
+        route = .whole
+        attempts = 0
+        feedback = "按当前页文字确认：\(target.text)"
+        return target
+    }
+
+    func nextPage() { guard !pages.isEmpty else { return }; pageIndex = (pageIndex + 1) % pages.count }
+    func previousPage() { guard !pages.isEmpty else { return }; pageIndex = (pageIndex + pages.count - 1) % pages.count }
+
+    func cancel() {
+        guard selected != nil else { return }
+        route = .cancelled
+        attempts += 1
+        feedback = "已取消本次合成；可重试、翻页或改逐字/拼音。"
+    }
+
+    func retry() {
+        guard selected != nil else { return }
+        route = .whole
+        feedback = "重试：先看候选文字，再确认。"
+    }
+
+    func switchToPerChar() {
+        guard selected != nil else { return }
+        route = .perChar
+        feedback = "改为逐字输入：不会的字可先兜底。"
+    }
+
+    func switchToPinyin() {
+        guard selected != nil else { return }
+        route = .pinyin
+        feedback = "改为拼音兜底：先把话写完。"
+    }
+
+    @discardableResult
+    func submit(_ input: String) -> Bool {
+        guard let selected else { return false }
+        attempts += 1
+        if input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == selected.code.lowercased() {
+            route = .whole
+            feedback = "文字一致：\(selected.text)（只说明文字匹配，不代表掌握五笔）"
+            return true
+        }
+        route = .retry
+        feedback = "词码不对：看候选文字，可改逐字或拼音兜底。"
+        return false
+    }
+
+    @discardableResult
+    func submitFallback(text input: String) -> Bool {
+        guard let selected, route == .pinyin || route == .perChar || route == .cancelled else { return false }
+        attempts += 1
+        if input.trimmingCharacters(in: .whitespacesAndNewlines) == selected.text {
+            route = .whole
+            feedback = "兜底完成：\(selected.text)；可稍后回练。"
+            return true
+        }
+        route = .retry
+        feedback = "兜底文字不一致：重新输入或回练。"
+        return false
+    }
+}
+
+
+enum SentencePractice {
+    static func carryBack(sentence: String, mismatchIndex: Int) -> String? {
+        let compact = Array(sentence.filter { !$0.isWhitespace })
+        guard compact.indices.contains(mismatchIndex) else { return nil }
+        let ch = String(compact[mismatchIndex])
+        guard let hint = LearningHints.hint(for: ch), !hint.isUnknown, !hint.isPartial else { return nil }
+        return ch
+    }
+
+    /// D20 句长升序、原序平手；优先换句，缺句回退核心词或裸字；无匹配返回 nil。
+    static func chooseMaterial(target: String, after previous: String? = nil,
+                               sentences: [String] = PassageBank.sentences) -> PracticeMaterial? {
+        let matches = sentences.enumerated().filter { $0.element.contains(target) && $0.element != previous }
+            .sorted { lhs, rhs in
+                let lc = lhs.element.filter { !$0.isWhitespace }.count
+                let rc = rhs.element.filter { !$0.isWhitespace }.count
+                return lc != rc ? lc < rc : lhs.offset < rhs.offset
+            }
+        if let first = matches.first { return .sentence(first.element) }
+        if let word = PhraseTraining.verifiedWord(containing: target) { return .word(word.text, word.code) }
+        if let hint = LearningHints.hint(for: target), hint.quality == "full",
+           let code = hint.code, !code.isEmpty {
+            return .character(target, code.lowercased())
+        }
+        return nil
+    }
+}
+
+/// 短句/自测组会话：只为文字一致与重试路线，不读外部文稿、不自动发送按键。
+final class SentenceTrainingSession {
+    let target: String
+    private(set) var typed = ""
+    private(set) var attempts = 0
+    private(set) var committed = false
+    private(set) var finished = false
+    private(set) var lastResult: PassageBank.Result?
+
+    init(target: String) { self.target = target }
+
+    @discardableResult
+    func submit(_ text: String) -> PassageBank.Result {
+        if committed, let lastResult { return lastResult }
+        let result = PassageBank.judge(target: target, typed: text)
+        typed = text
+        attempts += 1
+        lastResult = result
+        if result.isExact { committed = true }
+        return result
+    }
+
+    /// 已自动上屏：不再敲空格，不重复追加文本。
+    @discardableResult
+    func autoCommitted(_ text: String) -> Bool {
+        if committed { return true }
+        let result = PassageBank.judge(target: target, typed: text)
+        typed = text
+        attempts += 1
+        lastResult = result
+        if result.isExact {
+            committed = true
+            return true
+        }
+        return false
+    }
+
+    func retry() {
+        guard !committed else { return }
+        typed = ""
+        lastResult = nil
+    }
+
+    func nextTarget() -> String? {
+        guard let material = SentencePractice.chooseMaterial(target: "明天", after: target) else { return nil }
+        if case .sentence(let next) = material, next != target { return next }
+        return nil
+    }
+
+    func carryBack() -> String? {
+        guard let mismatch = lastResult?.firstMismatch else { return nil }
+        return SentencePractice.carryBack(sentence: target, mismatchIndex: mismatch)
+    }
+
+    func finish() {
+        typed = ""
+        committed = false
+        lastResult = nil
+        finished = true
     }
 }
 

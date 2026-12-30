@@ -1,0 +1,302 @@
+# 萤火虫 M2 课程编排 v1（项目自编，CC-BY-SA-4.0，ADR-486 / T-LOOP-16）
+# 只引用随包 B0 / 键位布局 / 核心词表，排除 D28 迁移留出样本；答案由宿主实时解析，不在此硬编码。
+# unit	group	step	kind	ref	capability	prompt
+# 覆盖：L1 键 25/25；L2 一级简码 25/25；L4 识别码格 15/15；L5 键名字 25/25；成字字根 74；L6 词 4 组；L7 句/片段 2 组；组数 151
+# gap L5 multi-roots B0 仅存至多 4 根实例，超过四根取码无已核验例字；保留缺口不猜
+L1	l1-key-G	demo	demo	王	root_key	先看键名「王」在 G 键；记住键名字形。
+L1	l1-key-G	quiz	quiz	戋	root_key	换一个同键字根「戋」，它在哪个键？
+L1	l1-key-F	demo	demo	土	root_key	先看键名「土」在 F 键；记住键名字形。
+L1	l1-key-F	quiz	quiz	士	root_key	换一个同键字根「士」，它在哪个键？
+L1	l1-key-D	demo	demo	大	root_key	先看键名「大」在 D 键；记住键名字形。
+L1	l1-key-D	quiz	quiz	犬	root_key	换一个同键字根「犬」，它在哪个键？
+L1	l1-key-S	demo	demo	木	root_key	先看键名「木」在 S 键；记住键名字形。
+L1	l1-key-S	quiz	quiz	丁	root_key	换一个同键字根「丁」，它在哪个键？
+L1	l1-key-A	demo	demo	工	root_key	先看键名「工」在 A 键；记住键名字形。
+L1	l1-key-A	quiz	quiz	戈	root_key	换一个同键字根「戈」，它在哪个键？
+L1	l1-key-H	demo	demo	目	root_key	先看键名「目」在 H 键；记住键名字形。
+L1	l1-key-H	quiz	quiz	具	root_key	换一个同键字根「具」，它在哪个键？
+L1	l1-key-J	demo	demo	日	root_key	先看键名「日」在 J 键；记住键名字形。
+L1	l1-key-J	quiz	quiz	早	root_key	换一个同键字根「早」，它在哪个键？
+L1	l1-key-K	demo	demo	口	root_key	先看键名「口」在 K 键；记住键名字形。
+L1	l1-key-K	quiz	quiz	川	root_key	换一个同键字根「川」，它在哪个键？
+L1	l1-key-L	demo	demo	田	root_key	先看键名「田」在 L 键；记住键名字形。
+L1	l1-key-L	quiz	quiz	甲	root_key	换一个同键字根「甲」，它在哪个键？
+L1	l1-key-M	demo	demo	山	root_key	先看键名「山」在 M 键；记住键名字形。
+L1	l1-key-M	quiz	quiz	由	root_key	换一个同键字根「由」，它在哪个键？
+L1	l1-key-T	demo	demo	禾	root_key	先看键名「禾」在 T 键；记住键名字形。
+L1	l1-key-T	quiz	quiz	竹	root_key	换一个同键字根「竹」，它在哪个键？
+L1	l1-key-R	demo	demo	白	root_key	先看键名「白」在 R 键；记住键名字形。
+L1	l1-key-R	quiz	quiz	手	root_key	换一个同键字根「手」，它在哪个键？
+L1	l1-key-E	demo	demo	月	root_key	先看键名「月」在 E 键；记住键名字形。
+L1	l1-key-E	quiz	quiz	彡	root_key	换一个同键字根「彡」，它在哪个键？
+L1	l1-key-W	demo	demo	人	root_key	先看键名「人」在 W 键；记住键名字形。
+L1	l1-key-W	quiz	quiz	八	root_key	换一个同键字根「八」，它在哪个键？
+L1	l1-key-Q	demo	demo	金	root_key	先看键名「金」在 Q 键；记住键名字形。
+L1	l1-key-Q	quiz	quiz	儿	root_key	换一个同键字根「儿」，它在哪个键？
+L1	l1-key-Y	demo	demo	言	root_key	先看键名「言」在 Y 键；记住键名字形。
+L1	l1-key-Y	quiz	quiz	文	root_key	换一个同键字根「文」，它在哪个键？
+L1	l1-key-U	demo	demo	立	root_key	先看键名「立」在 U 键；记住键名字形。
+L1	l1-key-U	quiz	quiz	辛	root_key	换一个同键字根「辛」，它在哪个键？
+L1	l1-key-I	demo	demo	水	root_key	先看键名「水」在 I 键；记住键名字形。
+L1	l1-key-I	quiz	quiz	小	root_key	换一个同键字根「小」，它在哪个键？
+L1	l1-key-O	demo	demo	火	root_key	先看键名「火」在 O 键；记住键名字形。
+L1	l1-key-O	quiz	quiz	业	root_key	换一个同键字根「业」，它在哪个键？
+L1	l1-key-P	demo	demo	之	root_key	先看键名「之」在 P 键；记住键名字形。
+L1	l1-key-P	quiz	quiz	礻	root_key	换一个同键字根「礻」，它在哪个键？
+L1	l1-key-N	demo	demo	已	root_key	先看键名「已」在 N 键；记住键名字形。
+L1	l1-key-N	quiz	quiz	巳	root_key	换一个同键字根「巳」，它在哪个键？
+L1	l1-key-B	demo	demo	子	root_key	先看键名「子」在 B 键；记住键名字形。
+L1	l1-key-B	quiz	quiz	耳	root_key	换一个同键字根「耳」，它在哪个键？
+L1	l1-key-V	demo	demo	女	root_key	先看键名「女」在 V 键；记住键名字形。
+L1	l1-key-V	quiz	quiz	刀	root_key	换一个同键字根「刀」，它在哪个键？
+L1	l1-key-C	demo	demo	又	root_key	先看键名「又」在 C 键；记住键名字形。
+L1	l1-key-C	quiz	quiz	巴	root_key	换一个同键字根「巴」，它在哪个键？
+L1	l1-key-X	demo	demo	纟	root_key	先看键名「纟」在 X 键；记住键名字形。
+L1	l1-key-X	quiz	quiz	母	root_key	换一个同键字根「母」，它在哪个键？
+L1	l1-contrast	demo	demo	口	root_key	口在 K 键：嘴巴的字根。
+L1	l1-contrast	quiz	quiz	囗	root_key	囗是包围外框，它在哪个键？
+L2	l2-short1-G	demo	demo	一	code1	看「一」，一级简码在 G 键。
+L2	l2-short1-G	quiz	quiz	地	code1	换一个一级简码字「地」，打出它的简码。
+L2	l2-short1-F	demo	demo	地	code1	看「地」，一级简码在 F 键。
+L2	l2-short1-F	quiz	quiz	在	code1	换一个一级简码字「在」，打出它的简码。
+L2	l2-short1-D	demo	demo	在	code1	看「在」，一级简码在 D 键。
+L2	l2-short1-D	quiz	quiz	要	code1	换一个一级简码字「要」，打出它的简码。
+L2	l2-short1-S	demo	demo	要	code1	看「要」，一级简码在 S 键。
+L2	l2-short1-S	quiz	quiz	工	code1	换一个一级简码字「工」，打出它的简码。
+L2	l2-short1-A	demo	demo	工	code1	看「工」，一级简码在 A 键。
+L2	l2-short1-A	quiz	quiz	上	code1	换一个一级简码字「上」，打出它的简码。
+L2	l2-short1-H	demo	demo	上	code1	看「上」，一级简码在 H 键。
+L2	l2-short1-H	quiz	quiz	是	code1	换一个一级简码字「是」，打出它的简码。
+L2	l2-short1-J	demo	demo	是	code1	看「是」，一级简码在 J 键。
+L2	l2-short1-J	quiz	quiz	中	code1	换一个一级简码字「中」，打出它的简码。
+L2	l2-short1-K	demo	demo	中	code1	看「中」，一级简码在 K 键。
+L2	l2-short1-K	quiz	quiz	国	code1	换一个一级简码字「国」，打出它的简码。
+L2	l2-short1-L	demo	demo	国	code1	看「国」，一级简码在 L 键。
+L2	l2-short1-L	quiz	quiz	同	code1	换一个一级简码字「同」，打出它的简码。
+L2	l2-short1-M	demo	demo	同	code1	看「同」，一级简码在 M 键。
+L2	l2-short1-M	quiz	quiz	和	code1	换一个一级简码字「和」，打出它的简码。
+L2	l2-short1-T	demo	demo	和	code1	看「和」，一级简码在 T 键。
+L2	l2-short1-T	quiz	quiz	的	code1	换一个一级简码字「的」，打出它的简码。
+L2	l2-short1-R	demo	demo	的	code1	看「的」，一级简码在 R 键。
+L2	l2-short1-R	quiz	quiz	有	code1	换一个一级简码字「有」，打出它的简码。
+L2	l2-short1-E	demo	demo	有	code1	看「有」，一级简码在 E 键。
+L2	l2-short1-E	quiz	quiz	人	code1	换一个一级简码字「人」，打出它的简码。
+L2	l2-short1-W	demo	demo	人	code1	看「人」，一级简码在 W 键。
+L2	l2-short1-W	quiz	quiz	我	code1	换一个一级简码字「我」，打出它的简码。
+L2	l2-short1-Q	demo	demo	我	code1	看「我」，一级简码在 Q 键。
+L2	l2-short1-Q	quiz	quiz	主	code1	换一个一级简码字「主」，打出它的简码。
+L2	l2-short1-Y	demo	demo	主	code1	看「主」，一级简码在 Y 键。
+L2	l2-short1-Y	quiz	quiz	产	code1	换一个一级简码字「产」，打出它的简码。
+L2	l2-short1-U	demo	demo	产	code1	看「产」，一级简码在 U 键。
+L2	l2-short1-U	quiz	quiz	不	code1	换一个一级简码字「不」，打出它的简码。
+L2	l2-short1-I	demo	demo	不	code1	看「不」，一级简码在 I 键。
+L2	l2-short1-I	quiz	quiz	为	code1	换一个一级简码字「为」，打出它的简码。
+L2	l2-short1-O	demo	demo	为	code1	看「为」，一级简码在 O 键。
+L2	l2-short1-O	quiz	quiz	这	code1	换一个一级简码字「这」，打出它的简码。
+L2	l2-short1-P	demo	demo	这	code1	看「这」，一级简码在 P 键。
+L2	l2-short1-P	quiz	quiz	民	code1	换一个一级简码字「民」，打出它的简码。
+L2	l2-short1-N	demo	demo	民	code1	看「民」，一级简码在 N 键。
+L2	l2-short1-N	quiz	quiz	了	code1	换一个一级简码字「了」，打出它的简码。
+L2	l2-short1-B	demo	demo	了	code1	看「了」，一级简码在 B 键。
+L2	l2-short1-B	quiz	quiz	发	code1	换一个一级简码字「发」，打出它的简码。
+L2	l2-short1-V	demo	demo	发	code1	看「发」，一级简码在 V 键。
+L2	l2-short1-V	quiz	quiz	以	code1	换一个一级简码字「以」，打出它的简码。
+L2	l2-short1-C	demo	demo	以	code1	看「以」，一级简码在 C 键。
+L2	l2-short1-C	quiz	quiz	经	code1	换一个一级简码字「经」，打出它的简码。
+L2	l2-short1-X	demo	demo	经	code1	看「经」，一级简码在 X 键。
+L2	l2-short1-X	quiz	quiz	一	code1	换一个一级简码字「一」，打出它的简码。
+L3	l3-split-1	demo	demo	明	split	先看「明」的有序根实例；按书写顺序拆根。
+L3	l3-split-1	quiz	quiz	休	split	换成「休」，先自己拆根再核对。
+L3	l3-split-2	demo	demo	章	split	先看「章」的有序根实例；按书写顺序拆根。
+L3	l3-split-2	quiz	quiz	林	split	换成「林」，先自己拆根再核对。
+L3	l3-split-3	demo	demo	安	split	先看「安」的有序根实例；按书写顺序拆根。
+L3	l3-split-3	quiz	quiz	回	split	换成「回」，先自己拆根再核对。
+L3	l3-split-4	demo	demo	好	split	先看「好」的有序根实例；按书写顺序拆根。
+L3	l3-split-4	quiz	quiz	字	split	换成「字」，先自己拆根再核对。
+L3	l3-split-5	demo	demo	是	split	先看「是」的有序根实例；按书写顺序拆根。
+L3	l3-split-5	quiz	quiz	他	split	换成「他」，先自己拆根再核对。
+L3	l3-split-6	demo	demo	我	split	先看「我」的有序根实例；按书写顺序拆根。
+L3	l3-split-6	quiz	quiz	的	split	换成「的」，先自己拆根再核对。
+L3	l3-split-7	demo	demo	就	split	先看「就」的有序根实例；按书写顺序拆根。
+L3	l3-split-7	quiz	quiz	中	split	换成「中」，先自己拆根再核对。
+L3	l3-split-8	demo	demo	你	split	先看「你」的有序根实例；按书写顺序拆根。
+L3	l3-split-8	quiz	quiz	说	split	换成「说」，先自己拆根再核对。
+L4	l4-rec-横-左右	demo	demo	但	recognition	看「但」，末笔横、左右结构，识别码是什么字母？
+L4	l4-rec-横-左右	quiz	quiz	好	recognition	换一个同格字「好」，判断末笔与结构。
+L4	l4-rec-横-上下	demo	demo	看	recognition	看「看」，末笔横、上下结构，识别码是什么字母？
+L4	l4-rec-横-上下	quiz	quiz	高	recognition	换一个同格字「高」，判断末笔与结构。
+L4	l4-rec-横-杂合	demo	demo	在	recognition	看「在」，末笔横、杂合结构，识别码是什么字母？
+L4	l4-rec-横-杂合	quiz	quiz	后	recognition	换一个同格字「后」，判断末笔与结构。
+L4	l4-rec-竖-左右	demo	demo	所	recognition	看「所」，末笔竖、左右结构，识别码是什么字母？
+L4	l4-rec-竖-左右	quiz	quiz	却	recognition	换一个同格字「却」，判断末笔与结构。
+L4	l4-rec-竖-上下	demo	demo	而	recognition	看「而」，末笔竖、上下结构，识别码是什么字母？
+L4	l4-rec-竖-上下	quiz	quiz	个	recognition	换一个同格字「个」，判断末笔与结构。
+L4	l4-rec-竖-杂合	demo	demo	年	recognition	看「年」，末笔竖、杂合结构，识别码是什么字母？
+L4	l4-rec-竖-杂合	quiz	quiz	中	recognition	换一个同格字「中」，判断末笔与结构。
+L4	l4-rec-撇-左右	demo	demo	我	recognition	看「我」，末笔撇、左右结构，识别码是什么字母？
+L4	l4-rec-撇-左右	quiz	quiz	成	recognition	换一个同格字「成」，判断末笔与结构。
+L4	l4-rec-撇-上下	demo	demo	少	recognition	看「少」，末笔撇、上下结构，识别码是什么字母？
+L4	l4-rec-撇-上下	quiz	quiz	声	recognition	换一个同格字「声」，判断末笔与结构。
+L4	l4-rec-撇-杂合	demo	demo	才	recognition	看「才」，末笔撇、杂合结构，识别码是什么字母？
+L4	l4-rec-撇-杂合	quiz	quiz	跟	recognition	换一个同格字「跟」，判断末笔与结构。
+L4	l4-rec-捺-左右	demo	demo	的	recognition	看「的」，末笔捺、左右结构，识别码是什么字母？
+L4	l4-rec-捺-左右	quiz	quiz	你	recognition	换一个同格字「你」，判断末笔与结构。
+L4	l4-rec-捺-上下	demo	demo	是	recognition	看「是」，末笔捺、上下结构，识别码是什么字母？
+L4	l4-rec-捺-上下	quiz	quiz	去	recognition	换一个同格字「去」，判断末笔与结构。
+L4	l4-rec-捺-杂合	demo	demo	来	recognition	看「来」，末笔捺、杂合结构，识别码是什么字母？
+L4	l4-rec-捺-杂合	quiz	quiz	还	recognition	换一个同格字「还」，判断末笔与结构。
+L4	l4-rec-折-左右	demo	demo	他	recognition	看「他」，末笔折、左右结构，识别码是什么字母？
+L4	l4-rec-折-左右	quiz	quiz	她	recognition	换一个同格字「她」，判断末笔与结构。
+L4	l4-rec-折-上下	demo	demo	见	recognition	看「见」，末笔折、上下结构，识别码是什么字母？
+L4	l4-rec-折-上下	quiz	quiz	号	recognition	换一个同格字「号」，判断末笔与结构。
+L4	l4-rec-折-杂合	demo	demo	起	recognition	看「起」，末笔折、杂合结构，识别码是什么字母？
+L4	l4-rec-折-杂合	quiz	quiz	万	recognition	换一个同格字「万」，判断末笔与结构。
+L4	l4-legal-short	demo	demo	明	code	「明」的完整码 JEG；JE 是合法二级简码，本题要求完整码。
+L4	l4-legal-short	quiz	quiz	安	code	打「安」的完整码；注意 PV 是合法简码。
+L5	l5-keyname-01	demo	demo	王	code	键名字「王」：连续按所在键四下，看完整码。
+L5	l5-keyname-01	quiz	quiz	土	code	换一个键名字「土」，打出完整码。
+L5	l5-keyname-02	demo	demo	土	code	键名字「土」：连续按所在键四下，看完整码。
+L5	l5-keyname-02	quiz	quiz	大	code	换一个键名字「大」，打出完整码。
+L5	l5-keyname-03	demo	demo	大	code	键名字「大」：连续按所在键四下，看完整码。
+L5	l5-keyname-03	quiz	quiz	木	code	换一个键名字「木」，打出完整码。
+L5	l5-keyname-04	demo	demo	木	code	键名字「木」：连续按所在键四下，看完整码。
+L5	l5-keyname-04	quiz	quiz	工	code	换一个键名字「工」，打出完整码。
+L5	l5-keyname-05	demo	demo	工	code	键名字「工」：连续按所在键四下，看完整码。
+L5	l5-keyname-05	quiz	quiz	目	code	换一个键名字「目」，打出完整码。
+L5	l5-keyname-06	demo	demo	目	code	键名字「目」：连续按所在键四下，看完整码。
+L5	l5-keyname-06	quiz	quiz	日	code	换一个键名字「日」，打出完整码。
+L5	l5-keyname-07	demo	demo	日	code	键名字「日」：连续按所在键四下，看完整码。
+L5	l5-keyname-07	quiz	quiz	口	code	换一个键名字「口」，打出完整码。
+L5	l5-keyname-08	demo	demo	口	code	键名字「口」：连续按所在键四下，看完整码。
+L5	l5-keyname-08	quiz	quiz	田	code	换一个键名字「田」，打出完整码。
+L5	l5-keyname-09	demo	demo	田	code	键名字「田」：连续按所在键四下，看完整码。
+L5	l5-keyname-09	quiz	quiz	山	code	换一个键名字「山」，打出完整码。
+L5	l5-keyname-10	demo	demo	山	code	键名字「山」：连续按所在键四下，看完整码。
+L5	l5-keyname-10	quiz	quiz	禾	code	换一个键名字「禾」，打出完整码。
+L5	l5-keyname-11	demo	demo	禾	code	键名字「禾」：连续按所在键四下，看完整码。
+L5	l5-keyname-11	quiz	quiz	白	code	换一个键名字「白」，打出完整码。
+L5	l5-keyname-12	demo	demo	白	code	键名字「白」：连续按所在键四下，看完整码。
+L5	l5-keyname-12	quiz	quiz	月	code	换一个键名字「月」，打出完整码。
+L5	l5-keyname-13	demo	demo	月	code	键名字「月」：连续按所在键四下，看完整码。
+L5	l5-keyname-13	quiz	quiz	人	code	换一个键名字「人」，打出完整码。
+L5	l5-keyname-14	demo	demo	人	code	键名字「人」：连续按所在键四下，看完整码。
+L5	l5-keyname-14	quiz	quiz	金	code	换一个键名字「金」，打出完整码。
+L5	l5-keyname-15	demo	demo	金	code	键名字「金」：连续按所在键四下，看完整码。
+L5	l5-keyname-15	quiz	quiz	言	code	换一个键名字「言」，打出完整码。
+L5	l5-keyname-16	demo	demo	言	code	键名字「言」：连续按所在键四下，看完整码。
+L5	l5-keyname-16	quiz	quiz	立	code	换一个键名字「立」，打出完整码。
+L5	l5-keyname-17	demo	demo	立	code	键名字「立」：连续按所在键四下，看完整码。
+L5	l5-keyname-17	quiz	quiz	水	code	换一个键名字「水」，打出完整码。
+L5	l5-keyname-18	demo	demo	水	code	键名字「水」：连续按所在键四下，看完整码。
+L5	l5-keyname-18	quiz	quiz	火	code	换一个键名字「火」，打出完整码。
+L5	l5-keyname-19	demo	demo	火	code	键名字「火」：连续按所在键四下，看完整码。
+L5	l5-keyname-19	quiz	quiz	之	code	换一个键名字「之」，打出完整码。
+L5	l5-keyname-20	demo	demo	之	code	键名字「之」：连续按所在键四下，看完整码。
+L5	l5-keyname-20	quiz	quiz	已	code	换一个键名字「已」，打出完整码。
+L5	l5-keyname-21	demo	demo	已	code	键名字「已」：连续按所在键四下，看完整码。
+L5	l5-keyname-21	quiz	quiz	子	code	换一个键名字「子」，打出完整码。
+L5	l5-keyname-22	demo	demo	子	code	键名字「子」：连续按所在键四下，看完整码。
+L5	l5-keyname-22	quiz	quiz	女	code	换一个键名字「女」，打出完整码。
+L5	l5-keyname-23	demo	demo	女	code	键名字「女」：连续按所在键四下，看完整码。
+L5	l5-keyname-23	quiz	quiz	又	code	换一个键名字「又」，打出完整码。
+L5	l5-keyname-24	demo	demo	又	code	键名字「又」：连续按所在键四下，看完整码。
+L5	l5-keyname-24	quiz	quiz	纟	code	换一个键名字「纟」，打出完整码。
+L5	l5-keyname-25	demo	demo	纟	code	键名字「纟」：连续按所在键四下，看完整码。
+L5	l5-keyname-25	quiz	quiz	王	code	换一个键名字「王」，打出完整码。
+L5	l5-root-01	demo	demo	了	code	成字字根「了」按规则取码，看完整码。
+L5	l5-root-01	quiz	quiz	也	code	换一个成字字根「也」，打出完整码。
+L5	l5-root-02	demo	demo	上	code	成字字根「上」按规则取码，看完整码。
+L5	l5-root-02	quiz	quiz	一	code	换一个成字字根「一」，打出完整码。
+L5	l5-root-03	demo	demo	由	code	成字字根「由」按规则取码，看完整码。
+L5	l5-root-03	quiz	quiz	用	code	换一个成字字根「用」，打出完整码。
+L5	l5-root-04	demo	demo	小	code	成字字根「小」按规则取码，看完整码。
+L5	l5-root-04	quiz	quiz	三	code	换一个成字字根「三」，打出完整码。
+L5	l5-root-05	demo	demo	门	code	成字字根「门」按规则取码，看完整码。
+L5	l5-root-05	quiz	quiz	米	code	换一个成字字根「米」，打出完整码。
+L5	l5-root-06	demo	demo	手	code	成字字根「手」按规则取码，看完整码。
+L5	l5-root-06	quiz	quiz	二	code	换一个成字字根「二」，打出完整码。
+L5	l5-root-07	demo	demo	心	code	成字字根「心」按规则取码，看完整码。
+L5	l5-root-07	quiz	quiz	马	code	换一个成字字根「马」，打出完整码。
+L5	l5-root-08	demo	demo	干	code	成字字根「干」按规则取码，看完整码。
+L5	l5-root-08	quiz	quiz	四	code	换一个成字字根「四」，打出完整码。
+L5	l5-root-09	demo	demo	西	code	成字字根「西」按规则取码，看完整码。
+L5	l5-root-09	quiz	quiz	五	code	换一个成字字根「五」，打出完整码。
+L5	l5-root-10	demo	demo	儿	code	成字字根「儿」按规则取码，看完整码。
+L5	l5-root-10	quiz	quiz	早	code	换一个成字字根「早」，打出完整码。
+L5	l5-root-11	demo	demo	方	code	成字字根「方」按规则取码，看完整码。
+L5	l5-root-11	quiz	quiz	石	code	换一个成字字根「石」，打出完整码。
+L5	l5-root-12	demo	demo	力	code	成字字根「力」按规则取码，看完整码。
+L5	l5-root-12	quiz	quiz	文	code	换一个成字字根「文」，打出完整码。
+L5	l5-root-13	demo	demo	车	code	成字字根「车」按规则取码，看完整码。
+L5	l5-root-13	quiz	quiz	刀	code	换一个成字字根「刀」，打出完整码。
+L5	l5-root-14	demo	demo	古	code	成字字根「古」按规则取码，看完整码。
+L5	l5-root-14	quiz	quiz	六	code	换一个成字字根「六」，打出完整码。
+L5	l5-root-15	demo	demo	几	code	成字字根「几」按规则取码，看完整码。
+L5	l5-root-15	quiz	quiz	九	code	换一个成字字根「九」，打出完整码。
+L5	l5-root-16	demo	demo	十	code	成字字根「十」按规则取码，看完整码。
+L5	l5-root-16	quiz	quiz	七	code	换一个成字字根「七」，打出完整码。
+L5	l5-root-17	demo	demo	八	code	成字字根「八」按规则取码，看完整码。
+L5	l5-root-17	quiz	quiz	厂	code	换一个成字字根「厂」，打出完整码。
+L5	l5-root-18	demo	demo	乃	code	成字字根「乃」按规则取码，看完整码。
+L5	l5-root-18	quiz	quiz	巴	code	换一个成字字根「巴」，打出完整码。
+L5	l5-root-19	demo	demo	甲	code	成字字根「甲」按规则取码，看完整码。
+L5	l5-root-19	quiz	quiz	广	code	换一个成字字根「广」，打出完整码。
+L5	l5-root-20	demo	demo	雨	code	成字字根「雨」按规则取码，看完整码。
+L5	l5-root-20	quiz	quiz	耳	code	换一个成字字根「耳」，打出完整码。
+L5	l5-root-21	demo	demo	竹	code	成字字根「竹」按规则取码，看完整码。
+L5	l5-root-21	quiz	quiz	丁	code	换一个成字字根「丁」，打出完整码。
+L5	l5-root-22	demo	demo	止	code	成字字根「止」按规则取码，看完整码。
+L5	l5-root-22	quiz	quiz	虫	code	换一个成字字根「虫」，打出完整码。
+L5	l5-root-23	demo	demo	母	code	成字字根「母」按规则取码，看完整码。
+L5	l5-root-23	quiz	quiz	尸	code	换一个成字字根「尸」，打出完整码。
+L5	l5-root-24	demo	demo	士	code	成字字根「士」按规则取码，看完整码。
+L5	l5-root-24	quiz	quiz	己	code	换一个成字字根「己」，打出完整码。
+L5	l5-root-25	demo	demo	川	code	成字字根「川」按规则取码，看完整码。
+L5	l5-root-25	quiz	quiz	羽	code	换一个成字字根「羽」，打出完整码。
+L5	l5-root-26	demo	demo	弓	code	成字字根「弓」按规则取码，看完整码。
+L5	l5-root-26	quiz	quiz	乙	code	换一个成字字根「乙」，打出完整码。
+L5	l5-root-27	demo	demo	寸	code	成字字根「寸」按规则取码，看完整码。
+L5	l5-root-27	quiz	quiz	贝	code	换一个成字字根「贝」，打出完整码。
+L5	l5-root-28	demo	demo	卜	code	成字字根「卜」按规则取码，看完整码。
+L5	l5-root-28	quiz	quiz	斤	code	换一个成字字根「斤」，打出完整码。
+L5	l5-root-29	demo	demo	犬	code	成字字根「犬」按规则取码，看完整码。
+L5	l5-root-29	quiz	quiz	辛	code	换一个成字字根「辛」，打出完整码。
+L5	l5-root-30	demo	demo	夕	code	成字字根「夕」按规则取码，看完整码。
+L5	l5-root-30	quiz	quiz	戈	code	换一个成字字根「戈」，打出完整码。
+L5	l5-root-31	demo	demo	巳	code	成字字根「巳」按规则取码，看完整码。
+L5	l5-root-31	quiz	quiz	宀	code	换一个成字字根「宀」，打出完整码。
+L5	l5-root-32	demo	demo	臼	code	成字字根「臼」按规则取码，看完整码。
+L5	l5-root-32	quiz	quiz	丨	code	换一个成字字根「丨」，打出完整码。
+L5	l5-root-33	demo	demo	夂	code	成字字根「夂」按规则取码，看完整码。
+L5	l5-root-33	quiz	quiz	豕	code	换一个成字字根「豕」，打出完整码。
+L5	l5-root-34	demo	demo	丶	code	成字字根「丶」按规则取码，看完整码。
+L5	l5-root-34	quiz	quiz	皿	code	换一个成字字根「皿」，打出完整码。
+L5	l5-root-35	demo	demo	扌	code	成字字根「扌」按规则取码，看完整码。
+L5	l5-root-35	quiz	quiz	廾	code	换一个成字字根「廾」，打出完整码。
+L5	l5-root-36	demo	demo	廿	code	成字字根「廿」按规则取码，看完整码。
+L5	l5-root-36	quiz	quiz	丿	code	换一个成字字根「丿」，打出完整码。
+L5	l5-root-37	demo	demo	彐	code	成字字根「彐」按规则取码，看完整码。
+L5	l5-root-37	quiz	quiz	彡	code	换一个成字字根「彡」，打出完整码。
+L5	l5-special-fang	demo	demo	方	code	「方」是单列特例 YYGN：先看它的完整码。
+L5	l5-special-fang	quiz	quiz	书	code	换一个特例/成字字根「书」，核对完整码。
+L5	l5-four-roots	demo	demo	照	code	四根取齐「照」JVKO：按第一、二、三、四根取码。
+L5	l5-four-roots	quiz	quiz	就	code	换一个四根字，打出完整码。
+L5	l5-key-vs-code	demo	demo	木	root_key	木在 S 键：先分清字根键位。
+L5	l5-key-vs-code	quiz	quiz	书	code	换成「书」：这次问的是完整码，不是只找键。
+L6	l6-phrase-2	demo	demo	学习	phrase	两字 2+2：学习 IPNU；明天 JE+GD。
+L6	l6-phrase-2	quiz	quiz	明天	phrase	换一个词「明天」，先试整词再确认文字。
+L6	l6-phrase-3	demo	demo	计算机	phrase	三字 1+1+2：计算机 Y+T+SM。
+L6	l6-phrase-3	quiz	quiz	天安门	phrase	换一个三字词「天安门」，前两字首码、末字前两码。
+L6	l6-phrase-4	demo	demo	工作计划	phrase	四字各取首码：工作计划 A+W+Y+A。
+L6	l6-phrase-4	quiz	quiz	人民政府	phrase	换一个四字词「人民政府」，各取首码。
+L6	l6-same-code	demo	demo	中路	phrase	同码 khkh：看候选文字选「中路」，不背数字位。
+L6	l6-same-code	quiz	quiz	踌躇	phrase	再看同码另一个词「踌躇」，按文字确认。
+L7	l7-sentence-ming	demo	demo	明天记得早起。	trial	整句跟打：保留标点，只看文字是否一致。
+L7	l7-sentence-ming	quiz	trial	明天上午有一个会议。	trial	换一个含「明天」的整句，先看文字再核对。
+L7	l7-fragment-ming	demo	demo	明天	trial	先练已核验词片段「明天」，不按任意位置截句。
+L7	l7-fragment-ming	quiz	trial	学习	trial	换一个已核验词片段「学习」，再试整句。
+placement	placement-p1	quiz	choice	回	split	「回」的外框用哪个字根，根序是什么？
+placement	placement-p2	quiz	choice	好	split	「好」的有序字根是哪两个？
+placement	placement-p3	quiz	choice	明	recognition	「明」的末码（识别码）是什么字母？
+placement	placement-p4	quiz	choice	学习	phrase	「学习」的词组码是哪四个字母？
+placement	placement-p5	quiz	choice	明天	repair	短语「明天记得早起。」的原文是哪一个？

@@ -32,6 +32,7 @@ class WubiLearningTests(unittest.TestCase):
             # 词组题库（ADR-334）读随包码表
             shutil.copyfile(ROOT / "data/generated/wubi86-core.tsv", resources / "wubi86-core.tsv")
             shutil.copyfile(ROOT / "data/lessons/first-lesson-v1.tsv", resources / "first-lesson-v1.tsv")
+            shutil.copyfile(ROOT / "data/lessons/course-v1.tsv", resources / "course-v1.tsv")
             shutil.copyfile(ROOT / "data/generated/pinyin-chars.tsv", resources / "pinyin-chars.tsv")
             shutil.copyfile(ROOT / "data/generated/pinyin-core.tsv", resources / "pinyin-core.tsv")
             # 三级简码题库（ADR-345/361）读随包权威表
@@ -60,6 +61,52 @@ class WubiLearningTests(unittest.TestCase):
                 self.assertNotIn("Unable to simultaneously satisfy constraints", result.stderr)
             self.assertIn("PASS wubi-learning", result.stdout)
 
+
+    def test_m2_course_generator(self):
+        """课程生成器可复现、覆盖齐全、留出样本不进入 L3–L5 例题。"""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("m2_course", ROOT / "tools/build-m2-course.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        text, count, gaps = module.build_rows()
+        self.assertEqual((ROOT / "data/lessons/course-v1.tsv").read_text(encoding="utf-8"), text)
+        self.assertGreater(count, 200)
+        self.assertGreaterEqual(gaps, 1)
+        rows = [line.split("\t") for line in text.splitlines() if line and not line.startswith("#")]
+        held = module.load_holdout()
+        self.assertEqual({r[0] for r in rows if r[0] in {"L1", "L2", "L3", "L4", "L5", "L6", "L7"}},
+                         {"L1", "L2", "L3", "L4", "L5", "L6", "L7"})
+        # L6/L7 预排目标与 D28 盲测词/句分开，生产代码不引用盲测编号。
+        self.assertTrue(any(r[0] == "L6" and r[4] == "学习" for r in rows))
+        self.assertTrue(any(r[0] == "L6" and r[4] == "计算机" for r in rows))
+        self.assertTrue(any(r[0] == "L7" and "明天" in r[4] for r in rows))
+        production = (ROOT / "platforms/macos/Sources/Practice.swift").read_text(encoding="utf-8")
+        self.assertNotIn("transfer-samples", production)
+        self.assertNotIn("m1-holdout", production)
+        # 每个非定位组：示范与换例不同，且组内目标数 <=5。
+        groups = {}
+        for r in rows:
+            groups.setdefault((r[0], r[1]), []).append(r)
+        for (unit, gid), members in groups.items():
+            self.assertLessEqual(len({m[4] for m in members}), 5, gid)
+            if unit.startswith("L"):
+                steps = {m[2] for m in members}
+                if "demo" in steps:
+                    self.assertIn("quiz", steps, gid)
+                    demo = [m[4] for m in members if m[2] == "demo"]
+                    quiz = [m[4] for m in members if m[2] == "quiz"]
+                    self.assertTrue(set(demo).isdisjoint(quiz), gid)
+        # 必需枚举覆盖。
+        self.assertEqual(len({r[4] for r in rows if r[1].startswith("l1-key-") and r[2] == "demo"}), 25)
+        self.assertEqual(len({r[4] for r in rows if r[1].startswith("l2-short1-") and r[2] == "demo"}), 25)
+        self.assertEqual(len({r[1] for r in rows if r[1].startswith("l4-rec-")}), 15)
+        self.assertEqual(len({r[4] for r in rows if r[1].startswith("l5-keyname-") and r[2] == "demo"}), 25)
+        # 留出排除：L3–L5 的例题不引用 D28 迁移样本中的目标字。
+        for r in rows:
+            if r[0] in {"L3", "L4", "L5"}:
+                self.assertNotIn(r[4], held, f"{r[0]} {r[1]} {r[4]}")
+        # 缺口明示，不静默造题。
+        self.assertTrue(any("multi-roots" in line for line in text.splitlines() if line.startswith("# gap ")))
 
 if __name__ == "__main__":
     unittest.main()

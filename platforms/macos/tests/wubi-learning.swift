@@ -1663,3 +1663,377 @@ do {
     try? FileManager.default.removeItem(at: specRoot)
 }
 print("PASS practice-specify-weak: policy sources, duplicate weak once, single-char specify, short/full choice, discard uncommitted")
+
+// T-LOOP-15 / ADR-485：拆根题、重复根、口/囗、错因反馈与拆根会话。
+do {
+    let layout = KeyRootLayout.load()
+    // 林重复根按实例与字形顺序判等，干扰项取同区不同形且不在答案中的首个根。
+    guard let lin = SplitQuestion.make(for: "林", layout: layout) else { fatalError("林可拆根") }
+    require(lin.roots.map(\.glyph) == ["木", "木"] && lin.roots.allSatisfy { $0.key == "S" }, "林两个木实例")
+    require(lin.distractor == "王" && lin.tiles == ["木", "木", "王"], "林干扰项与瓦片")
+    require(lin.hiddenAccessibilityLabel.contains("林")
+        && !lin.hiddenAccessibilityLabel.contains("木")
+        && !lin.hiddenAccessibilityLabel.contains("S"), "首答遮挡根与键")
+    require(lin.tileAccessibilityLabels.count == 3 && lin.tileAccessibilityLabels[0].contains("字根 木"), "字根 VoiceOver 标签")
+    let linSession = SplitPracticeSession(question: lin)
+    _ = linSession.select(tileIndex: 0)
+    require(linSession.selectedGlyphs == ["木"], "选第一个木")
+    _ = linSession.select(tileIndex: 0)
+    require(linSession.selectedGlyphs == ["木"], "同实例不可重复选")
+    linSession.undo()
+    require(linSession.selectedGlyphs.isEmpty, "撤销")
+    _ = linSession.select(tileIndex: 0)
+    guard let linFeedback = linSession.select(tileIndex: 1) else { fatalError("林完整提交") }
+    require(linFeedback.correct && linSession.revealed && linSession.attempts == 1, "重复木两个实例正确")
+    require(linSession.accessibilityLabel.contains("木，键 S"), "揭晓后 VoiceOver 有核验根键")
+    // 口/囗：回的外框是囗，里面是口；先选口给出包围外框线索，核验答案分开列根与键。
+    guard let hui = SplitQuestion.make(for: "回", layout: layout) else { fatalError("回可拆根") }
+    require(hui.roots.map(\.glyph) == ["囗", "口"], "回含囗与口")
+    require(hui.distractor == "目", "回干扰项取同区首个非答案根")
+    let huiSession = SplitPracticeSession(question: hui)
+    _ = huiSession.select(tileIndex: 1)
+    guard let wrongFirst = huiSession.select(tileIndex: 2) else { fatalError("回选口") }
+    require(wrongFirst.correct == false && wrongFirst.firstDifference == 0, "回收口首差异第1位")
+    let huiWrong = SplitTraining.feedback(for: hui, selected: ["口", "囗"])
+    require(huiWrong.clue.contains("包围外框") && !huiWrong.clue.contains("L"),
+            "口/囗先给辨识线索不直接泄答案")
+    require(huiWrong.verification.contains("根序 囗:L 口:K"), "回根序核验")
+    // 首答遮挡、错后重试保留首答、跳过、回看不重写首答。
+    guard let ming = SplitQuestion.make(for: "明", layout: layout) else { fatalError("明可拆根") }
+    let session = SplitPracticeSession(question: ming)
+    require(session.isFirstAnswerHidden && !session.accessibilityLabel.contains("日")
+        && !session.accessibilityLabel.contains("J") && !session.accessibilityLabel.contains("G"),
+        "明首答遮挡根键码")
+    _ = session.select(tileIndex: 2) // 干扰项目
+    guard let wrongA = session.select(tileIndex: 0) else { fatalError("明首错提交") }
+    require(wrongA.correct == false && wrongA.firstDifference == 0, "明首错第1根")
+    require(session.firstAnswer == ["目", "日"] && session.wrong && !session.revealed, "首错只记不揭答")
+    require(session.accessibilityLabel == ming.hiddenAccessibilityLabel, "首错仍未泄答案")
+    session.retry()
+    require(session.selectedGlyphs.isEmpty && session.firstAnswer == ["目", "日"] && session.attempts == 1, "重试保留首答")
+    _ = session.select(tileIndex: 0)
+    guard let correctA = session.select(tileIndex: 1) else { fatalError("明重试完成") }
+    require(correctA.correct && session.revealed && session.attempts == 2, "重试完成独立记录")
+    require(session.review(at: 0)?.wrong == true && session.review(at: 1)?.wrong == false, "回看历史快照")
+    require(session.firstAnswer == ["目", "日"], "回看/重试不冲销首错")
+    let skippable = SplitPracticeSession(question: ming)
+    _ = skippable.select(tileIndex: 0)
+    skippable.skip()
+    require(skippable.skipped && skippable.review(at: 0)?.skipped == true, "跳过记录")
+    require(skippable.select(tileIndex: 1) == nil, "跳过后不再选择")
+    // 明 JEF：识别码末笔横对、结构错；合法简码 JE 与完整码 JEG 分开。
+    guard let jef = PracticeDiagnosis.codeFeedback(char: "明", input: "JEF") else { fatalError("明全码资料") }
+    require(jef.status == .wrong && jef.firstDifference == 2, "JEF 首差异第3位")
+    require(jef.clue.contains("末笔横") && jef.clue.contains("结构"), "JEF 先给末笔/结构线索")
+    require(jef.verification.contains("根序 日:J 月:E")
+        && jef.verification.contains("完整码 JEG")
+        && jef.verification.contains("识别码 G（横·左右）")
+        && jef.verification.contains("合法简码 JE"), "明核验答案含根序/识别码/合法简码")
+    require(jef.legalAlternatives == ["JEG", "JE"], "明合法替代码")
+    guard let mingFull = PracticeDiagnosis.codeFeedback(char: "明", input: "jeg") else { fatalError("明全码") }
+    require(mingFull.status == .correct, "明 JEG 正确")
+    guard let mingShort = PracticeDiagnosis.codeFeedback(char: "明", input: "je") else { fatalError("明简码") }
+    require(mingShort.status == .legalShort("JE"), "全码题输入合法简码单独识别")
+    require(mingShort.clue.contains("合法二级简码") && mingShort.clue.contains("再补 1 位"), "合法简码给补码线索")
+    // 安 PVF：输入 PVG 则是末笔横对、上下/左右错。
+    guard let ang = PracticeDiagnosis.codeFeedback(char: "安", input: "PVG") else { fatalError("安全码") }
+    require(ang.status == .wrong && ang.clue.contains("末笔横") && ang.clue.contains("结构"), "安 PVG 线索")
+    require(ang.verification.contains("根序 宀:P 女:V")
+        && ang.verification.contains("识别码 F（横·上下）")
+        && ang.verification.contains("合法简码 PV"), "安核验答案")
+    guard let anFull = PracticeDiagnosis.codeFeedback(char: "安", input: "pvf") else { fatalError("安全码") }
+    require(anFull.status == .correct, "安 PVF 正确")
+    // 同形多键：答案键取逐字记录，布局重复字形不被拿来猜键。
+    var duplicateEntries = layout.entries
+    if let q = duplicateEntries[Character("Q")] {
+        duplicateEntries[Character("Q")] = KeyRootLayout.Entry(
+            keyName: q.keyName, zone: q.zone, position: q.position,
+            roots: q.roots + ["月"], mnemonic: q.mnemonic)
+        let duplicateLayout = KeyRootLayout(schemeID: "test", displayName: "dup",
+                                            rows: layout.rows, entries: duplicateEntries)
+        require(SplitQuestion.rootKey(for: "月", hintRoots: [SplitRootInstance(glyph: "月", key: "E")],
+                                      layout: duplicateLayout) == "E", "同形多键取逐字记录键")
+        require(SplitQuestion.rootKey(for: "月", hintRoots: [], layout: duplicateLayout) == nil, "同形多键不猜键")
+    }
+    // partial 与资料缺失：partial 不猜根序，缺失字不造码。
+    require(SplitQuestion.make(for: "璺", layout: layout) == nil, "partial 不出拆根题")
+    require(SplitTraining.availabilityMessage(for: "璺") == SplitTraining.partialMessage, "partial 说明资料不全")
+    require(SplitQuestion.make(for: "𠀀", layout: layout) == nil, "缺失字不出拆根题")
+    require(SplitTraining.availabilityMessage(for: "𠀀") == SplitTraining.missingMessage, "缺失字说明无核验拆法")
+    // 识别码反馈与词码贡献反馈（先线索后核验）。
+    if let hint = LearningHints.hint(for: "安"), let rec = hint.recognition {
+        let recWrong = PracticeDiagnosis.recognitionFeedback(stroke: "横", structure: "左右", expected: rec)
+        require(!recWrong.correct && recWrong.clue.contains("末笔横对了"), "识别码只给一步线索")
+        let recRight = PracticeDiagnosis.recognitionFeedback(stroke: "横", structure: "上下", expected: rec)
+        require(recRight.correct, "识别码正确")
+    }
+    let phraseWrong = PracticeDiagnosis.phraseFeedback(word: "计算机", expectedCode: "YTSM", input: "YTSN")
+    require(!phraseWrong.correct && phraseWrong.firstDifference == 3
+        && phraseWrong.clue.contains("机"), "词码贡献定位到机")
+    require(phraseWrong.verification.contains("计 Y") && phraseWrong.verification.contains("机 SM"), "词码贡献核验")
+    require(PracticeDiagnosis.codeFeedback(char: "𠀀", input: "XXXX") == nil, "缺资料不造反馈")
+}
+print("PASS practice-split-feedback: 林 duplicate, 口/囗, 明 JEF, 安 PVF, legal shorts, duplicate keys, partial/missing, clues→verification, session undo/retry/skip/review/VoiceOver")
+
+// T-LOOP-16 / ADR-486：L1–L5 课程、定位题与生成资料覆盖。
+do {
+    guard let course = LessonCourse.load() else { fatalError("课程资料可加载") }
+    require(LessonCourse.units.allSatisfy { !course.groups(for: $0).isEmpty }, "L1–L5 均有课程组")
+    require(course.coverageSummary.contains("L1 键 25/25")
+        && course.coverageSummary.contains("L2 一级简码 25/25")
+        && course.coverageSummary.contains("L4 识别码格 15/15")
+        && course.coverageSummary.contains("L5 键名字 25/25"), "覆盖计数：\(course.coverageSummary)")
+    require(course.gaps.contains { $0.contains("multi-roots") }, "多根缺口明示")
+    // 所有非定位组均可构建会话步骤；每组不超过 5 个不同目标；有示范必有不同换例。
+    for group in course.groups where group.unit.hasPrefix("L") {
+        require(Set(group.rows.map(\.ref)).count <= 5, "组题上限 \(group.id)")
+        let steps = course.steps(for: group)
+        require(steps != nil && steps!.count == group.rows.count, "步骤可解析 \(group.id)")
+        let demos = Set(group.rows.filter { $0.step == "demo" }.map(\.ref))
+        let quizzes = Set(group.rows.filter { $0.step == "quiz" }.map(\.ref))
+        if !demos.isEmpty {
+            require(!quizzes.isEmpty && demos.isDisjoint(with: quizzes), "示范与换例不同 \(group.id)")
+        }
+        for step in steps! {
+            require(!step.answer.isEmpty, "答案非空 \(group.id):\(step.target)")
+        }
+    }
+    // L1：25 键 + 口/囗；Z 不是字根。
+    let l1Keys = course.groups.filter { $0.id.hasPrefix("l1-key-") }
+    require(l1Keys.count == 25 && !l1Keys.contains { $0.id == "l1-key-Z" }, "25 键排除 Z")
+    require(course.groups.contains { $0.id == "l1-contrast"
+        && $0.rows.contains { $0.ref == "口" } && $0.rows.contains { $0.ref == "囗" } }, "口/囗对比")
+    for group in l1Keys {
+        let steps = course.steps(for: group)!
+        require(steps.count == 2 && steps[0].answer.count == 1 && steps[1].answer.count == 1, "键位答案 1 位")
+    }
+    // L2：25 个一级简码槽、答案来自 B0 而不是全码首字母猜测。
+    let l2Groups = course.groups.filter { $0.id.hasPrefix("l2-short1-") }
+    require(l2Groups.count == 25, "25 个一级简码组")
+    var l2Chars = Set<String>()
+    for group in l2Groups {
+        for step in course.steps(for: group)! {
+            l2Chars.insert(step.target)
+            require(LearningHints.hint(for: step.target)?.short1?.lowercased() == step.answer,
+                    "一级简码来自槽位 \(step.target)")
+        }
+    }
+    require(l2Chars.count == 25, "覆盖 25 个一级简码字")
+    // L3：拆根题依次可构建，priority 林/明/回/好等可按根序作答。
+    let l3 = course.groups.filter { $0.unit == "L3" }
+    require(l3.count >= 2, "L3 有示范与换例组")
+    for group in l3 {
+        for row in group.rows {
+            require(SplitQuestion.make(for: row.ref, layout: KeyRootLayout.load()) != nil,
+                    "L3 拆根可核验 \(row.ref)")
+        }
+    }
+    // L4：5×3 识别码格全部覆盖，题面识别码与答案字母一致；全码合法简码对比。
+    let l4Rec = course.groups.filter { $0.id.hasPrefix("l4-rec-") }
+    require(l4Rec.count == 15, "15 个末笔结构格")
+    for group in l4Rec {
+        for step in course.steps(for: group)! {
+            guard let rec = LearningHints.hint(for: step.target)?.recognition else { fatalError("识别码资料") }
+            require(step.answer == rec.letter.lowercased(), "识别码答案 \(step.target)")
+        }
+    }
+    let legalShort = course.steps(for: course.groups.first { $0.id == "l4-legal-short" }!)!
+    require(legalShort.first { $0.target == "明" }?.answer == "jeg"
+        && legalShort.first { $0.target == "安" }?.answer == "pvf", "全码合法简码对比")
+    // L5：键名字 25、成字字根、特例方、四根照、木键位 vs 全码。
+    let l5KeyNames = course.groups.filter { $0.id.hasPrefix("l5-keyname-") }
+    var keyNames = Set<String>()
+    for group in l5KeyNames {
+        for step in course.steps(for: group)! {
+            keyNames.insert(step.target)
+            require(step.answer == LearningHints.hint(for: step.target)?.code?.lowercased(), "键名字全码")
+        }
+    }
+    require(keyNames.count == 25, "键名字覆盖 25")
+    let fang = course.groups.first { $0.id == "l5-special-fang" }
+    require(fang != nil && course.steps(for: fang!)!.contains { $0.target == "方" && $0.answer == "yygn" },
+            "方 YYGN 特例")
+    let four = course.groups.first { $0.id == "l5-four-roots" }
+    require(four != nil && course.steps(for: four!)!.contains { $0.target == "照" && $0.answer == "jvko" },
+            "照 JVKO 四根")
+    let keyVsCode = course.steps(for: course.groups.first { $0.id == "l5-key-vs-code" }!)!
+    require(keyVsCode.contains { $0.target == "木" && $0.capability == "root_key" && $0.answer == "s" }
+        && keyVsCode.contains { $0.target == "书" && $0.capability == "code" && $0.answer == "nnhy" },
+        "木键位与书全码区分")
+    // 逐课复用 08 会话：L1 组可完整作答并结算一次。
+    let l1Steps = course.steps(for: course.firstGroup(for: "L1")!)!
+    var l1Finished = 0
+    let l1Session = FirstLessonSession(steps: l1Steps, receiver: { event in
+        if case .finished = event { l1Finished += 1 }
+    })
+    l1Session?.start()
+    require(l1Session?.currentStep?.kind == .quiz, "L1 示范后进入换例")
+    if let answer = l1Session?.currentStep?.answer {
+        require(l1Session?.submit(answer) == true, "L1 换例首答正确")
+    }
+    let l1Settlement = l1Session?.finish()
+    require(l1Settlement?.soloCount == 1 && l1Finished == 1, "课程复用首答结算")
+    // 按需加载：只构建请求组，损坏/缺组资料保留专项入口（不擅自回退样本）。
+    require(LessonCourse.parse(tsv: "bad\tline") == nil, "损坏资料不解析")
+    require(LessonCourse.parse(tsv: "") == nil, "空资料保留专项")
+    PracticeWindow.shared.prepareForTesting(progressURL: stagedDir.appendingPathComponent("course-missing.tsv"))
+    PracticeWindow.shared.enterCourseForTesting("L9")
+    require(!PracticeWindow.shared.isLessonModeForTesting, "缺课程组不进入短课")
+    PracticeWindow.shared.enterCourseForTesting("L1")
+    require(PracticeWindow.shared.isLessonModeForTesting, "可选 L1 课程进入短课")
+    PracticeWindow.shared.leaveCourseForTesting()
+    require(!PracticeWindow.shared.isLessonModeForTesting, "课程返回专项")
+    // §2 五项定位题：只建议首个失误对应单位，全部正确去 L7，不保存等级。
+    let placement = LessonPlacement.questions(course: course)
+    require(placement.count == 5, "5 项定位题")
+    require(placement.map(\.unit) == ["L1", "L3", "L4", "L6", "L7"], "定位映射")
+    require(placement[0].answer == "囗口" && placement[0].options.contains(placement[0].answer)
+        && placement[0].options.count == 2, "口/囗定位正确项")
+    require(placement[1].answer == "女子", "好拆根定位")
+    require(placement[2].answer == "g", "明末码定位")
+    require(placement[3].answer == "ipnu", "学习取码定位")
+    require(placement[4].answer == "明天记得早起。", "短语纠错定位")
+    require(LessonPlacement.recommend(answers: [:]) == "L0", "无进度从 L0")
+    require(LessonPlacement.recommend(answers: ["p1": false]) == "L1", "首错口/囗建议 L1")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": false]) == "L3", "首错拆根建议 L3")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": true, "p3": false]) == "L4", "首错末码建议 L4")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": true, "p3": true, "p4": false]) == "L6",
+            "首错词码建议 L6")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": true, "p3": true, "p4": true, "p5": false]) == "L7",
+            "首错短语建议 L7")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": true, "p3": true, "p4": true, "p5": true]) == "L7",
+            "全部答对去 L7")
+}
+print("PASS practice-course: L1–L5 coverage, groups<=5, demo≠quiz, split/recognition/word validation, placement recommend, course session, missing data fallback")
+
+// T-LOOP-17 / ADR-487：词组贡献、同码、翻页/取消/逐字/拼音重试、短句迁移与回去写字。
+do {
+    // 二三四字贡献核对核心词表。
+    let learn = PhraseTraining.verify(word: "学习")
+    require(learn?.code == "ipnu" && learn?.contributions.map { "\($0.glyph)\($0.code)" } == ["学IP", "习NU"],
+            "学习 IPNU 贡献")
+    let computer = PhraseTraining.verify(word: "计算机")
+    require(computer?.code == "ytsm"
+        && computer?.contributions.map { "\($0.glyph)\($0.code)" } == ["计Y", "算T", "机SM"],
+        "计算机 YTSM 贡献")
+    let plan = PhraseTraining.verify(word: "工作计划")
+    require(plan?.code == "awya"
+        && plan?.contributions.map { "\($0.glyph)\($0.code)" } == ["工A", "作W", "计Y", "划A"],
+        "工作计划 AWYA 贡献")
+    require(PhraseTraining.verify(word: "中") == nil && PhraseTraining.verify(word: "不存在") == nil,
+            "非 2–4 字或未核验词不造贡献")
+    let zhognlu = PhraseTraining.verify(word: "中路")
+    let chouchu = PhraseTraining.verify(word: "踌躇")
+    require(zhognlu?.code == "khkh" && chouchu?.code == "khkh", "同码中路/踌躇 khkh 经核验")
+    // 课程 L6/L7 复用首课会话，答案与核心词表一致。
+    guard let course17 = LessonCourse.load() else { fatalError("课程资料") }
+    let l6Groups = course17.groups(for: "L6")
+    require(l6Groups.count == 4, "L6 覆盖两/三/四字与同码")
+    let l6Steps = l6Groups.compactMap { course17.steps(for: $0) }.flatMap { $0 }
+    require(l6Steps.contains { $0.target == "学习" && $0.answer == "ipnu" }
+        && l6Steps.contains { $0.target == "计算机" && $0.answer == "ytsm" }
+        && l6Steps.contains { $0.target == "工作计划" && $0.answer == "awya" }, "L6 课程词码")
+    let l7Groups = course17.groups(for: "L7")
+    require(l7Groups.count == 2, "L7 片段与整句")
+    let sentenceSteps = course17.steps(for: l7Groups.first { $0.id == "l7-sentence-ming" }!)!
+    require(sentenceSteps.contains { $0.kind == .trial && $0.target == "明天上午有一个会议。" },
+            "L7 整句步骤")
+    var l7Finished = 0
+    let l7Session = FirstLessonSession(steps: sentenceSteps, receiver: { event in
+        if case .finished = event { l7Finished += 1 }
+    })
+    l7Session?.start()
+    require(l7Session?.currentStep?.kind == .trial, "L7 示范后进入整句试打")
+    if let target = l7Session?.currentStep?.target {
+        require(l7Session?.submit(target) == true, "L7 整句文字一致提交")
+    }
+    require(l7Session?.finish().soloCount == 1 && l7Finished == 1, "L7 整句结算一次")
+    // 选目标看文字；翻页、取消、改逐字、拼音兜底均有重试路线。
+    let candidates = [
+        PhraseTarget(text: "学习", code: "ipnu"),
+        PhraseTarget(text: "计算机", code: "ytsm"),
+        PhraseTarget(text: "工作计划", code: "awya"),
+        PhraseTarget(text: "中路", code: "khkh"),
+        PhraseTarget(text: "踌躇", code: "khkh"),
+    ]
+    let phraseSession = PhrasePracticeSession(candidates: candidates, pageSize: 2)
+    require(phraseSession.visibleTexts == ["学习", "计算机"], "第一页按文字显示")
+    phraseSession.nextPage()
+    require(phraseSession.visibleTexts == ["工作计划", "中路"], "翻到第二页")
+    phraseSession.previousPage()
+    require(phraseSession.visibleTexts == ["学习", "计算机"], "翻回第一页")
+    require(phraseSession.selectVisible(at: 1)?.text == "计算机", "当前页按可见文字选")
+    require(phraseSession.select(byVisibleText: "踌躇"), "按文字选同码非当前页目标")
+    require(!phraseSession.submit("ipnu"), "错词码不进位")
+    require(phraseSession.route == .retry && phraseSession.feedback.contains("逐字"), "错词给重试路线")
+    phraseSession.cancel()
+    require(phraseSession.route == .cancelled, "可取消")
+    phraseSession.retry()
+    phraseSession.switchToPerChar()
+    require(phraseSession.route == .perChar, "可改逐字")
+    phraseSession.switchToPinyin()
+    require(phraseSession.route == .pinyin, "可改拼音兜底")
+    require(phraseSession.submitFallback(text: "踌躇") && phraseSession.route == .whole, "拼音兜底完成并回正")
+    require(phraseSession.submit("KHkh"), "同码按文字确认成功")
+    // 短句选择：D20 句长升序、下一次换句；缺句回退词，再缺回退字，无匹配返回 nil。
+    guard let firstMaterial = SentencePractice.chooseMaterial(target: "明天", after: nil) else { fatalError("明天句") }
+    guard case .sentence(let firstSentence) = firstMaterial else { fatalError("优先整句") }
+    require(firstSentence == "明天记得早起。", "句长升序原序平手：\(firstSentence)")
+    guard let secondMaterial = SentencePractice.chooseMaterial(target: "明天", after: firstSentence) else { fatalError("下次句") }
+    guard case .sentence(let secondSentence) = secondMaterial else { fatalError("下次整句") }
+    require(secondSentence != firstSentence && secondSentence.contains("明天"), "下一次优先换句")
+    let wordFallback = SentencePractice.chooseMaterial(target: "学习", after: nil, sentences: [])
+    if case .word(let w, let c) = wordFallback {
+        require(w.contains("学习") && c.count == 4, "缺句回退已核验词")
+    } else { fatalError("词回退") }
+    require(SentencePractice.chooseMaterial(target: "呢", after: nil, sentences: []) == .character("呢", "knxn"),
+            "缺句缺词回退裸字")
+    require(SentencePractice.chooseMaterial(target: "𠀀", after: nil, sentences: []) == nil, "无匹配返回空不造目标")
+    // 短句自测：错词恢复、标点、已上屏、长内容、错位只带回题面可练字、结束清空。
+    let sentenceSession = SentenceTrainingSession(target: "明天记得早起。")
+    let wrongWord = sentenceSession.submit("明天记的早起。")
+    require(!wrongWord.isExact && wrongWord.firstMismatch == 3, "错词定位第4字")
+    require(sentenceSession.carryBack() == "得", "错位带回题面可练字")
+    let punctMissing = sentenceSession.submit("明天记得早起")
+    require(!punctMissing.isExact && punctMissing.firstMismatch == 6, "标点也算一个字")
+    sentenceSession.retry()
+    require(sentenceSession.typed.isEmpty && sentenceSession.lastResult == nil, "重试清空")
+    let exact = sentenceSession.submit("明天记得早起。")
+    require(exact.isExact && sentenceSession.committed && sentenceSession.attempts == 3, "重试后文字一致")
+    let attemptsAfterCommit = sentenceSession.attempts
+    _ = sentenceSession.submit("明天记得早起。")
+    require(sentenceSession.attempts == attemptsAfterCommit, "已上屏不重复提交")
+    let auto = SentenceTrainingSession(target: "明天上午有一个会议。")
+    require(auto.autoCommitted("明天上午有一个会议。") && auto.committed && auto.attempts == 1,
+            "已自动上屏不再敲空格")
+    require(auto.submit("明天上午有一个会议。").isExact && auto.attempts == 1, "自动上屏后不重复计数")
+    auto.finish()
+    require(auto.finished && auto.typed.isEmpty && auto.lastResult == nil && !auto.committed, "结束清空")
+    let longTarget = String(repeating: "明天记得早起。", count: 20)
+    let longSession = SentenceTrainingSession(target: longTarget)
+    let wrongLong = String(repeating: "明天记得早起。", count: 10) + "错" + String(repeating: "明天记得早起。", count: 10)
+    let longResult = longSession.submit(wrongLong)
+    require(!longResult.isExact && longResult.total == longTarget.count
+        && longResult.firstMismatch == 70, "长内容不截断并定位首差异")
+    require(SentencePractice.carryBack(sentence: "明天。", mismatchIndex: 99) == nil, "题面外错位不带回")
+    // 生产代码不引用盲测样本或实测编号。
+    let practiceText = (try? String(contentsOf: URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("platforms/macos/Sources/Practice.swift"), encoding: .utf8)) ?? ""
+    require(!practiceText.contains("transfer-samples") && !practiceText.contains("m1-holdout")
+        && !practiceText.contains("benchmark/learning"), "生产代码不引用盲测编号/样本")
+    // 三种入口互切：课程/短课/复习离开后回专项，不残留模式。
+    PracticeWindow.shared.prepareForTesting(progressURL: stagedDir.appendingPathComponent("entry-switch.tsv"))
+    PracticeWindow.shared.enterCourseForTesting("L1")
+    require(PracticeWindow.shared.isLessonModeForTesting, "课程入口")
+    PracticeWindow.shared.leaveCourseForTesting()
+    PracticeWindow.shared.enterLessonForTesting()
+    require(PracticeWindow.shared.isLessonModeForTesting, "短课入口")
+    PracticeWindow.shared.leaveCourseForTesting()
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.isReviewModeForTesting, "复习入口")
+    PracticeWindow.shared.exitReviewForTesting()
+    require(!PracticeWindow.shared.isLessonModeForTesting && !PracticeWindow.shared.isReviewModeForTesting,
+            "三种入口互切后回专项")
+}
+print("PASS practice-phrase-sentence: contributions, same-code, look-at-text/page/cancel/per-char/pinyin, D20 sentence/fallback, long/punct/committed/retry/clear, entries")
