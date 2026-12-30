@@ -1058,3 +1058,101 @@ injected?.start()
 require(injected?.currentStep?.id == "q1", "可注入题目")
 require(injected?.submit("je") == true && injected?.finish().startedAt == 42, "注入时钟")
 print("PASS first-lesson: script lookup, JE/JF/retry, reveal, skip, review, single settlement")
+
+// T-LOOP-09 / ADR-479：短课入口与首课交互（离屏冷启动、旧进度、锁定、亮暗、长内容、关窗释放）。
+let lessonUIProgress = stagedDir.appendingPathComponent("lesson-ui.tsv")
+try? FileManager.default.removeItem(at: lessonUIProgress)
+PracticeWindow.shared.prepareForTesting(progressURL: lessonUIProgress)
+let specialtyQuestionBefore = PracticeWindow.shared.questionForTesting
+require(!PracticeWindow.shared.kindEnabledForTesting(.code1), "零记录专项仍锁定")
+PracticeWindow.shared.enterLessonForTesting()
+require(PracticeWindow.shared.isLessonModeForTesting, "短课可从工具栏进入且不等解锁")
+require(!PracticeWindow.shared.lessonKeymapBuiltForTesting, "未开键位图时短课不构造未请求的图")
+require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "短课首屏示范明")
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("键 J")
+    && PracticeWindow.shared.lessonExplanationAXForTesting.contains("键 E"), "示范显示日J月E")
+require(PracticeWindow.shared.lessonAnswerHiddenForTesting, "示范不显示作答框")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("示范"), "示范不计成绩")
+require(PracticeWindow.shared.lessonLayoutToWindowForTesting, "示范版式不越界")
+PracticeWindow.shared.lessonContinueForTesting()
+require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "进入明简码试答")
+require(!PracticeWindow.shared.lessonAnswerHiddenForTesting, "试答显示作答框")
+let unansweredAX = PracticeWindow.shared.lessonExplanationAXForTesting
+require(!unansweredAX.contains("JE") && !unansweredAX.contains("JEG") && !unansweredAX.contains("二级 JE"),
+        "未作答时 AX 树不含答案（实际：\(unansweredAX)）")
+require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty, "未作答作答框为空")
+PracticeWindow.shared.lessonTypeForTesting("je")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"), "JE 独立答对")
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("JE"), "答对后讲解显示 JE")
+require(PracticeWindow.shared.lessonAnswerTextForTesting == "je", "答对停住保留答案等继续")
+PracticeWindow.shared.lessonContinueForTesting()
+// 第二项：先 JF 失败，再 JE 重试
+PracticeWindow.shared.lessonTypeForTesting("jf")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("第一位对了"), "JF 给具体位置提示")
+require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty, "错答清空作答框重试")
+require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "错答停在原题")
+PracticeWindow.shared.lessonTypeForTesting("je")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("重试完成"), "重试完成标记")
+PracticeWindow.shared.lessonContinueForTesting()
+// 揭答后完成：月所在键
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("月"), "进入月所在键")
+PracticeWindow.shared.lessonRevealForTesting()
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("键位 E"), "揭答显示月为 E")
+PracticeWindow.shared.lessonTypeForTesting("e")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("看提示后完成"), "揭答后完成标记帮助")
+PracticeWindow.shared.lessonContinueForTesting()
+// 试打占位可跳过，直到结束
+while PracticeWindow.shared.isLessonModeForTesting
+    && PracticeWindow.shared.lessonQuestionTextForTesting != "明"
+    || PracticeWindow.shared.lessonPromptTextForTesting.contains("试打") {
+    PracticeWindow.shared.lessonContinueForTesting()
+    if PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对") { break }
+    break
+}
+// 直接走完脚本中剩余试打步骤与结束
+for _ in 0..<4 where PracticeWindow.shared.isLessonModeForTesting {
+    if PracticeWindow.shared.lessonNavigationForTesting.last?.title == "跳过" {
+        PracticeWindow.shared.lessonContinueForTesting()
+    } else if PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项" {
+        break
+    } else {
+        break
+    }
+}
+if PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项" {
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对")
+        && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("有提示")
+        && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("跳过"), "结束结算文案")
+}
+PracticeWindow.shared.exitLessonForTesting()
+require(!PracticeWindow.shared.isLessonModeForTesting, "返回专项")
+require(PracticeWindow.shared.questionForTesting == specialtyQuestionBefore, "短课返回恢复原题")
+require(PracticeWindow.shared.navigationForTesting().map(\.title) == ["← 上一题", "看答案", "下一题 →"],
+        "返回后恢复专项导航")
+require(PracticeWindow.shared.navigationForTesting().first?.title == "← 上一题", "恢复专项按钮")
+require(!PracticeWindow.shared.kindEnabledForTesting(.code1), "短课不改变专项解锁")
+let lessonProgressAfter = PracticeProgress(url: lessonUIProgress)
+require(lessonProgressAfter.stats(kind: .code).attempts == 0 && lessonProgressAfter.rows.isEmpty,
+        "短课不写专项进度")
+// 旧进度保留
+let oldProgressURL = stagedDir.appendingPathComponent("lesson-old.tsv")
+let oldProgress = PracticeProgress(url: oldProgressURL)
+oldProgress.record(char: "口", kind: .roots, correct: true, now: 1)
+PracticeWindow.shared.prepareForTesting(progressURL: oldProgressURL)
+let oldQuestion = PracticeWindow.shared.questionForTesting
+PracticeWindow.shared.enterLessonForTesting()
+PracticeWindow.shared.exitLessonForTesting()
+require(PracticeWindow.shared.questionForTesting == oldQuestion, "旧进度短课返回原题")
+require(PracticeProgress(url: oldProgressURL).stats(kind: .roots).attempts == 1, "旧进度不被短课改写")
+// 亮暗 + 长内容 + 关闭释放
+let lightLesson = PracticeWindow.shared.renderLessonForTesting(progressURL: lessonUIProgress, light: true)
+let darkLesson = PracticeWindow.shared.renderLessonForTesting(progressURL: lessonUIProgress, light: false)
+require(lightLesson != nil && darkLesson != nil, "短课亮暗离屏渲染")
+PracticeWindow.shared.enterLessonForTesting()
+let longPrompt = String(repeating: "先看字的左右两边与所在键位，再按顺序敲出对应编码；不要着急，答错会告诉你缺在哪一位。", count: 6)
+require(PracticeWindow.shared.setLessonLongPromptForTesting(longPrompt), "短课长提示不越界")
+require(PracticeWindow.shared.lessonLayoutToWindowForTesting, "长内容滚动布局可用")
+PracticeWindow.shared.closeForTesting()
+require(PracticeWindow.shared.windowForTesting == nil && !PracticeWindow.shared.isLessonModeForTesting,
+        "短课中关窗释放并退出短课")
+print("PASS first-lesson-ui: entry, demo, AX hidden answer, retry, reveal, continue, return, old progress, light/dark, close")

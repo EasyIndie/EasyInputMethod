@@ -90,6 +90,19 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
 
     /// 当前状态下的内容高度（题型 + 详情区 + 口诀共同决定）。
     private func contentHeight() -> CGFloat {
+        if lessonMode {
+            var height = Gap.top + Gap.captionHeight + Gap.afterCaption
+            height += questionHeight + Gap.afterQuestion
+            height += Gap.cardPadding + Gap.promptHeight + Gap.afterPrompt
+            height += Gap.codeAnswerHeight + Gap.afterAnswer
+            height += PracticeExplanationView.height + Gap.afterExplanation + Gap.cardPadding
+            height += Gap.feedbackHeight + Gap.afterFeedback + Gap.navHeight + Gap.afterNav
+            height += Gap.progressHeight + Gap.afterProgress
+            if showsKeymap, keymapPanelBuilt {
+                height += Gap.afterScheme + keymapPanel.height(forWidth: Self.contentWidth - Self.margin * 2)
+            }
+            return height + Gap.bottom
+        }
         var height = Gap.top + Gap.kindHeight + Gap.afterKind
         height += Gap.captionHeight + Gap.afterCaption + questionHeight + Gap.afterQuestion
         height += Gap.cardPadding + Gap.promptHeight + Gap.afterPrompt
@@ -160,6 +173,29 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     private var pendingStroke: String?
     private var pendingStructure: String?
     private var lastAnswer: String?
+
+    private struct LessonReturnState {
+        let answerText: String
+        let capacity: Int
+        let isAnswered: Bool
+        let isActive: Bool
+        let pendingStroke: String?
+        let pendingStructure: String?
+    }
+    private var lessonMode = false
+    private var lessonSession: FirstLessonSession?
+    private var lessonShowingDemo = false
+    private var lessonDemo: (id: String, target: String,
+                             roots: [(glyph: String, key: String)],
+                             shortCode: String?, fullCode: String?)?
+    private var lessonDemoPrompt = ""
+    private var lessonAwaitingContinue = false
+    private var lessonHoldingStep: FirstLessonSession.Step?
+    private var lessonFeedback = ""
+    private var lessonRevealedStepID: String?
+    private var lessonStepID: String?
+    private var lessonTotalSteps = 0
+    private var lessonReturnState: LessonReturnState?
 
     /// 题库规模缓存：只有一级简码题库可能小于 30，其余题库均 >30（ADR-350）。
     private var bankSizeCache: [PracticeKind: Int] = [:]
@@ -272,6 +308,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         pendingStroke = nil
         pendingStructure = nil
         lastAnswer = nil
+        lessonMode = false
+        lessonSession = nil
+        lessonShowingDemo = false
+        lessonDemo = nil
+        lessonAwaitingContinue = false
+        lessonHoldingStep = nil
+        lessonFeedback = ""
+        lessonReturnState = nil
+        restoreSpecialtyControls()
         // 键位图面板是最大的一块（实测约 7 MiB），关窗一并放掉；
         // 「是否显示」与口诀开关是显示偏好，按原样留到下次开窗（面板按需重建）。
         if let panel = keymapPanelStorage {
@@ -349,11 +394,26 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         content.addSubview(card, positioned: .below, relativeTo: nil)
 
         answerView.onLetter = { [weak self] letter in self?.flashKeymap(letter) }
-        answerView.onComplete = { [weak self] text in self?.submitCode(text) }
-        answerView.onAdvance = { [weak self] in self?.nextQuestion() }
-        answerView.onBack = { [weak self] in self?.previousQuestion() }
-        answerView.onForward = { [weak self] in self?.nextQuestion() }
-        answerView.onReveal = { [weak self] in self?.revealAnswer() }
+        answerView.onComplete = { [weak self] text in
+            guard let self else { return }
+            if self.lessonMode { self.submitLesson(text) } else { self.submitCode(text) }
+        }
+        answerView.onAdvance = { [weak self] in
+            guard let self else { return }
+            if self.lessonMode { self.advanceLesson() } else { self.nextQuestion() }
+        }
+        answerView.onBack = { [weak self] in
+            guard let self else { return }
+            if self.lessonMode { self.exitLesson() } else { self.previousQuestion() }
+        }
+        answerView.onForward = { [weak self] in
+            guard let self else { return }
+            if self.lessonMode { self.advanceLesson() } else { self.nextQuestion() }
+        }
+        answerView.onReveal = { [weak self] in
+            guard let self else { return }
+            if self.lessonMode { self.revealLesson() } else { self.revealAnswer() }
+        }
         content.addSubview(answerView)
 
         strokeTitle.font = .systemFont(ofSize: 11)
@@ -434,6 +494,10 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     /// 纵向排布：从顶部按当前题型与口诀开关逐段落下，窗口高度随之自适应。
     private func relayout() {
         guard content != nil else { return }
+        if lessonMode {
+            relayoutLesson()
+            return
+        }
         let width = Self.contentWidth
         let margin = Self.margin
         let inner = width - margin * 2
@@ -569,6 +633,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
     }
 
     private func applyKindVisibility() {
+        guard !lessonMode else { return }
         let isTyping = kind.isTyping
         answerView.isHidden = !isTyping
         explanation.isHidden = !(kind == .recognition || answered)
@@ -931,11 +996,414 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         NSWorkspace.shared.activateFileViewerSelecting([progress.url])
     }
 
+    // MARK: 短课（ADR-478/479）
+
+    @objc private func openLessonFromToolbar() {
+        enterLesson()
+    }
+
+    private func enterLesson() {
+        guard !lessonMode else { return }
+        if window == nil { build() }
+        guard let created = FirstLessonSession(receiver: { [weak self] event in
+            self?.receiveLessonEvent(event)
+        }) else {
+            feedbackLabel.stringValue = "首课数据暂不可用，请检查随包数据文件。"
+            feedbackLabel.textColor = .secondaryLabelColor
+            return
+        }
+        lessonReturnState = LessonReturnState(
+            answerText: answerView.text, capacity: answerView.capacity,
+            isAnswered: answerView.isAnswered, isActive: answerView.isActive,
+            pendingStroke: pendingStroke, pendingStructure: pendingStructure)
+        lessonMode = true
+        lessonSession = created
+        lessonTotalSteps = FirstLessonScript.load()?.count ?? 0
+        lessonFeedback = ""
+        lessonShowingDemo = false
+        lessonAwaitingContinue = false
+        lessonHoldingStep = nil
+        lessonRevealedStepID = nil
+        lessonStepID = nil
+        configureLessonControls()
+        kindControl.isHidden = true
+        strokeTitle.isHidden = true
+        structureTitle.isHidden = true
+        for button in strokeButtons + structureButtons { button.isHidden = true }
+        unlockLabel.isHidden = true
+        progressBar.isHidden = true
+        created.start()
+        renderLesson()
+        if !lessonShowingDemo, created.currentStep != nil {
+            window?.makeFirstResponder(answerView)
+        } else {
+            window?.makeFirstResponder(nil)
+        }
+    }
+
+    private func exitLesson() {
+        guard lessonMode else { return }
+        let snapshot = lessonReturnState
+        lessonMode = false
+        lessonSession = nil
+        lessonShowingDemo = false
+        lessonDemo = nil
+        lessonAwaitingContinue = false
+        lessonHoldingStep = nil
+        lessonFeedback = ""
+        lessonRevealedStepID = nil
+        lessonStepID = nil
+        lessonReturnState = nil
+        restoreSpecialtyControls()
+        kindControl.isHidden = false
+        progressBar.isHidden = false
+        if let snapshot {
+            pendingStroke = snapshot.pendingStroke
+            pendingStructure = snapshot.pendingStructure
+            if let entry = session.currentEntry {
+                present(entry, retry: retrying)
+                if !retrying {
+                    answerView.restore(text: entry.answer, capacity: snapshot.capacity,
+                                       isAnswered: true, isActive: false)
+                } else {
+                    answerView.restore(text: "", capacity: snapshot.capacity,
+                                       isAnswered: false, isActive: true)
+                }
+            } else {
+                showCurrent()
+                answerView.restore(text: snapshot.answerText, capacity: snapshot.capacity,
+                                   isAnswered: snapshot.isAnswered, isActive: snapshot.isActive)
+                updateSelectionTitle()
+            }
+        }
+        applyKindVisibility()
+        relayout()
+        if kind.isTyping { window?.makeFirstResponder(answerView) }
+    }
+
+    private func configureLessonControls() {
+        backButton.title = "回专项"
+        backButton.target = self
+        backButton.action = #selector(lessonExitPressed)
+        backButton.setAccessibilityLabel("回专项")
+        revealButton.title = "看答案"
+        revealButton.target = self
+        revealButton.action = #selector(lessonRevealPressed)
+        revealButton.setAccessibilityLabel("看答案")
+        forwardButton.title = "继续"
+        forwardButton.target = self
+        forwardButton.action = #selector(lessonAdvancePressed)
+        forwardButton.setAccessibilityLabel("继续")
+        revealButton.isHidden = false
+        backButton.isHidden = false
+        forwardButton.isHidden = false
+    }
+
+    private func restoreSpecialtyControls() {
+        backButton.title = "← 上一题"
+        backButton.target = self
+        backButton.action = #selector(previousQuestion)
+        backButton.setAccessibilityLabel("上一题（←）")
+        revealButton.title = "看答案"
+        revealButton.target = self
+        revealButton.action = #selector(revealAnswer)
+        revealButton.setAccessibilityLabel("看答案（⌘↩）")
+        forwardButton.title = "下一题 →"
+        forwardButton.target = self
+        forwardButton.action = #selector(nextQuestion)
+        forwardButton.setAccessibilityLabel("下一题（已作答后空格或 →）")
+        backButton.isHidden = false
+        revealButton.isHidden = false
+        forwardButton.isHidden = false
+    }
+
+    @objc private func lessonExitPressed() { exitLesson() }
+    @objc private func lessonRevealPressed() { revealLesson() }
+    @objc private func lessonAdvancePressed() { advanceLesson() }
+
+    private func submitLesson(_ text: String) {
+        guard lessonMode, !lessonShowingDemo, !lessonAwaitingContinue,
+              let session = lessonSession, let step = session.currentStep,
+              step.kind != .trial, step.kind != .demo else { return }
+        lessonHoldingStep = step
+        lessonStepID = step.id
+        _ = session.submit(text)
+        renderLesson()
+    }
+
+    private func revealLesson() {
+        guard lessonMode, !lessonShowingDemo, !lessonAwaitingContinue,
+              let session = lessonSession, let step = session.currentStep,
+              step.kind != .trial, step.kind != .demo else { return }
+        lessonHoldingStep = step
+        lessonStepID = step.id
+        if let answer = session.reveal() {
+            lessonRevealedStepID = step.id
+            lessonFeedback = "已揭答：\(answer.uppercased())，请再独立打一次。"
+        }
+        renderLesson()
+    }
+
+    private func advanceLesson() {
+        guard lessonMode else { return }
+        if lessonShowingDemo {
+            lessonShowingDemo = false
+            lessonDemo = nil
+            lessonFeedback = "现在自己试一次。"
+            renderLesson()
+            if lessonSession?.currentStep != nil { window?.makeFirstResponder(answerView) }
+            return
+        }
+        if lessonAwaitingContinue {
+            lessonAwaitingContinue = false
+            lessonHoldingStep = nil
+            lessonFeedback = ""
+            renderLesson()
+            if lessonSession?.currentStep != nil { window?.makeFirstResponder(answerView) }
+            return
+        }
+        guard let session = lessonSession else { return }
+        if let step = session.currentStep {
+            if step.kind == .trial {
+                _ = session.skip()
+                lessonFeedback = "已跳过试打，下一项继续。"
+                renderLesson()
+            }
+            return
+        }
+        if session.isFinished {
+            exitLesson()
+        } else {
+            _ = session.finish()
+            renderLesson()
+        }
+    }
+
+    private func receiveLessonEvent(_ event: FirstLessonSession.Event) {
+        switch event {
+        case .demonstrated(let stepID, let target, let roots, let shortCode, let fullCode):
+            lessonShowingDemo = true
+            lessonDemo = (stepID, target, roots, shortCode, fullCode)
+            lessonDemoPrompt = FirstLessonScript.load()?.first(where: { $0.id == stepID })?.prompt
+                ?? "先看示范：按拆字顺序看键位，跟着按一个亮一个；初次照打不计成绩。"
+        case .firstAttempt(_, _, let correct):
+            if correct {
+                lessonAwaitingContinue = true
+            } else {
+                answerView.clear()
+                answerView.setActive(true)
+                lessonFeedback = "再试一次。"
+            }
+        case .hinted(_, _, let message):
+            lessonFeedback = message
+        case .revealed(_, let answer):
+            lessonFeedback = "已揭答：\(answer.uppercased())，请再独立打一次。"
+        case .retried(_, _, let correct):
+            lessonAwaitingContinue = correct
+            if !correct { lessonFeedback = "再试一次。" }
+        case .reviewed(let stepID, _):
+            lessonFeedback = "回看：\(stepID)"
+        case .skipped(let stepID):
+            lessonFeedback = "已跳过：\(stepID)"
+        case .trial(_, let target, let input, let matches, let mismatch):
+            if matches {
+                lessonAwaitingContinue = true
+                lessonFeedback = "文字一致：\(target)"
+            } else {
+                lessonFeedback = "第 \((mismatch ?? 0) + 1) 个字不一致（输入：\(input)）"
+            }
+        case .finished(let settlement):
+            lessonFeedback = settlement.summary
+        }
+    }
+
+    private func lessonAnswerTarget(_ step: FirstLessonSession.Step) -> String {
+        switch step.capability {
+        case "root_key": return "键位 \(step.answer.uppercased())"
+        case "word": return "词组 \(step.answer.uppercased())"
+        default: return "二级 \(step.answer.uppercased())"
+        }
+    }
+
+    private func renderLesson() {
+        guard lessonMode, let session = lessonSession, content != nil else { return }
+        if lessonShowingDemo, let demo = lessonDemo {
+            glyphCaption.stringValue = "短课 · 示范"
+            glyphCaption.isHidden = false
+            questionLabel.text = demo.target
+            promptLabel.stringValue = lessonDemoPrompt
+            answerView.isHidden = true
+            explanation.isHidden = false
+            let hint = LearningHints.hint(for: demo.target)
+            explanation.show(char: demo.target, roots: demo.roots, recognition: nil,
+                             code: demo.fullCode ?? "",
+                             short1: hint?.short1, short2: demo.shortCode, short3: hint?.short3,
+                             target: demo.shortCode.map { "二级 \($0.uppercased())" },
+                             revealsAnswer: true)
+            feedbackLabel.stringValue = "示范不计成绩；看完点继续。"
+            revealButton.isHidden = true
+            backButton.isEnabled = true
+            forwardButton.title = "开始练习"
+            forwardButton.isEnabled = true
+            goalLabel.stringValue = "短课 · 示范"
+            progressLabel.stringValue = "跟着看字根和键位，不计入专项进度"
+            relayout()
+            return
+        }
+        if lessonAwaitingContinue, let step = lessonHoldingStep {
+            glyphCaption.isHidden = false
+            glyphCaption.stringValue = "短课 · \(lessonCapabilityTitle(step.capability))"
+            questionLabel.text = step.target
+            promptLabel.stringValue = step.prompt
+            answerView.isHidden = false
+            answerView.showAnswer(step.answer)
+            explanation.isHidden = false
+            let hint = LearningHints.hint(for: step.target)
+            explanation.show(char: step.target, roots: step.roots,
+                             recognition: hint?.recognition,
+                             code: hint?.code ?? step.fullCode ?? "",
+                             short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
+                             target: lessonAnswerTarget(step), revealsAnswer: true)
+            let outcome = session.outcomesInOrder.last(where: { $0.stepID == step.id })
+            let resultText: String
+            switch outcome?.result {
+            case .solo: resultText = "独立答对"
+            case .help: resultText = "看提示后完成"
+            case .wrong: resultText = "重试完成"
+            case .skip: resultText = "已跳过"
+            case nil: resultText = "完成"
+            }
+            feedbackLabel.stringValue = "\(resultText)。空格或继续下一项。"
+            revealButton.isHidden = true
+            forwardButton.title = "继续"
+            forwardButton.isEnabled = true
+            goalLabel.stringValue = "短课 · 已答 \(session.outcomesInOrder.count)/\(max(lessonTotalSteps, 1))"
+            progressLabel.stringValue = "不记入专项进度，可随时回专项"
+            relayout()
+            return
+        }
+        if let step = session.currentStep {
+            if lessonStepID != step.id {
+                lessonStepID = step.id
+                lessonRevealedStepID = nil
+                answerView.clear()
+                answerView.isAnswered = false
+                answerView.setActive(true)
+                if step.kind != .trial { answerView.capacity = max(1, step.answer.count) }
+            }
+            glyphCaption.isHidden = false
+            glyphCaption.stringValue = "短课 · \(lessonCapabilityTitle(step.capability))"
+            questionLabel.text = step.target
+            promptLabel.stringValue = step.prompt
+            if step.kind == .trial {
+                answerView.isHidden = true
+                explanation.isHidden = false
+                explanation.showPlaceholder("试打输入将在下一步接入；当前可跳过或回专项。")
+                revealButton.isHidden = true
+                forwardButton.title = "跳过"
+                forwardButton.isEnabled = true
+            } else {
+                answerView.isHidden = false
+                explanation.isHidden = false
+                let hint = LearningHints.hint(for: step.target)
+                if lessonRevealedStepID == step.id {
+                    explanation.show(char: step.target, roots: step.roots,
+                                     recognition: nil, code: hint?.code ?? "",
+                                     short1: hint?.short1, short2: hint?.short2,
+                                     short3: hint?.short3,
+                                     target: lessonAnswerTarget(step),
+                                     revealsAnswer: true)
+                } else {
+                    explanation.showPlaceholder("先独立作答；答错会提示，⌘↩ 可揭答。")
+                }
+                revealButton.isHidden = false
+                revealButton.isEnabled = true
+                forwardButton.title = "继续"
+                forwardButton.isEnabled = false
+            }
+            feedbackLabel.stringValue = lessonFeedback.isEmpty ? "看题面作答；答对会停住等你继续。" : lessonFeedback
+            backButton.isEnabled = true
+            goalLabel.stringValue = "短课 · 第 \(session.outcomesInOrder.count + 1) 项 / \(max(lessonTotalSteps, 1))"
+            progressLabel.stringValue = "专项进度与解锁保持不变"
+            relayout()
+            return
+        }
+        // 完成全部步骤后只结算一次，再点完成回到专项。
+        if !session.isFinished { _ = session.finish() }
+        glyphCaption.isHidden = false
+        glyphCaption.stringValue = "短课 · 完成"
+        questionLabel.text = "明"
+        promptLabel.stringValue = "本组首课完成"
+        answerView.isHidden = true
+        explanation.isHidden = false
+        explanation.showPlaceholder("回去写字时试试刚才学过的「明」。")
+        revealButton.isHidden = true
+        forwardButton.title = "完成并回专项"
+        forwardButton.isEnabled = true
+        backButton.isEnabled = true
+        feedbackLabel.stringValue = lessonFeedback
+        goalLabel.stringValue = "短课 · 本轮结束"
+        progressLabel.stringValue = "专项进度保持不变"
+        relayout()
+    }
+
+    private func lessonCapabilityTitle(_ capability: String) -> String {
+        switch capability {
+        case "short2": return "二级简码"
+        case "root_key": return "找键"
+        case "word": return "词组"
+        case "roots": return "示范"
+        default: return "练习"
+        }
+    }
+
+    private func relayoutLesson() {
+        let width = Self.contentWidth
+        let margin = Self.margin
+        let inner = width - margin * 2
+        var y = Gap.top
+        let cardStart = y
+        y += Gap.cardPadding
+        glyphCaption.frame = NSRect(x: margin, y: y, width: inner, height: Gap.captionHeight)
+        y += Gap.captionHeight + Gap.afterCaption
+        questionLabel.frame = NSRect(x: margin, y: y, width: inner, height: questionHeight)
+        y += questionHeight + Gap.afterQuestion
+        promptLabel.frame = NSRect(x: margin + Gap.cardPadding, y: y,
+                                   width: inner - Gap.cardPadding * 2, height: Gap.promptHeight)
+        y += Gap.promptHeight + Gap.afterPrompt
+        answerView.frame = NSRect(x: margin, y: y, width: inner, height: Gap.codeAnswerHeight)
+        y += Gap.codeAnswerHeight + Gap.afterAnswer
+        explanation.frame = NSRect(x: margin, y: y, width: inner, height: PracticeExplanationView.height)
+        y += PracticeExplanationView.height + Gap.afterExplanation
+        let cardHeight = y + Gap.cardPadding - cardStart
+        card.frame = NSRect(x: margin - 2, y: cardStart, width: inner + 4, height: cardHeight)
+        y = cardStart + cardHeight + Gap.afterExplanation
+        feedbackLabel.frame = NSRect(x: margin, y: y, width: inner, height: Gap.feedbackHeight)
+        y += Gap.feedbackHeight + Gap.afterFeedback
+        let navWidth: CGFloat = 104
+        let revealWidth: CGFloat = 84
+        backButton.frame = NSRect(x: margin, y: y, width: navWidth, height: Gap.navHeight)
+        forwardButton.frame = NSRect(x: margin + inner - navWidth, y: y, width: navWidth, height: Gap.navHeight)
+        revealButton.frame = NSRect(x: margin + inner - navWidth - 8 - revealWidth, y: y,
+                                    width: revealWidth, height: Gap.navHeight)
+        y += Gap.navHeight + Gap.afterNav
+        goalLabel.frame = NSRect(x: margin + inner / 2, y: y, width: inner / 2, height: Gap.progressHeight)
+        progressLabel.frame = NSRect(x: margin, y: y, width: inner / 2, height: Gap.progressHeight)
+        y += Gap.progressHeight + Gap.afterProgress
+        if keymapPanelBuilt { keymapPanel.isHidden = !showsKeymap }
+        if showsKeymap, keymapPanelBuilt {
+            let panelHeight = keymapPanel.height(forWidth: inner)
+            keymapPanel.frame = NSRect(x: margin, y: y, width: inner, height: panelHeight)
+        }
+        resizeWindowToFit()
+    }
+
     // MARK: 测试
 
     /// 生命周期回归（P1-M2）：走真实构建 + 布局 + 首帧绘制，但不激活、不送前台。
     /// 关窗必须走 `closeForTesting()`（= 用户点关闭），否则测不到 `windowWillClose` 的拆卸。
     func prepareForTesting(progressURL: URL) {
+        stagedUnlockOverride = nil
         let isolated = PracticeProgress(url: progressURL)
         practiceProgress = isolated
         session = PracticeSession(kind: .roots, progress: isolated)
@@ -1159,6 +1627,63 @@ final class PracticeWindow: NSObject, NSWindowDelegate {
         }
         return problems
     }
+
+    /// T-LOOP-09 离屏短课入口与状态测试钩子。
+    func enterLessonForTesting() {
+        if window == nil { build() }
+        enterLesson()
+    }
+    func exitLessonForTesting() { exitLesson() }
+    var isLessonModeForTesting: Bool { lessonMode }
+    var lessonQuestionTextForTesting: String { questionLabel.text }
+    var lessonPromptTextForTesting: String { promptLabel.stringValue }
+    var lessonFeedbackTextForTesting: String { feedbackLabel.stringValue }
+    var lessonAnswerTextForTesting: String { answerView.text }
+    var lessonAnswerHiddenForTesting: Bool { answerView.isHidden }
+    var lessonExplanationAXForTesting: String { explanation.accessibilityLabel() ?? "" }
+    var lessonExplanationHiddenForTesting: Bool { explanation.isHidden }
+    func lessonContinueForTesting() { advanceLesson() }
+    func lessonRevealForTesting() { revealLesson() }
+    func lessonTypeForTesting(_ letters: String) { typeForTesting(letters) }
+    var lessonKeymapBuiltForTesting: Bool { keymapPanelBuilt }
+    var specialtyQuestionTextForTesting: String { questionLabel.text }
+    var specialtyPromptTextForTesting: String { promptLabel.stringValue }
+    var specialtyAnswerTextForTesting: String { answerView.text }
+    var lessonNavigationForTesting: [(title: String, enabled: Bool)] {
+        [backButton, revealButton, forwardButton].map { ($0.title, $0.isEnabled) }
+    }
+    var lessonLayoutToWindowForTesting: Bool {
+        guard let content, let window else { return false }
+        let bounds = content.bounds
+        let visible = content.subviews.filter { !$0.isHidden && $0.frame.width > 0 && $0.frame.height > 0 }
+        return visible.allSatisfy { bounds.contains($0.frame) }
+            && window.frame.height > 0 && scrollView.frame.height > 0
+    }
+
+    func renderLessonForTesting(progressURL: URL, light: Bool) -> NSBitmapImageRep? {
+        prepareForTesting(progressURL: progressURL)
+        enterLessonForTesting()
+        guard let content else { return nil }
+        if let appearance = NSAppearance(named: light ? .aqua : .darkAqua) {
+            window?.appearance = appearance
+            content.appearance = appearance
+        }
+        content.layoutSubtreeIfNeeded()
+        content.displayIfNeeded()
+        let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds)
+        if let rep { content.cacheDisplay(in: content.bounds, to: rep) }
+        let mode = lessonMode
+        if mode { exitLessonForTesting() }
+        return rep
+    }
+
+    func setLessonLongPromptForTesting(_ text: String) -> Bool {
+        guard lessonMode else { return false }
+        promptLabel.stringValue = text
+        promptLabel.toolTip = text
+        relayout()
+        return lessonLayoutToWindowForTesting
+    }
 }
 
 // MARK: - 工具栏（四个持久动作放窗口顶部；导航与看答案在内容区，ADR-362）
@@ -1169,10 +1694,11 @@ extension PracticeWindow: NSToolbarDelegate {
         static let export = NSToolbarItem.Identifier("practice.export")
         static let keymap = NSToolbarItem.Identifier("practice.keymap")
         static let passage = NSToolbarItem.Identifier("practice.passage")
+        static let lesson = NSToolbarItem.Identifier("practice.lesson")
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [ToolbarID.passage, .flexibleSpace, ToolbarID.keymap, ToolbarID.reset, ToolbarID.export]
+        [ToolbarID.lesson, ToolbarID.passage, .flexibleSpace, ToolbarID.keymap, ToolbarID.reset, ToolbarID.export]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -1196,6 +1722,12 @@ extension PracticeWindow: NSToolbarDelegate {
             item.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: "打开进度文件")
             item.target = self
             item.action = #selector(openProgress)
+        case ToolbarID.lesson:
+            item.label = "短课"
+            item.toolTip = "从零开始：先学会打出「明天」"
+            item.image = NSImage(systemSymbolName: "graduationcap", accessibilityDescription: "短课")
+            item.target = self
+            item.action = #selector(openLessonFromToolbar)
         case ToolbarID.passage:
             item.label = "文章跟打"
             item.toolTip = "打开文章跟打窗口"

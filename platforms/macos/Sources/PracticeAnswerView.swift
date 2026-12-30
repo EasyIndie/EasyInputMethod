@@ -114,6 +114,15 @@ final class PracticeAnswerView: NSView {
 
     func clear() { text = "" }
 
+    /// 恢复离屏/模式切换前的内容与状态（不触发判分回调）。
+    func restore(text value: String, capacity: Int, isAnswered: Bool, isActive: Bool) {
+        self.capacity = capacity
+        self.text = String(value.prefix(capacity))
+        self.isAnswered = isAnswered
+        self.isActive = isActive
+        needsDisplay = true
+    }
+
     /// 回看/已作答：把当时的答案填回格子（只读展示）。
     func showAnswer(_ answer: String) {
         text = String(answer.prefix(capacity)).lowercased()
