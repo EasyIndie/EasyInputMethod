@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   nightly:
-    runs-on: macos-latest
+    # ADR-464：nightly 保留 ARM64 原生执行，覆盖主要用户架构。
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

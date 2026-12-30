@@ -21,9 +21,9 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "运行机型号（分不到 macos-latest 时可改，如 macos-15 / macos-15-xlarge；默认 macos-latest）"
+        description: "运行机型号（默认 macos-26；分不到时改 macos-26-intel 等）"
         required: false
-        default: macos-latest
+        default: macos-26
 # 第三方 Actions 固定到审定 commit（见 CONTRIBUTING.md「CI Actions 升级」）；本工作流只读。
 permissions:
   contents: read
@@ -33,7 +33,7 @@ concurrency:
 jobs:
   acceptance:
     if: github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

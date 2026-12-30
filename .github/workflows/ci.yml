@@ -138,7 +138,8 @@ jobs:
   macos:
     needs: detect
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.detect.outputs.lane == 'docs' && 'ubuntu-latest' || 'macos-latest' }}
+    # ADR-464：日常 PR/main 的 macOS 检查使用独立 Intel 池，避免 ARM64 紧缺池排队。
+    runs-on: ${{ needs.detect.outputs.lane == 'docs' && 'ubuntu-latest' || 'macos-26-intel' }}
     timeout-minutes: 30
     steps:
       - name: Validate routing
