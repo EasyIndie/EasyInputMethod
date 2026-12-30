@@ -1,0 +1,1430 @@
+{
+  "allocation_orders": [
+    {
+      "first": "A",
+      "order": "train-A-first-A",
+      "train": "A"
+    },
+    {
+      "first": "B",
+      "order": "train-B-first-B",
+      "train": "B"
+    },
+    {
+      "first": "B",
+      "order": "train-A-first-B",
+      "train": "A"
+    },
+    {
+      "first": "A",
+      "order": "train-B-first-A",
+      "train": "B"
+    }
+  ],
+  "counts": {
+    "anchors_per_group": 8,
+    "contexts_per_occasion": 2,
+    "new_chars_per_occasion": 4,
+    "words_per_group": 4
+  },
+  "exclusions": {
+    "demo_chars": "中习书人休余作你划口囗回在多大天好妈字学安小少工得我方日早明是月朋木本机李林汉照王的立章算计记起路踌躇马",
+    "demo_phrases": [
+      "你好",
+      "我在",
+      "明天",
+      "明天记得早起。"
+    ],
+    "gaps": [
+      "B0-runtime 只在识别码中携带结构；v1 的锚点与新字限定为带识别码的 full 合体字（码长 3），4 码结构待协议升版补数据",
+      "4 码词/句仍需 T-LOOP-17 用隔离引擎核验按真实确认与恢复步骤计键"
+    ],
+    "reasons": {
+      "demo_example": 38,
+      "eligible_anchor_rows": 2701,
+      "insufficient_context": 1314,
+      "missing_structure": 2156,
+      "not_compound": 99,
+      "not_full": 27,
+      "total_b0_rows": 5021
+    }
+  },
+  "groups": {
+    "A": {
+      "anchors": [
+        {
+          "b0_index": 3,
+          "char": "和",
+          "code": "tkg",
+          "code_length": 3,
+          "roots": [
+            [
+              "禾",
+              "t"
+            ],
+            [
+              "口",
+              "k"
+            ]
+          ],
+          "segment": 0,
+          "short_code": "t",
+          "short_level": 1,
+          "structure": "左右"
+        },
+        {
+          "b0_index": 1076,
+          "char": "料",
+          "code": "oufh",
+          "code_length": 4,
+          "roots": [
+            [
+              "米",
+              "o"
+            ],
+            [
+              "丷",
+              "u"
+            ],
+            [
+              "十",
+              "f"
+            ]
+          ],
+          "segment": 1,
+          "short_code": "ou",
+          "short_level": 2,
+          "structure": "左右"
+        },
+        {
+          "b0_index": 2297,
+          "char": "柜",
+          "code": "sang",
+          "code_length": 4,
+          "roots": [
+            [
+              "木",
+              "s"
+            ],
+            [
+              "匚",
+              "a"
+            ],
+            [
+              "コ",
+              "n"
+            ]
+          ],
+          "segment": 2,
+          "short_code": "san",
+          "short_level": 3,
+          "structure": "左右"
+        },
+        {
+          "b0_index": 3662,
+          "char": "陋",
+          "code": "bgmn",
+          "code_length": 4,
+          "roots": [
+            [
+              "阝",
+              "b"
+            ],
+            [
+              "一",
+              "g"
+            ],
+            [
+              "冂",
+              "m"
+            ]
+          ],
+          "segment": 3,
+          "short_code": "bgm",
+          "short_level": 3,
+          "structure": "左右"
+        },
+        {
+          "b0_index": 4,
+          "char": "有",
+          "code": "def",
+          "code_length": 3,
+          "roots": [
+            [
+              "𠂇",
+              "d"
+            ],
+            [
+              "月",
+              "e"
+            ]
+          ],
+          "segment": 0,
+          "short_code": "e",
+          "short_level": 1,
+          "structure": "上下"
+        },
+        {
+          "b0_index": 1082,
+          "char": "亩",
+          "code": "ylf",
+          "code_length": 3,
+          "roots": [
+            [
+              "亠",
+              "y"
+            ],
+            [
+              "田",
+              "l"
+            ]
+          ],
+          "segment": 1,
+          "short_code": "-",
+          "short_level": 0,
+          "structure": "上下"
+        },
+        {
+          "b0_index": 6,
+          "char": "不",
+          "code": "gii",
+          "code_length": 3,
+          "roots": [
+            [
+              "一",
+              "g"
+            ],
+            [
+              "小",
+              "i"
+            ]
+          ],
+          "segment": 0,
+          "short_code": "i",
+          "short_level": 1,
+          "structure": "杂合"
+        },
+        {
+          "b0_index": 1077,
+          "char": "牙",
+          "code": "ahte",
+          "code_length": 4,
+          "roots": [
+            [
+              "七",
+              "a"
+            ],
+            [
+              "亅",
+              "h"
+            ],
+            [
+              "丿",
+              "t"
+            ]
+          ],
+          "segment": 1,
+          "short_code": "ah",
+          "short_level": 2,
+          "structure": "杂合"
+        }
+      ],
+      "occasions": {
+        "T0": {
+          "contexts": [
+            {
+              "source": "D20",
+              "source_index": 36,
+              "text": "你什么时候有空？"
+            },
+            {
+              "source": "D20",
+              "source_index": 41,
+              "text": "我今天不喝咖啡。"
+            }
+          ],
+          "new_chars": [
+            {
+              "b0_index": 91,
+              "char": "让",
+              "code": "yhg",
+              "code_length": 3,
+              "roots": [
+                [
+                  "讠",
+                  "y"
+                ],
+                [
+                  "上",
+                  "h"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "yh",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 100,
+              "char": "叫",
+              "code": "knhh",
+              "code_length": 4,
+              "roots": [
+                [
+                  "口",
+                  "k"
+                ],
+                [
+                  "乚",
+                  "n"
+                ],
+                [
+                  "丨",
+                  "h"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "kn",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 22,
+              "char": "等",
+              "code": "tffu",
+              "code_length": 4,
+              "roots": [
+                [
+                  "⺮",
+                  "t"
+                ],
+                [
+                  "土",
+                  "f"
+                ],
+                [
+                  "寸",
+                  "f"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "-",
+              "short_level": 0,
+              "structure": "上下"
+            },
+            {
+              "b0_index": 11,
+              "char": "为",
+              "code": "ylyi",
+              "code_length": 4,
+              "roots": [
+                [
+                  "丶",
+                  "y"
+                ],
+                [
+                  "力",
+                  "l"
+                ],
+                [
+                  "丶",
+                  "y"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "o",
+              "short_level": 1,
+              "structure": "杂合"
+            }
+          ]
+        },
+        "T1": {
+          "contexts": [
+            {
+              "source": "D20",
+              "source_index": 38,
+              "text": "请把资料整理好。"
+            },
+            {
+              "source": "D20",
+              "source_index": 19,
+              "text": "明天上午有一个会议。"
+            }
+          ],
+          "new_chars": [
+            {
+              "b0_index": 114,
+              "char": "吃",
+              "code": "ktnn",
+              "code_length": 4,
+              "roots": [
+                [
+                  "口",
+                  "k"
+                ],
+                [
+                  "𠂉",
+                  "t"
+                ],
+                [
+                  "乙",
+                  "n"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "ktn",
+              "short_level": 3,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 184,
+              "char": "站",
+              "code": "uhkg",
+              "code_length": 4,
+              "roots": [
+                [
+                  "立",
+                  "u"
+                ],
+                [
+                  "卜",
+                  "h"
+                ],
+                [
+                  "口",
+                  "k"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "uh",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 23,
+              "char": "着",
+              "code": "udhf",
+              "code_length": 4,
+              "roots": [
+                [
+                  "䒑",
+                  "u"
+                ],
+                [
+                  "丰",
+                  "d"
+                ],
+                [
+                  "目",
+                  "h"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "udh",
+              "short_level": 3,
+              "structure": "上下"
+            },
+            {
+              "b0_index": 26,
+              "char": "与",
+              "code": "gngd",
+              "code_length": 4,
+              "roots": [
+                [
+                  "一",
+                  "g"
+                ],
+                [
+                  "ㄅ",
+                  "n"
+                ],
+                [
+                  "一",
+                  "g"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "gn",
+              "short_level": 2,
+              "structure": "杂合"
+            }
+          ]
+        },
+        "T2": {
+          "contexts": [
+            {
+              "char_codes": [
+                "hwu",
+                "def"
+              ],
+              "code": "hwde",
+              "source": "core-word",
+              "text": "具有"
+            },
+            {
+              "char_codes": [
+                "def",
+                "udu"
+              ],
+              "code": "deud",
+              "source": "core-word",
+              "text": "有关"
+            }
+          ],
+          "new_chars": [
+            {
+              "b0_index": 190,
+              "char": "行",
+              "code": "tfhh",
+              "code_length": 4,
+              "roots": [
+                [
+                  "彳",
+                  "t"
+                ],
+                [
+                  "二",
+                  "f"
+                ],
+                [
+                  "亅",
+                  "h"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "tf",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 195,
+              "char": "相",
+              "code": "shg",
+              "code_length": 3,
+              "roots": [
+                [
+                  "木",
+                  "s"
+                ],
+                [
+                  "目",
+                  "h"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "sh",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 55,
+              "char": "并",
+              "code": "uaj",
+              "code_length": 3,
+              "roots": [
+                [
+                  "䒑",
+                  "u"
+                ],
+                [
+                  "廾",
+                  "a"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "ua",
+              "short_level": 2,
+              "structure": "上下"
+            },
+            {
+              "b0_index": 46,
+              "char": "下",
+              "code": "ghi",
+              "code_length": 3,
+              "roots": [
+                [
+                  "一",
+                  "g"
+                ],
+                [
+                  "卜",
+                  "h"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "gh",
+              "short_level": 2,
+              "structure": "杂合"
+            }
+          ]
+        },
+        "T3": {
+          "contexts": [
+            {
+              "char_codes": [
+                "gii",
+                "wfcu"
+              ],
+              "code": "giwf",
+              "source": "core-word",
+              "text": "不会"
+            },
+            {
+              "char_codes": [
+                "gipi",
+                "def"
+              ],
+              "code": "gide",
+              "source": "core-word",
+              "text": "还有"
+            }
+          ],
+          "new_chars": [
+            {
+              "b0_index": 202,
+              "char": "种",
+              "code": "tkhh",
+              "code_length": 4,
+              "roots": [
+                [
+                  "禾",
+                  "t"
+                ],
+                [
+                  "口",
+                  "k"
+                ],
+                [
+                  "丨",
+                  "h"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "tkh",
+              "short_level": 3,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 207,
+              "char": "城",
+              "code": "fdnt",
+              "code_length": 4,
+              "roots": [
+                [
+                  "土",
+                  "f"
+                ],
+                [
+                  "厂",
+                  "d"
+                ],
+                [
+                  "𠃌",
+                  "n"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "fd",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 75,
+              "char": "想",
+              "code": "shnu",
+              "code_length": 4,
+              "roots": [
+                [
+                  "木",
+                  "s"
+                ],
+                [
+                  "目",
+                  "h"
+                ],
+                [
+                  "心",
+                  "n"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "shn",
+              "short_level": 3,
+              "structure": "上下"
+            },
+            {
+              "b0_index": 49,
+              "char": "于",
+              "code": "gfk",
+              "code_length": 3,
+              "roots": [
+                [
+                  "一",
+                  "g"
+                ],
+                [
+                  "𬺰",
+                  "f"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "gf",
+              "short_level": 2,
+              "structure": "杂合"
+            }
+          ]
+        }
+      },
+      "taught_keys": [
+        "a",
+        "b",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "s",
+        "t",
+        "u",
+        "y"
+      ],
+      "words": [
+        {
+          "anchor_chars": [
+            "有"
+          ],
+          "char_codes": [
+            "imcy",
+            "def"
+          ],
+          "code": "imde",
+          "text": "没有",
+          "weight": 87597
+        },
+        {
+          "anchor_chars": [
+            "不"
+          ],
+          "char_codes": [
+            "gii",
+            "jghu"
+          ],
+          "code": "gijg",
+          "text": "不是",
+          "weight": 46856
+        },
+        {
+          "anchor_chars": [
+            "不"
+          ],
+          "char_codes": [
+            "gii",
+            "cexx"
+          ],
+          "code": "gice",
+          "text": "不能",
+          "weight": 33939
+        },
+        {
+          "anchor_chars": [
+            "不"
+          ],
+          "char_codes": [
+            "gii",
+            "mgkd"
+          ],
+          "code": "gimg",
+          "text": "不同",
+          "weight": 29383
+        }
+      ]
+    },
+    "B": {
+      "anchors": [
+        {
+          "b0_index": 27,
+          "char": "地",
+          "code": "fbn",
+          "code_length": 3,
+          "roots": [
+            [
+              "土",
+              "f"
+            ],
+            [
+              "也",
+              "b"
+            ]
+          ],
+          "segment": 0,
+          "short_code": "f",
+          "short_level": 1,
+          "structure": "左右"
+        },
+        {
+          "b0_index": 1096,
+          "char": "珠",
+          "code": "griy",
+          "code_length": 4,
+          "roots": [
+            [
+              "王",
+              "g"
+            ],
+            [
+              "𠂉",
+              "r"
+            ],
+            [
+              "小",
+              "i"
+            ]
+          ],
+          "segment": 1,
+          "short_code": "gr",
+          "short_level": 2,
+          "structure": "左右"
+        },
+        {
+          "b0_index": 2321,
+          "char": "枢",
+          "code": "saqy",
+          "code_length": 4,
+          "roots": [
+            [
+              "木",
+              "s"
+            ],
+            [
+              "匚",
+              "a"
+            ],
+            [
+              "乂",
+              "q"
+            ]
+          ],
+          "segment": 2,
+          "short_code": "saq",
+          "short_level": 3,
+          "structure": "左右"
+        },
+        {
+          "b0_index": 3740,
+          "char": "姻",
+          "code": "vldy",
+          "code_length": 4,
+          "roots": [
+            [
+              "女",
+              "v"
+            ],
+            [
+              "囗",
+              "l"
+            ],
+            [
+              "大",
+              "d"
+            ]
+          ],
+          "segment": 3,
+          "short_code": "vld",
+          "short_level": 3,
+          "structure": "左右"
+        },
+        {
+          "b0_index": 29,
+          "char": "要",
+          "code": "svf",
+          "code_length": 3,
+          "roots": [
+            [
+              "覀",
+              "s"
+            ],
+            [
+              "女",
+              "v"
+            ]
+          ],
+          "segment": 0,
+          "short_code": "s",
+          "short_level": 1,
+          "structure": "上下"
+        },
+        {
+          "b0_index": 1094,
+          "char": "音",
+          "code": "ujf",
+          "code_length": 3,
+          "roots": [
+            [
+              "立",
+              "u"
+            ],
+            [
+              "日",
+              "j"
+            ]
+          ],
+          "segment": 1,
+          "short_code": "-",
+          "short_level": 0,
+          "structure": "上下"
+        },
+        {
+          "b0_index": 13,
+          "char": "这",
+          "code": "ypi",
+          "code_length": 3,
+          "roots": [
+            [
+              "文",
+              "y"
+            ],
+            [
+              "辶",
+              "p"
+            ]
+          ],
+          "segment": 0,
+          "short_code": "p",
+          "short_level": 1,
+          "structure": "杂合"
+        },
+        {
+          "b0_index": 1268,
+          "char": "互",
+          "code": "gxgd",
+          "code_length": 4,
+          "roots": [
+            [
+              "一",
+              "g"
+            ],
+            [
+              "毌",
+              "x"
+            ],
+            [
+              "一",
+              "g"
+            ]
+          ],
+          "segment": 1,
+          "short_code": "gx",
+          "short_level": 2,
+          "structure": "杂合"
+        }
+      ],
+      "occasions": {
+        "T0": {
+          "contexts": [
+            {
+              "source": "D20",
+              "source_index": 72,
+              "text": "他刚从外地回来。"
+            },
+            {
+              "source": "D20",
+              "source_index": 15,
+              "text": "我坐地铁去上班。"
+            }
+          ],
+          "new_chars": [
+            {
+              "b0_index": 41,
+              "char": "将",
+              "code": "uqfy",
+              "code_length": 4,
+              "roots": [
+                [
+                  "丬",
+                  "u"
+                ],
+                [
+                  "夕",
+                  "q"
+                ],
+                [
+                  "寸",
+                  "f"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "uqf",
+              "short_level": 3,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 42,
+              "char": "那",
+              "code": "vfbh",
+              "code_length": 4,
+              "roots": [
+                [
+                  "刀",
+                  "v"
+                ],
+                [
+                  "二",
+                  "f"
+                ],
+                [
+                  "阝",
+                  "b"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "vfb",
+              "short_level": 3,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 77,
+              "char": "它",
+              "code": "pxb",
+              "code_length": 3,
+              "roots": [
+                [
+                  "宀",
+                  "p"
+                ],
+                [
+                  "匕",
+                  "x"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "px",
+              "short_level": 2,
+              "structure": "上下"
+            },
+            {
+              "b0_index": 53,
+              "char": "过",
+              "code": "fpi",
+              "code_length": 3,
+              "roots": [
+                [
+                  "寸",
+                  "f"
+                ],
+                [
+                  "辶",
+                  "p"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "fp",
+              "short_level": 2,
+              "structure": "杂合"
+            }
+          ]
+        },
+        "T1": {
+          "contexts": [
+            {
+              "source": "D20",
+              "source_index": 32,
+              "text": "请把地址写清楚。"
+            },
+            {
+              "source": "D20",
+              "source_index": 66,
+              "text": "这个周末要加班。"
+            }
+          ],
+          "new_chars": [
+            {
+              "b0_index": 74,
+              "char": "新",
+              "code": "usrh",
+              "code_length": 4,
+              "roots": [
+                [
+                  "立",
+                  "u"
+                ],
+                [
+                  "木",
+                  "s"
+                ],
+                [
+                  "斤",
+                  "r"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "usr",
+              "short_level": 3,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 116,
+              "char": "比",
+              "code": "xxn",
+              "code_length": 3,
+              "roots": [
+                [
+                  "匕",
+                  "x"
+                ],
+                [
+                  "匕",
+                  "x"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "xx",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 102,
+              "char": "当",
+              "code": "ivf",
+              "code_length": 3,
+              "roots": [
+                [
+                  "⺌",
+                  "i"
+                ],
+                [
+                  "彐",
+                  "v"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "iv",
+              "short_level": 2,
+              "structure": "上下"
+            },
+            {
+              "b0_index": 63,
+              "char": "里",
+              "code": "jfd",
+              "code_length": 3,
+              "roots": [
+                [
+                  "日",
+                  "j"
+                ],
+                [
+                  "土",
+                  "f"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "-",
+              "short_level": 0,
+              "structure": "杂合"
+            }
+          ]
+        },
+        "T2": {
+          "contexts": [
+            {
+              "source": "D20",
+              "source_index": 30,
+              "text": "这本字典很实用。"
+            },
+            {
+              "source": "D20",
+              "source_index": 13,
+              "text": "他说话的声音很轻。"
+            }
+          ],
+          "new_chars": [
+            {
+              "b0_index": 123,
+              "char": "打",
+              "code": "rsh",
+              "code_length": 3,
+              "roots": [
+                [
+                  "扌",
+                  "r"
+                ],
+                [
+                  "丁",
+                  "s"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "rs",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 131,
+              "char": "较",
+              "code": "luqy",
+              "code_length": 4,
+              "roots": [
+                [
+                  "车",
+                  "l"
+                ],
+                [
+                  "六",
+                  "u"
+                ],
+                [
+                  "乂",
+                  "q"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "lu",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 133,
+              "char": "死",
+              "code": "gqxb",
+              "code_length": 4,
+              "roots": [
+                [
+                  "一",
+                  "g"
+                ],
+                [
+                  "夕",
+                  "q"
+                ],
+                [
+                  "匕",
+                  "x"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "gqx",
+              "short_level": 3,
+              "structure": "上下"
+            },
+            {
+              "b0_index": 83,
+              "char": "更",
+              "code": "gjqi",
+              "code_length": 4,
+              "roots": [
+                [
+                  "一",
+                  "g"
+                ],
+                [
+                  "日",
+                  "j"
+                ],
+                [
+                  "乂",
+                  "q"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "gjq",
+              "short_level": 3,
+              "structure": "杂合"
+            }
+          ]
+        },
+        "T3": {
+          "contexts": [
+            {
+              "source": "D20",
+              "source_index": 28,
+              "text": "她喜欢听古典音乐。"
+            },
+            {
+              "source": "D20",
+              "source_index": 48,
+              "text": "请把手机调成静音。"
+            }
+          ],
+          "new_chars": [
+            {
+              "b0_index": 149,
+              "char": "约",
+              "code": "xqyy",
+              "code_length": 4,
+              "roots": [
+                [
+                  "纟",
+                  "x"
+                ],
+                [
+                  "勹",
+                  "q"
+                ],
+                [
+                  "丶",
+                  "y"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "xq",
+              "short_level": 2,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 198,
+              "char": "按",
+              "code": "rpvg",
+              "code_length": 4,
+              "roots": [
+                [
+                  "扌",
+                  "r"
+                ],
+                [
+                  "宀",
+                  "p"
+                ],
+                [
+                  "女",
+                  "v"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "rpv",
+              "short_level": 3,
+              "structure": "左右"
+            },
+            {
+              "b0_index": 138,
+              "char": "曾",
+              "code": "uljf",
+              "code_length": 4,
+              "roots": [
+                [
+                  "丷",
+                  "u"
+                ],
+                [
+                  "田",
+                  "l"
+                ],
+                [
+                  "日",
+                  "j"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "ul",
+              "short_level": 2,
+              "structure": "上下"
+            },
+            {
+              "b0_index": 105,
+              "char": "无",
+              "code": "fqv",
+              "code_length": 3,
+              "roots": [
+                [
+                  "二",
+                  "f"
+                ],
+                [
+                  "儿",
+                  "q"
+                ]
+              ],
+              "segment": 0,
+              "short_code": "fq",
+              "short_level": 2,
+              "structure": "杂合"
+            }
+          ]
+        }
+      },
+      "taught_keys": [
+        "a",
+        "b",
+        "d",
+        "f",
+        "g",
+        "i",
+        "j",
+        "l",
+        "p",
+        "q",
+        "r",
+        "s",
+        "u",
+        "v",
+        "x",
+        "y"
+      ],
+      "words": [
+        {
+          "anchor_chars": [
+            "这"
+          ],
+          "char_codes": [
+            "ypi",
+            "whj"
+          ],
+          "code": "ypwh",
+          "text": "这个",
+          "weight": 61310
+        },
+        {
+          "anchor_chars": [
+            "要"
+          ],
+          "char_codes": [
+            "ygd",
+            "svf"
+          ],
+          "code": "ygsv",
+          "text": "主要",
+          "weight": 57991
+        },
+        {
+          "anchor_chars": [
+            "地"
+          ],
+          "char_codes": [
+            "fbn",
+            "yygn"
+          ],
+          "code": "fbyy",
+          "text": "地方",
+          "weight": 52641
+        },
+        {
+          "anchor_chars": [
+            "这"
+          ],
+          "char_codes": [
+            "ypi",
+            "sudh"
+          ],
+          "code": "ypsu",
+          "text": "这样",
+          "weight": 48926
+        }
+      ]
+    }
+  },
+  "protocol": "transfer-v1",
+  "schema": "transfer-samples-v1",
+  "sources": {
+    "data/generated/B0-runtime.tsv": "77993423d488f168e8eb17aa4a4bfe5b7ab6c9cb485a8adbb8707085fe326402",
+    "data/generated/wubi86-core.tsv": "c9888f28d3828a95172a183af84c11e7ae71dcec83a6fbca812208d380341317",
+    "platforms/macos/Sources/PassageBank.swift": "6be71f4d69e9381fdccfea57a9bbcc82a64eacdfe09229e9027139e3a18873b5"
+  },
+  "strata": [
+    "novice",
+    "experienced"
+  ]
+}

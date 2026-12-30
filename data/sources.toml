@@ -521,3 +521,12 @@ sha256 = "e80f9933c2cd3a75fab841642d937c966031004e8f9f1b15d2b0d788013dca5f"
 used_for = ["offline-benchmark-only"]
 added_at = "2026-12-30"
 notes = "场景、词语、原文路径；不参与生成或分发"
+
+[[derived]]
+id = "transfer-samples-v1"
+path = "data/transfer-samples-v1.json"
+source_ids = ["D1", "D2", "D4", "D5", "D10", "D15", "D16", "D17", "D17-bis", "D17-ter", "D19", "D20"]
+license = "CC-BY-SA-4.0"
+sha256 = "3c27146228e19a455db78480db37c8a8b1a6adc01800bd08cde706378eee82e8"
+generator = "benchmark/transfer_samples.py"
+notes = "T-LOOP-03 M2 迁移评测冻结样本 v1：A/B 各 8 锚点、4 双字词、4 测次×4 新字、4 测次×2 新语境；排除 §2 示范（24 字）、缺结构 4 码、跨组/跨测次复用；仅用于 benchmark 隔离评测，不入产品词库；gaps 与排除计数写入文件"

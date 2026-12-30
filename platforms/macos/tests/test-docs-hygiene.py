@@ -14,7 +14,7 @@ DOCS = ROOT / 'docs'
 FROZEN = ('archive', 'history', 'reviews', 'design', 'experiments', 'research')
 LIVE_CARD_ALLOWLIST = {'README.md', 'T-ITER-22.md', 'T-ITER-22-coverage.md', 'T-ITER-22-1.1.0-affected.md',
                        'T-ROOT86.md', 'T-STD86.md',
-                       'T-LOOP-03.md', 'T-LOOP-04.md',
+                       'T-LOOP-04.md',
                        'T-LOOP-05.md', 'T-LOOP-06.md', 'T-LOOP-07.md', 'T-LOOP-08.md',
                        'T-LOOP-09.md', 'T-LOOP-10.md', 'T-LOOP-11.md', 'T-LOOP-12.md',
                        'T-LOOP-13.md', 'T-LOOP-14.md', 'T-LOOP-15.md', 'T-LOOP-16.md',
