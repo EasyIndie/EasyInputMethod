@@ -562,7 +562,7 @@ final class PracticeSession {
     }
 
     /// 薄弱字清单：「完整码」题型里这些字额外加权（ADR-335）；`nil` = 不用。
-    private let weak: WeakChars?
+    private var weak: WeakChars?
     /// 薄弱字的额外权重：相当于「错过一次」。
     static let weakBonus = 8
 
@@ -576,6 +576,11 @@ final class PracticeSession {
     func switchKind(_ kind: PracticeKind) {
         self.kind = kind
         reload()
+    }
+
+    /// 配置开关变化时更新薄弱字来源；关闭后既有列表不参与任何题型加权。
+    func setWeak(_ weak: WeakChars?) {
+        self.weak = weak
     }
 
     func reload() {
@@ -1077,6 +1082,10 @@ enum FirstLessonScript {
         }
         return nil
     }
+}
+
+enum ReviewCapability {
+    static let all = PracticeReviewStore.capabilities
 }
 
 /// M2 练习复习摘要（ADR-481 / M2 §4）：六列有界、可删除、未知版本只读。

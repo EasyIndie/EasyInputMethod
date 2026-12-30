@@ -54,3 +54,6 @@ __pycache__/
 tools/eval/last-run.json
 /build/
 /site-out/
+
+# 本地运行/测试可能生成的默认配置，不入库
+/config.toml

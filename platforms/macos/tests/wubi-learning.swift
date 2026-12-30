@@ -1442,3 +1442,132 @@ do {
     FileHandle.standardError.write(Data("review-plan: 结算/阶段/排序/合并/去重/过滤通过\n".utf8))
 }
 print("PASS practice-review-planner: settlement, stages, rollback, ordering, merge, weak switch, determinism")
+
+// T-LOOP-13 / ADR-483：专项首答/短课接入复习摘要、复习入口与重置边界。
+do {
+    require(!ImeConfig.bool("practice.collect_weak_chars"), "薄弱字记录默认关闭")
+    let reviewRoot = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lampyris-loop13-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: reviewRoot, withIntermediateDirectories: true)
+    let progressURL = reviewRoot.appendingPathComponent("practice.tsv")
+    let reviewURL = reviewRoot.appendingPathComponent("practice-review.tsv")
+    // 专项首答错记 wrong，重试不重复写摘要，专项累计照旧。
+    PracticeWindow.shared.prepareForTesting(progressURL: progressURL)
+    let rootQuestion = PracticeWindow.shared.questionForTesting
+    let rootAnswer = PracticeWindow.shared.expectedAnswerForTesting
+    let wrongLetter = "abcdefghijklmnopqrstuvwxy".first { String($0) != rootAnswer } ?? "z"
+    PracticeWindow.shared.typeForTesting(String(wrongLetter))
+    let afterWrong = PracticeReviewStore(url: reviewURL)
+    let wrongRow = afterWrong.row(promptID: rootQuestion, capability: "roots")
+    require(wrongRow?.result == "wrong" && wrongRow?.stage == 0, "专项首错写入摘要")
+    let wrongSettled = wrongRow?.lastSettled
+    require(PracticeWindow.shared.retryStateForTesting, "专项错答进入重试")
+    PracticeWindow.shared.typeForTesting(rootAnswer)
+    let afterRetry = PracticeReviewStore(url: reviewURL)
+    require(afterRetry.row(promptID: rootQuestion, capability: "roots")?.lastSettled == wrongSettled
+        && afterRetry.row(promptID: rootQuestion, capability: "roots")?.result == "wrong", "重试不重复结算")
+    require(PracticeWindow.shared.statsForTesting(.roots).attempts == 2, "专项累计计数保持")
+    // 专项首答正确记录 solo/阶段1。
+    let successDir = reviewRoot.appendingPathComponent("success")
+    try? FileManager.default.createDirectory(at: successDir, withIntermediateDirectories: true)
+    let successProgress = successDir.appendingPathComponent("practice.tsv")
+    PracticeWindow.shared.prepareForTesting(progressURL: successProgress)
+    let answer2 = PracticeWindow.shared.expectedAnswerForTesting
+    let question2 = PracticeWindow.shared.questionForTesting
+    PracticeWindow.shared.typeForTesting(answer2)
+    let successStore = PracticeReviewStore(url: successDir.appendingPathComponent("practice-review.tsv"))
+    let successRow = successStore.row(promptID: question2, capability: "roots")
+    require(successRow?.result == "solo" && successRow?.stage == 1 && successRow?.due == (successRow?.lastSettled ?? 0) + 86_400,
+            "专项首答正确记录 solo 与次日到期")
+    // 短课答对接入摘要。
+    let lessonDir = reviewRoot.appendingPathComponent("lesson")
+    try? FileManager.default.createDirectory(at: lessonDir, withIntermediateDirectories: true)
+    let lessonProgress = lessonDir.appendingPathComponent("practice.tsv")
+    PracticeWindow.shared.prepareForTesting(progressURL: lessonProgress)
+    PracticeWindow.shared.enterLessonForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    let lessonStore = PracticeReviewStore(url: lessonDir.appendingPathComponent("practice-review.tsv"))
+    let lessonRow = lessonStore.row(promptID: "明", capability: "code2")
+    require(lessonRow?.result == "solo" && lessonRow?.stage == 1, "短课首答接入摘要")
+    PracticeWindow.shared.exitLessonForTesting()
+    // 复习空态 + 恢复专项原题。
+    let emptyDir = reviewRoot.appendingPathComponent("empty")
+    try? FileManager.default.createDirectory(at: emptyDir, withIntermediateDirectories: true)
+    PracticeWindow.shared.prepareForTesting(progressURL: emptyDir.appendingPathComponent("practice.tsv"))
+    let specialtyBeforeReview = PracticeWindow.shared.questionForTesting
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.isReviewModeForTesting && PracticeWindow.shared.reviewItemCountForTesting == 0, "复习空态")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("暂时没有待复习"), "空态文案")
+    PracticeWindow.shared.exitReviewForTesting()
+    require(!PracticeWindow.shared.isReviewModeForTesting
+        && PracticeWindow.shared.questionForTesting == specialtyBeforeReview, "复习返回恢复原题")
+    // 到期复习、原因、答对结算、重启保留。
+    let dueDir = reviewRoot.appendingPathComponent("due")
+    try? FileManager.default.createDirectory(at: dueDir, withIntermediateDirectories: true)
+    let dueURL = dueDir.appendingPathComponent("practice-review.tsv")
+    let dueStore = PracticeReviewStore(url: dueURL)
+    let past = Int(Date().timeIntervalSince1970) - 10
+    try? dueStore.record(PracticeReviewStore.Row(promptID: "明", capability: "code2", stage: 0,
+                                                 due: past, lastSettled: past, result: "help"))
+    PracticeWindow.shared.prepareForTesting(progressURL: dueDir.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1
+        && PracticeWindow.shared.reviewQuestionForTesting == "明", "到期摘要进入复习")
+    require(PracticeWindow.shared.reviewPromptForTesting.contains("复习"), "复习首屏给原因：\(PracticeWindow.shared.reviewPromptForTesting)")
+    PracticeWindow.shared.reviewTypeForTesting("je")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("独立答对"), "复习答对反馈")
+    let afterDue = PracticeReviewStore(url: dueURL)
+    require(afterDue.row(promptID: "明", capability: "code2")?.stage == 1, "复习答对推进阶段")
+    PracticeWindow.shared.reviewAdvanceForTesting()
+    require(PracticeWindow.shared.reviewPromptForTesting.contains("本轮复习完成")
+        && PracticeWindow.shared.reviewFeedbackForTesting.contains("明天再练"), "完成给下一次提示")
+    PracticeWindow.shared.exitReviewForTesting()
+    // 开关两态：关闭时既有 weak 不用于复习，开启时入队。
+    let weakDir = reviewRoot.appendingPathComponent("weak")
+    try? FileManager.default.createDirectory(at: weakDir, withIntermediateDirectories: true)
+    try? "明\t3\t9999999999\n".write(to: weakDir.appendingPathComponent("weak-chars.tsv"), atomically: true, encoding: .utf8)
+    PracticeWindow.shared.prepareForTesting(progressURL: weakDir.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.setWeakEnabledForTesting(false)
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 0, "关闭后既有薄弱字不用于复习")
+    PracticeWindow.shared.exitReviewForTesting()
+    PracticeWindow.shared.setWeakEnabledForTesting(true)
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1
+        && PracticeWindow.shared.reviewPromptForTesting.contains("拼音"), "开启后薄弱字带来源入队")
+    PracticeWindow.shared.exitReviewForTesting()
+    PracticeWindow.shared.setWeakEnabledForTesting(false)
+    // 切私有根互不串联。
+    let otherRoot = reviewRoot.appendingPathComponent("other")
+    try? FileManager.default.createDirectory(at: otherRoot, withIntermediateDirectories: true)
+    PracticeWindow.shared.prepareForTesting(progressURL: otherRoot.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 0, "切私有根不读另一根摘要")
+    PracticeWindow.shared.exitReviewForTesting()
+    // 重置：取消不清；失败列明未删；重试成功；清三文件与内存。
+    let resetDir = reviewRoot.appendingPathComponent("reset")
+    try? FileManager.default.createDirectory(at: resetDir, withIntermediateDirectories: true)
+    let resetProgressURL = resetDir.appendingPathComponent("practice.tsv")
+    PracticeWindow.shared.prepareForTesting(progressURL: resetProgressURL)
+    PracticeProgress(url: resetProgressURL).record(char: "口", kind: .roots, correct: true, now: 1)
+    WeakChars(url: resetDir.appendingPathComponent("weak-chars.tsv")).record("明")
+    let resetReviewURL = resetDir.appendingPathComponent("practice-review.tsv")
+    let resetReview = PracticeReviewStore(url: resetReviewURL)
+    try? resetReview.record(PracticeReviewStore.Row(promptID: "明", capability: "code2", stage: 0,
+                                                    due: past, lastSettled: past, result: "wrong"))
+    let filesBefore = [resetProgressURL, resetDir.appendingPathComponent("weak-chars.tsv"), resetReviewURL]
+    let cancelled = PracticeWindow.shared.resetPracticeDataForTesting(confirm: false)
+    require(cancelled.isEmpty && filesBefore.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }, "取消重置不清数据")
+    try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: resetDir.path)
+    let failed = PracticeWindow.shared.resetPracticeDataForTesting(confirm: true)
+    require(!failed.isEmpty && failed.contains("practice.tsv"), "删除失败列明文件")
+    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: resetDir.path)
+    let retried = PracticeWindow.shared.resetPracticeDataForTesting(confirm: true)
+    require(retried.isEmpty && filesBefore.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }, "重试清理三文件")
+    require(PracticeProgress(url: resetProgressURL).rows.isEmpty
+        && WeakChars(url: resetDir.appendingPathComponent("weak-chars.tsv")).rows.isEmpty
+        && PracticeReviewStore(url: resetReviewURL).rows.isEmpty, "重置后内存与磁盘为空")
+    require(!PracticeWindow.shared.kindEnabledForTesting(.code1), "重置后专项回到初始锁定")
+    try? FileManager.default.removeItem(at: reviewRoot)
+}
+print("PASS practice-review-integration: specialty/lesson summaries, review entry, weak switch, reset failure retry")
