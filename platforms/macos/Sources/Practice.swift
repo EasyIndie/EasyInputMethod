@@ -335,12 +335,20 @@ final class PracticeProgress {
     func row(char: String, kind: PracticeKind) -> Row? { rows[key(char, kind)] }
 
     private func load() {
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        guard let data = try? Data(contentsOf: url), data.count <= Self.maxBytes,
+              let text = String(data: data, encoding: .utf8) else { return }
+        let kinds = Set(PracticeKind.allCases.map(\.rawValue))
         for line in text.split(separator: "\n") where !line.hasPrefix("#") {
             let fields = line.split(separator: "\t").map(String.init)
-            guard fields.count == 5, let attempts = Int(fields[2]), let correct = Int(fields[3]),
-                  let last = Int(fields[4]) else { continue }
+            guard fields.count == 5, fields[0].count == 1, kinds.contains(fields[1]),
+                  let attempts = Int(fields[2]), let correct = Int(fields[3]),
+                  let last = Int(fields[4]), attempts >= 0, attempts <= 1_000_000,
+                  correct >= 0, correct <= attempts, last >= 0 else { continue }
             rows["\(fields[0])\t\(fields[1])"] = Row(attempts: attempts, correct: correct, lastSeen: last)
+        }
+        while rows.count > Self.maxRows {
+            guard let drop = rows.min(by: { ($0.value.attempts, $0.value.lastSeen) < ($1.value.attempts, $1.value.lastSeen) }) else { break }
+            rows[drop.key] = nil
         }
     }
 
@@ -357,22 +365,34 @@ final class PracticeProgress {
         save()
     }
 
-    /// 原子写：先写临时文件再替换；失败保留旧文件。
+    /// 原子写：先写临时文件再替换；失败保留旧文件，超限按行淘汰而不截半行。
     func save() {
-        var lines = ["# 萤火虫练习进度 v1：字\t题型\t次数\t正确\t最近时间（离线，可删除重置）"]
-        for (key, row) in rows.sorted(by: { $0.key < $1.key }) {
-            lines.append("\(key)\t\(row.attempts)\t\(row.correct)\t\(row.lastSeen)")
+        let header = "# 萤火虫练习进度 v1：字\t题型\t次数\t正确\t最近时间（离线，可删除重置）"
+        var kept = rows
+        func payload(_ values: [String: Row]) -> String {
+            var lines = [header]
+            for (key, row) in values.sorted(by: { $0.key < $1.key }) {
+                lines.append("\(key)\t\(row.attempts)\t\(row.correct)\t\(row.lastSeen)")
+            }
+            return lines.joined(separator: "\n") + "\n"
         }
-        var payload = lines.joined(separator: "\n") + "\n"
-        if payload.utf8.count > Self.maxBytes {
-            payload = String(payload.prefix(Self.maxBytes / 2)) + "\n"
+        var text = payload(kept)
+        while kept.count > 1, text.utf8.count > Self.maxBytes {
+            guard let drop = kept.min(by: { ($0.value.attempts, $0.value.lastSeen) < ($1.value.attempts, $1.value.lastSeen) }) else { break }
+            kept[drop.key] = nil
+            text = payload(kept)
+        }
+        if text.utf8.count > Self.maxBytes {
+            kept = [:]
+            text = header + "\n"
         }
         let directory = url.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let temporary = directory.appendingPathComponent(".practice.tsv.\(UUID().uuidString)")
         do {
-            try payload.write(to: temporary, atomically: false, encoding: .utf8)
+            try text.write(to: temporary, atomically: false, encoding: .utf8)
             _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
+            rows = kept
         } catch {
             try? FileManager.default.removeItem(at: temporary)
         }
@@ -416,14 +436,28 @@ final class WeakChars {
     private(set) var rows: [String: (count: Int, lastSeen: Int)] = [:]
     let url: URL
 
+    static let maxBytes = 64 * 1024
+
     init(url: URL) {
         self.url = url
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        guard let data = try? Data(contentsOf: url), data.count <= Self.maxBytes,
+              let text = String(data: data, encoding: .utf8) else { return }
         for line in text.split(separator: "\n") where !line.hasPrefix("#") {
             let fields = line.split(separator: "\t").map(String.init)
-            guard fields.count == 3, fields[0].count == 1, let count = Int(fields[1]), let last = Int(fields[2])
-            else { continue }
-            rows[fields[0]] = (count, last)
+            guard fields.count == 3, fields[0].count == 1,
+                  let count = Int(fields[1]), let last = Int(fields[2]),
+                  count > 0, count <= 1_000_000, last >= 0 else { continue }
+            rows[fields[0]] = (min(count, Self.maxRowsValue), last)
+        }
+        trim()
+    }
+
+    private static let maxRowsValue = 1_000_000
+
+    private func trim() {
+        while rows.count > Self.maxRows {
+            guard let drop = rows.min(by: { ($0.value.count, $0.value.lastSeen) < ($1.value.count, $1.value.lastSeen) }) else { break }
+            rows[drop.key] = nil
         }
     }
 
@@ -454,18 +488,31 @@ final class WeakChars {
         save()
     }
 
-    /// 原子写：先写临时文件再替换；失败保留旧文件。
+    /// 原子写：先写临时文件再替换；超限按行淘汰，不截半行。
     private func save() {
-        var lines = ["# 萤火虫薄弱字清单 v1：字\t拼音兜底次数\t最近时间（离线，可删除清空）"]
-        for (char, row) in rows.sorted(by: { $0.key < $1.key }) {
-            lines.append("\(char)\t\(row.count)\t\(row.lastSeen)")
+        let header = "# 萤火虫薄弱字清单 v1：字\t拼音兜底次数\t最近时间（离线，可删除清空）"
+        var kept = rows
+        func payload(_ values: [String: (count: Int, lastSeen: Int)]) -> String {
+            var lines = [header]
+            for (char, row) in values.sorted(by: { $0.key < $1.key }) {
+                lines.append("\(char)\t\(row.count)\t\(row.lastSeen)")
+            }
+            return lines.joined(separator: "\n") + "\n"
         }
+        var text = payload(kept)
+        while kept.count > 1, text.utf8.count > Self.maxBytes {
+            guard let drop = kept.min(by: { ($0.value.count, $0.value.lastSeen) < ($1.value.count, $1.value.lastSeen) }) else { break }
+            kept[drop.key] = nil
+            text = payload(kept)
+        }
+        if text.utf8.count > Self.maxBytes { kept = [:]; text = header + "\n" }
         let directory = url.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let temporary = directory.appendingPathComponent(".weak-chars.tsv.\(UUID().uuidString)")
         do {
-            try (lines.joined(separator: "\n") + "\n").write(to: temporary, atomically: false, encoding: .utf8)
+            try text.write(to: temporary, atomically: false, encoding: .utf8)
             _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
+            rows = kept
         } catch {
             try? FileManager.default.removeItem(at: temporary)
         }
@@ -1029,5 +1076,192 @@ enum FirstLessonScript {
             return String(fields[0]).lowercased()
         }
         return nil
+    }
+}
+
+/// M2 练习复习摘要（ADR-481 / M2 §4）：六列有界、可删除、未知版本只读。
+/// 只存已核验题面 ID、能力与调度摘要；不收自由文本、错码、应用、用时或偏好。
+final class PracticeReviewStore {
+    struct Row: Equatable {
+        let promptID: String
+        let capability: String
+        var stage: Int
+        var due: Int
+        var lastSettled: Int
+        var result: String
+    }
+    enum StoreError: Error { case invalid(String), readOnly(String), io(String) }
+
+    static let maxRows = 3000
+    static let maxBytes = 256 * 1024
+    static let header = "# practice-review-v1"
+    static let capabilities: Set<String> = ["roots", "code1", "code2", "code3", "code",
+                                            "phrase", "recognition", "split"]
+    static let results: Set<String> = ["wrong", "help", "skip", "solo"]
+    private(set) var rows: [String: Row] = [:]
+    private(set) var loadWarning: String?
+    private(set) var loadError: String?
+    private(set) var readOnly = false
+    let url: URL
+
+    init(url: URL) {
+        self.url = url
+        load()
+    }
+
+    static func defaultURL(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        applicationSupport: URL? = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask).first
+    ) -> URL {
+        let base = ImePaths.supportDirectory(environment: environment, applicationSupport: applicationSupport)
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Lampyris", isDirectory: true)
+        return base.appendingPathComponent("practice-review.tsv")
+    }
+
+    private static func key(_ id: String, _ capability: String) -> String { "\(id)\t\(capability)" }
+
+    private static func valid(_ row: Row) -> Bool {
+        !row.promptID.isEmpty && row.promptID.count <= 16
+            && !row.promptID.contains(where: { $0 == "\t" || $0 == "\n" || $0 == "\r" })
+            && capabilities.contains(row.capability)
+            && (0...4).contains(row.stage)
+            && row.due >= 0 && row.due <= 10_000_000_000
+            && row.lastSettled >= 0 && row.lastSettled <= 10_000_000_000
+            && results.contains(row.result)
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: url) else { return }
+        guard data.count <= Self.maxBytes else {
+            loadError = "练习复习摘要超过大小上限"
+            readOnly = true
+            return
+        }
+        guard let text = String(data: data, encoding: .utf8) else {
+            loadError = "练习复习摘要不是 UTF-8"
+            readOnly = true
+            return
+        }
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard let first = lines.first.map(String.init), first == Self.header else {
+            loadError = "练习复习摘要版本未知或缺少文件头"
+            readOnly = true
+            return
+        }
+        lines.removeFirst()
+        var skipped = 0
+        for line in lines {
+            if line.isEmpty { continue }
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            guard fields.count == 6,
+                  let stage = Int(fields[2]), let due = Int(fields[3]),
+                  let settled = Int(fields[4]) else {
+                skipped += 1
+                continue
+            }
+            let row = Row(promptID: fields[0], capability: fields[1], stage: stage,
+                          due: due, lastSettled: settled, result: fields[5])
+            guard Self.valid(row) else { skipped += 1; continue }
+            rows[Self.key(row.promptID, row.capability)] = row
+        }
+        if skipped > 0 { loadWarning = "跳过 \(skipped) 行无效练习记录" }
+        while rows.count > Self.maxRows { evictOne(&rows) }
+    }
+
+    private func evictOne(_ values: inout [String: Row]) {
+        let stage4 = values.filter { $0.value.stage == 4 }
+        let pool = stage4.isEmpty ? values : stage4
+        guard let victim = pool.min(by: {
+            if $0.value.lastSettled != $1.value.lastSettled {
+                return $0.value.lastSettled < $1.value.lastSettled
+            }
+            return $0.key < $1.key
+        }) else { return }
+        values[victim.key] = nil
+    }
+
+    private func serialized(_ values: [String: Row]) -> String {
+        var lines = [Self.header]
+        for row in values.values.sorted(by: {
+            ($0.promptID, $0.capability) < ($1.promptID, $1.capability)
+        }) {
+            lines.append("\(row.promptID)\t\(row.capability)\t\(row.stage)\t\(row.due)\t\(row.lastSettled)\t\(row.result)")
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    private func commit(_ values: inout [String: Row]) throws {
+        var kept = values
+        while kept.count > Self.maxRows { evictOne(&kept) }
+        var text = serialized(kept)
+        while kept.count > 1, text.utf8.count > Self.maxBytes {
+            evictOne(&kept)
+            text = serialized(kept)
+        }
+        if text.utf8.count > Self.maxBytes {
+            kept = [:]
+            text = Self.header + "\n"
+        }
+        let directory = url.deletingLastPathComponent()
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        } catch {
+            throw StoreError.io("无法创建练习数据目录")
+        }
+        let temporary = directory.appendingPathComponent(".practice-review.tsv.\(UUID().uuidString)")
+        do {
+            try text.write(to: temporary, atomically: false, encoding: .utf8)
+            if FileManager.default.fileExists(atPath: url.path) {
+                _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
+            } else {
+                try FileManager.default.moveItem(at: temporary, to: url)
+            }
+            values = kept
+            rows = kept
+        } catch {
+            try? FileManager.default.removeItem(at: temporary)
+            throw StoreError.io("保存练习复习摘要失败")
+        }
+    }
+
+    func record(_ row: Row) throws {
+        guard Self.valid(row) else { throw StoreError.invalid("练习复习记录字段非法") }
+        if readOnly { throw StoreError.readOnly(loadError ?? "当前文件只读") }
+        var next = rows
+        next[Self.key(row.promptID, row.capability)] = row
+        try commit(&next)
+    }
+
+    func remove(promptID: String, capability: String) throws {
+        guard !promptID.isEmpty else { throw StoreError.invalid("题面 ID 为空") }
+        if readOnly { throw StoreError.readOnly(loadError ?? "当前文件只读") }
+        var next = rows
+        next[Self.key(promptID, capability)] = nil
+        try commit(&next)
+    }
+
+    func reset() throws {
+        if readOnly { throw StoreError.readOnly(loadError ?? "当前文件只读") }
+        do {
+            if FileManager.default.fileExists(atPath: url.path) {
+                try FileManager.default.removeItem(at: url)
+            }
+            rows = [:]
+        } catch {
+            throw StoreError.io("删除练习复习摘要失败")
+        }
+    }
+
+    func row(promptID: String, capability: String) -> Row? {
+        rows[Self.key(promptID, capability)]
+    }
+
+    var summary: String {
+        guard !rows.isEmpty else { return "还没有练习复习记录" }
+        let learning = rows.values.filter { $0.stage >= 1 && $0.stage <= 4 }.count
+        let due = rows.values.filter { $0.stage < 4 }.count
+        return "复习摘要 \(rows.count) 条 · 在学 \(learning) · 待巩固 \(due)"
     }
 }

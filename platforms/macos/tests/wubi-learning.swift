@@ -1264,3 +1264,93 @@ require(composingSession.buffer.isEmpty, "关窗取消练习字段合成")
 require(PracticeWindow.shared.windowForTesting == nil, "关窗释放")
 InHostTextInput.shared.resourceRootOverrideForTesting = nil
 print("PASS first-lesson-trial: short/full/pinyin/auto-commit, per-char, retry, paste, missing resources, close cancel")
+
+// T-LOOP-11 / ADR-481：六列复习摘要与旧 v1 存储边界（临时目录，不碰日用数据）。
+do {
+    let reviewDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lampyris-review-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: reviewDir, withIntermediateDirectories: true)
+    let reviewURL = reviewDir.appendingPathComponent("practice-review.tsv")
+    let cold = PracticeReviewStore(url: reviewURL)
+    require(cold.rows.isEmpty && !FileManager.default.fileExists(atPath: reviewURL.path), "冷启动零新文件")
+    require(cold.summary.contains("没有"), "空摘要文案")
+    let row = PracticeReviewStore.Row(promptID: "明", capability: "code2", stage: 0, due: 100, lastSettled: 50, result: "solo")
+    try cold.record(row)
+    let reloaded = PracticeReviewStore(url: reviewURL)
+    require(reloaded.row(promptID: "明", capability: "code2") == row, "首次写可重载")
+    require(reloaded.rows.count == 1, "首次写一条")
+    let otherDir = reviewDir.appendingPathComponent("other-root")
+    let other = PracticeReviewStore(url: otherDir.appendingPathComponent("practice-review.tsv"))
+    require(other.rows.isEmpty, "隔离两根互不读写")
+    try other.record(PracticeReviewStore.Row(promptID: "天", capability: "code2", stage: 1, due: 200, lastSettled: 100, result: "solo"))
+    require(PracticeReviewStore(url: reviewURL).rows.count == 1, "另一根写入不影响本根")
+    // 坏行跳过但保留有效行；重复主键取后行（同秒后者胜）
+    try? "# practice-review-v1\n明\tcode2\t2\t200\t60\tsolo\nbad\n月\tunknown\t1\t1\t1\tsolo\n明\tcode2\t1\t150\t70\twrong\n".write(to: reviewURL, atomically: true, encoding: .utf8)
+    let dirty = PracticeReviewStore(url: reviewURL)
+    require(dirty.rows.count == 1 && dirty.loadWarning?.contains("跳过") == true, "坏行逐行跳过并告知")
+    require(dirty.row(promptID: "明", capability: "code2")?.stage == 1
+        && dirty.row(promptID: "明", capability: "code2")?.result == "wrong", "重复主键取后行")
+    // 未知版本只读且不覆盖
+    let beforeUnknown = "# practice-review-v9\n明\tcode2\t0\t1\t1\tsolo\n"
+    try? beforeUnknown.write(to: reviewURL, atomically: true, encoding: .utf8)
+    let unknown = PracticeReviewStore(url: reviewURL)
+    require(unknown.readOnly && unknown.loadError != nil, "未知版本只读报错")
+    var rejected = false
+    do { try unknown.record(row) } catch { rejected = true }
+    require(rejected && (try? String(contentsOf: reviewURL, encoding: .utf8)) == beforeUnknown, "未知版本禁止覆盖")
+    // 超限文件拒绝读取且不覆盖
+    let big = String(repeating: "x", count: PracticeReviewStore.maxBytes + 1)
+    try? big.write(to: reviewURL, atomically: true, encoding: .utf8)
+    let oversized = PracticeReviewStore(url: reviewURL)
+    require(oversized.readOnly && oversized.loadError != nil, "超限文件拒绝")
+    // 行数/字节上限：按行淘汰，不截半行
+    let limitURL = reviewDir.appendingPathComponent("limit.tsv")
+    var seededLines = [PracticeReviewStore.header]
+    for i in 0..<(PracticeReviewStore.maxRows + 5) {
+        let id = String(format: "字%04d", i)
+        seededLines.append("\(id)\tcode\t4\t\(i)\t\(i)\tsolo")
+    }
+    try? (seededLines.joined(separator: "\n") + "\n").write(to: limitURL, atomically: true, encoding: .utf8)
+    let limited = PracticeReviewStore(url: limitURL)
+    require(limited.rows.count == PracticeReviewStore.maxRows, "读入行数有界 \(limited.rows.count)")
+    try? limited.record(PracticeReviewStore.Row(promptID: "新字", capability: "code", stage: 0,
+                                                due: 1, lastSettled: 1, result: "solo"))
+    let limitedReload = PracticeReviewStore(url: limitURL)
+    require(limitedReload.rows.count == PracticeReviewStore.maxRows, "写回行数有界 \(limitedReload.rows.count)")
+    let limitText = try! String(contentsOf: limitURL, encoding: .utf8)
+    let limitLines = limitText.split(separator: "\n")
+    require(limitText.hasPrefix("# practice-review-v1\n") && limitText.hasSuffix("\n")
+        && limitLines.first == "# practice-review-v1"
+        && limitLines.dropFirst().allSatisfy { $0.split(separator: "\t").count == 6 }, "不截半行")
+    require(limitText.utf8.count <= PracticeReviewStore.maxBytes, "字节有界")
+    // 只读目录失败保留旧文件
+    let readOnlyDir = reviewDir.appendingPathComponent("readonly")
+    try? FileManager.default.createDirectory(at: readOnlyDir, withIntermediateDirectories: true)
+    let roURL = readOnlyDir.appendingPathComponent("practice-review.tsv")
+    let ro = PracticeReviewStore(url: roURL)
+    try? ro.record(row)
+    let oldBytes = try! Data(contentsOf: roURL)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readOnlyDir.path)
+    var ioFailed = false
+    do { try ro.record(PracticeReviewStore.Row(promptID: "天", capability: "code2", stage: 1, due: 2, lastSettled: 2, result: "solo")) } catch { ioFailed = true }
+    let roAfter = try! Data(contentsOf: roURL)
+    require(ioFailed && roAfter == oldBytes, "只读失败保留旧文件")
+    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: readOnlyDir.path)
+    try? ro.reset()
+    require(!FileManager.default.fileExists(atPath: roURL.path), "重置删除摘要")
+    // 旧 v1 加载器：坏行/溢出跳过、首写与原子替换、有界
+    let oldURL = reviewDir.appendingPathComponent("old.tsv")
+    try? "# head\n明\tcode\t-1\t1\t1\n明\tcode\t999999999999999999999\t0\t1\n明\tunknown\t1\t1\t1\n明\tcode\t1\t1\t1\n".write(to: oldURL, atomically: true, encoding: .utf8)
+    let oldProgress = PracticeProgress(url: oldURL)
+    require(oldProgress.rows.count == 1 && oldProgress.rows["明\tcode"]?.attempts == 1, "旧进度跳过坏行与溢出")
+    let firstURL = reviewDir.appendingPathComponent("first-write.tsv")
+    let first = PracticeProgress(url: firstURL)
+    first.record(char: "明", kind: .code, correct: true, now: 1)
+    let firstBytes = (try? String(contentsOf: firstURL, encoding: .utf8)) ?? ""
+    require(firstBytes.contains("明\tcode\t1\t1\t1") && firstBytes.hasSuffix("\n"), "旧进度首写完整")
+    let weakURL = reviewDir.appendingPathComponent("weak.tsv")
+    try? "# head\n明\t0\t1\n天\t999999999999999999999\t1\n明\t2\t5\n".write(to: weakURL, atomically: true, encoding: .utf8)
+    let weak = WeakChars(url: weakURL)
+    require(weak.rows["明"]?.count == 2 && weak.rows["天"] == nil, "旧薄弱字跳过坏行与溢出")
+    try? FileManager.default.removeItem(at: reviewDir)
+}
+print("PASS practice-review-store: cold start, reload, isolation, bad lines, versions, bounds, atomic failure, old loaders")
