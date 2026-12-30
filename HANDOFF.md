@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-30 / pi · dev 待最终文档 PR · **M1 #420–#425 已在 029e05b 第三签名包全部验收通过**；待合入文档后关闭 #420/#424。已发布版本仍是 1.6.6，M2–M4 未启动。
+- 2026-12-30 / pi · dev `aaa1c20` · **M1 #420–#425 已全部验收关闭，里程碑 M1 已结项**；已发布版本仍是 1.6.6，M2–M4 未启动。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make macos-offline-tests`（79 文件 / 432 例）通过；PR #435 五项检查通过并合入 main `ac1d1df`。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
@@ -9,7 +9,7 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-30） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 1066 行 `86d429206c75`，`practice.tsv` 2 行 `620d25a0adb0`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`）；本轮用户数据另备份于 `benchmark/out/userdata-backup-029e05b/` |
+| **air**（arm64 / macOS 27.2.1，2026-12-30） | 1.6.6 / 63 候选 `25e3e36`，ZIP `79dd78546d25715d882953bba39af6ed015650fdcac18ba9e971c3a9affbc321`，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`，24 个探针 | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11；词库 1094 行 `3aaed19260a8`，`practice.tsv` 2 行 `620d25a0adb0`，萤火虫 default | `updates/acceptance-757B219A-28B2-4439-862B-CBA35D563964/backup/Lampyris.app`（旧 9c03ba3，执行 `e30575bb…`）；本轮用户数据另备份于 `benchmark/out/userdata-backup-029e05b/` |
 | 第三候选 `029e05b` | Acceptance `52754907130`，ZIP `1b884d487e89b2731af46f6cba1069ddb1781071f61a8e1e159b05587977db67`，执行 `55c93b3b89d9c956d39071236bd10dbfed220b2c40f6f00424045d5b85cb89de`，包在 `benchmark/out/acceptance-52754907130/extracted/Lampyris-1.6.6-universal/Lampyris.app`；每轮结束已恢复 1.6.6 | 未安装 | |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
@@ -24,6 +24,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 | 签名包复测 | 4eac869 与 402a4c9 [隔离记录](benchmark/commit.md)：空格中位降至 1.89 / 1.97–2.295 ms，写入 112 KiB；402a4c9 CPU 1.983 秒、能量 0.248 J，60/60 编辑区通过，逐字轮次探针 78 中止未签收 |
 | ADR-472 | PR #438 合入 main `029e05b`；中文空闲态确定的小写首字母先交付预编辑，组合导航测试与 make verify、macOS 79 文件 432 例通过。第三包字母中位 2.39/2.215 ms，配对旧包与复测确认 P95 未回归 |
 | 第三包验收 | `m1.dXkCvE` 完整批次：六类编辑区正式 60/60、预热 12/12；整词 172 键、逐字 12/12 115 键；400 键 CPU 2.000 s、能量 0.351 J、写入 112 KiB、footprint 峰值 31.58 MiB；空格慢/快 2.145/1.84 ms。配对旧包 `m1.8EaXX1` 与复测 `m1.lBd3WB` 确认字母中位/P95 未回归，最终恢复 1.6.6、输入源与用户数据摘要一致 |
+| M1 关闭 | PR #438 合入 main `029e05b`；PR #439 记录验收并合入 main `aaa1c20`；#420–#425 全部关闭，里程碑 M1 closed（6/6） |
 | 门禁 | make verify、54 项 Benchmark、生成器 2 例、macOS 79 文件 432 例通过。低磁盘时共享缓存回收静态库，用 PATH 前置 ~/.cargo/bin，JOBS=4 串行衔接构建和测试 |
 
 [长期竞品对比](benchmark/comparison.md) ADR-462：`benchmark/comparison.json` 单一源生成 Markdown 与 `site/benchmark.html`，首页/标准页导航与页脚已接入；生成器校验 schema/证据/生成物一致，Pages 工作流部署前运行 `--check`，站点回归新增对比页自包含与同步检查。
@@ -81,8 +82,6 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 3. 未决
 
-- [ ] M1 #420/#424：第三签名包 `029e05b` 已按干净桌面批次验收通过（`m1.dXkCvE`、旧新配对 `m1.8EaXX1`/`m1.lBd3WB`），待文档 PR 合入 main 后补证据评论并关闭两个 issue。验收后已恢复 1.6.6、输入源及用户数据摘要。
-
 - [ ] 对比页与圆角 favicon 已上线（Pages 52562673571，`/benchmark.html` 图表结构、`/favicon.ico`、`/assets/favicon.png`、`/assets/apple-touch-icon.png` 均回读 200 且 PNG 为 RGBA）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
 
 - [ ] 模拟系统快捷键与真实菜单切换尚未逐项对照；跨应用微明仍先启用 Shift 切中文（ADR-457），不视为默认体验通过。
@@ -109,7 +108,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 4. 下一步
 
-- M1 收尾：合并本次文档 PR（benchmark/commit.md、ADR 状态、ROADMAP、HANDOFF），补证据评论并关闭 #420/#424，确认里程碑 M1 全部关闭。M2（学·练·用闭环）等待用户指示后再从 #431/#432/#429 推进；M3/M4 暂不启动。
+- M1 已完成并结项，无待处理项。M2（学·练·用闭环）等待用户指示后再从 #431/#432/#429 推进；M3/M4 暂不启动。
+- 已装 1.6.6 与萤火虫输入源保持用户日用状态；候选包只保留在 `benchmark/out/acceptance-52754907130/`，未安装。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -132,6 +132,8 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-30 / pi 收尾：PR #439 合入 main `aaa1c20`；关闭 #420/#424 并结项里程碑 M1（6/6）。已装 1.6.6（`daa0e8fa792a`）、config `58083b8620c4`、词库 1094 行 `3aaed19260a8`、输入源萤火虫与工作树 clean 均核对一致；下一次从 M2 待用户指示开始。
 
 - 2026-12-30 / pi：M1 第三签名包 029e05b 完整验收通过（`m1.dXkCvE`：空格慢/快 2.145/1.84 ms，字母 2.39/2.215 ms，CPU 2.000 s，能量 0.351 J，写入 112 KiB，六类编辑区 60/60，整词 172 键、逐字 115 键）。配对旧包确认字母 P95 回归来自环境负载，复测 7.18 ms；已恢复 1.6.6、输入源，用户数据未变。
 
