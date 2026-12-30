@@ -21,14 +21,14 @@ class CompositionNavigationTests(unittest.TestCase):
                            "SWIFT_MODULECACHE_PATH": (os.environ.get('LAMPYRIS_SWIFT_MODULE_CACHE') or str(temporary / 'module-cache'))}
             shutil.copyfile(ROOT / "platforms/macos/tests/composition-navigation.swift", temporary / "main.swift")
             commands = [
-                (["cargo", "build", "--release", "-p", "ime-ffi"], 60),
+                (["cargo", "build", "--release", "-p", "ime-ffi"], 180),
                 (["swiftc", "-warnings-as-errors", "-I", str(ROOT / "crates/ime-ffi/include"),
                   str(temporary / "main.swift"),
                   *[str(ROOT / ("modules/keymap/Sources" if name.startswith("Keyboard") or name.startswith("KeymapPanel") or name == "KeyRootLayout.swift" else "platforms/macos/Sources") / name) for name in
                     ["ImeSession.swift", "Config.swift", "CandidateWindow.swift", "InHostTextInput.swift", "WindowPlacement.swift", "CaretPlacement.swift", "LearningHints.swift", "Practice.swift", "PracticeWindow.swift", "PassageBank.swift", "PassageWindow.swift", "PracticeAnswerView.swift", "PracticeExplanationView.swift", "RootNotes.swift", *KEYMAP_SOURCES]],
                   str(ROOT / "target/release/libime_ffi.a"), "-framework", "AppKit",
-                  "-o", str(temporary / "probe")], 90),
-                ([str(temporary / "probe"), str(temporary)], 10),
+                  "-o", str(temporary / "probe")], 300),
+                ([str(temporary / "probe"), str(temporary)], 30),
             ]
             for command, timeout in commands:
                 result = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True,

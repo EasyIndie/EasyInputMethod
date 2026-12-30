@@ -165,7 +165,7 @@ jobs:
           components: rustfmt, clippy
           targets: aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-        if: needs.detect.outputs.lane == 'full'
+        if: needs.detect.outputs.lane != 'docs'
       - name: Install cargo-deny (retry + crates.io 回退)
         run: ./scripts/install-cargo-deny.sh
         if: needs.detect.outputs.lane != 'docs'
@@ -201,6 +201,7 @@ jobs:
       - name: Verify all offline macOS and packaging regressions
         if: needs.detect.outputs.lane == 'full'
         run: |
+          cargo build --release -p ime-ffi
           make macos-offline-tests
       - name: Verify isolated updater source and offline safety
         if: needs.detect.outputs.lane == 'full'
@@ -217,6 +218,7 @@ jobs:
         if: needs.detect.outputs.lane == 'tooling'
         run: |
           make verify
+          cargo build --release -p ime-ffi
           make macos-offline-tests
 
       - name: Tooling lane - compile the macOS probes

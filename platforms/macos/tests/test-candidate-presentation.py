@@ -53,9 +53,9 @@ class CandidatePresentationTests(unittest.TestCase):
                     ["ImeSession.swift", "Config.swift", "CandidateWindow.swift", "InHostTextInput.swift", "WindowPlacement.swift", "CaretPlacement.swift", "LearningHints.swift", "Practice.swift", "PracticeWindow.swift", "PassageBank.swift", "PassageWindow.swift", "PracticeAnswerView.swift", "PracticeExplanationView.swift", "RootNotes.swift", *KEYMAP_SOURCES, "StateHUD.swift"]],
                   str(ROOT / "target/release/libime_ffi.a"), "-framework", "AppKit"]
             commands = [
-                (["cargo", "build", "--release", "-p", "ime-ffi"], 60),
-                ([*compile_command, "-o", str(temporary / "probe")], 90),
-                ([str(temporary / "probe"), str(temporary), str(output), str(ROOT / "data/generated")], 30),
+                (["cargo", "build", "--release", "-p", "ime-ffi"], 180),
+                ([*compile_command, "-o", str(temporary / "probe")], 300),
+                ([str(temporary / "probe"), str(temporary), str(output), str(ROOT / "data/generated")], 120),
             ]
             for command, timeout in commands:
                 if command[0] == str(temporary / "probe"):
@@ -83,7 +83,7 @@ class CandidatePresentationTests(unittest.TestCase):
             check_log(probe, "1", "")
             diagnostic = temporary / "layout-probe"
             subprocess.run([*compile_command, "-D", "LAMPYRIS_LAYOUT_DIAGNOSTICS",
-                            "-o", diagnostic], cwd=ROOT, env=environment, timeout=90, check=True)
+                            "-o", diagnostic], cwd=ROOT, env=environment, timeout=300, check=True)
             check_log(diagnostic, "0", "")
             check_log(diagnostic, "1", "[hud] inlineStatus\n[hud] hidden\n")
 
