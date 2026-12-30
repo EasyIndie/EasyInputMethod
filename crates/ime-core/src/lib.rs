@@ -634,18 +634,32 @@ impl Session {
         if table_count == 0 {
             return;
         }
+        let full = self.buffer.len() >= 3
+            && self.candidates[table_count..]
+                .iter()
+                .take(4)
+                .filter(|c| {
+                    !c.is_fuzzy
+                        && !c.is_initial
+                        && !c.is_prefix
+                        && c.consumed == 0
+                        && c.text.chars().count() == 1
+                })
+                .count()
+                == 4;
+        let slots = if full { 4.min(self.page_size - 1) } else { 2 };
         let eligible: Vec<_> = self
             .candidates
             .iter()
             .enumerate()
             .filter(|(_, c)| c.source == CandidateSource::Pinyin && !c.is_fuzzy)
-            .take(2)
+            .take(slots)
             .map(|(index, _)| index)
             .collect();
         if eligible.is_empty() {
             return;
         }
-        let insertion = table_count.min(self.page_size - 2);
+        let insertion = table_count.min(self.page_size - slots);
         let mut fallback = Vec::new();
         for index in eligible.into_iter().rev() {
             fallback.push(self.candidates.remove(index));
@@ -1080,6 +1094,27 @@ mod tests {
             }
             assert_eq!(s.handle_key('g'), KeyOutcome::Committed("佢".into()));
         }
+    }
+
+    #[test]
+    fn full_pinyin_expands_without_displacing_wubi_first() {
+        let mut s = Session::new(InputMode::Mixed);
+        s.set_page_size(7);
+        s.set_wubi_engine(Box::new(ManyEngine));
+        s.handle_key('a');
+        s.handle_key('n');
+        s.handle_key('i');
+        let extra = ["爱", "哎", "艾", "矮"]
+            .into_iter()
+            .map(|text| Candidate::new(text, "ani", 10, CandidateSource::Pinyin))
+            .collect();
+        s.personalize(extra, |_| 0);
+        assert_eq!(s.candidates()[0].text, "词00");
+        assert!(s.candidates()[3..7]
+            .iter()
+            .all(|c| c.source == CandidateSource::Pinyin));
+        s.set_page_size(3);
+        assert_eq!(s.candidates()[0].text, "词00");
     }
 
     #[test]
