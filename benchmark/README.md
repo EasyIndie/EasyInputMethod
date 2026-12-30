@@ -1,6 +1,6 @@
 # macOS 输入法评测 · 第一期
 
-[首轮数据](baseline.md) · [长期竞品对比基线](comparison.md) · [产品及版本锁定](products.json) · [设计记录 ADR-443](../docs/决策记录.md)
+[首轮数据](baseline.md) · [长期竞品对比基线](comparison.md) · [迁移评测协议](transfer.md) · [产品及版本锁定](products.json) · [设计记录 ADR-443](../docs/决策记录.md)
 
 ## 长期对比报告与站点
 
@@ -80,18 +80,11 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 
 [固定键序实测](choices.md)。沿用单窗测试的设备、输入源和授权前提，预留约 10 分钟，投键前提醒。运行 `bash benchmark/batch.sh --foreground --choices`。仅在完整回放、输入源与微明配置还原后，执行 `python3 benchmark/choices.py benchmark/out/panel.随机串`。保留原始空格和未结束合成标记。不同批次不得拼接。
 
-## 隔离学习实验 · 2026-12-29
+## 同码换位与恢复（T-LOOP-04，2026-12-30）
 
-从仓库根目录运行 `make benchmark-build` 和 `python3 benchmark/learning.py > benchmark/out/learning.json`。仅测试本地 release 引擎混输模式，每页 7 项。每个目标词使用两个独立空目录，各连续按目标文本选择 5 次，每次重新定位页码和页内位置并校验上屏结果。每组开始前和训练后分别用新进程查询，训练后读两次，结果不一致则报错。临时词库随目录删除。引擎 SHA 前缀 6dd6defdbfcf，五笔表 dc41491a7b35。
+从仓库根目录运行 `make benchmark-build && python3 benchmark/learning.py`。脚本通过隔离专用适配器 `benchmark/learning_replay.swift` 在 `ime-learning-` 临时私有根运行，不打开 GUI、不读写日用词库；完整结果写入 `benchmark/out/learning.json`，终端打印摘要。固定 mixed、页长 7、核心表、3 轮且每轮两个新根，逐项比较候选顺序、选中对象、实际词库分数、学习规则、关联词与另一编码快照；任何与 `compare_candidates` / `promote_learned` / `learn_preferred` 规则不符的换位直接抛 FAIL。
 
-|编码|训练目标|每次选择前的名次|训练后新进程名次|
-|---|---|---|---:|
-|ytfy|义务教育|2、2、2、2、2|2|
-|khkh|中路|2、2、2、2、2|2|
-|khkh|踌躇|3、2、2、2、2|2|
-|khkh|蹊跷|8、7、7、7、6|6|
-
-8 组共 40 次提交，重复结果一致。训练“踌躇”后“中路”从第 2 位退到第 3 位，复现了[实机的换位现象](choices.md)。训练“蹊跷”一次后已进入首页。各组的“跟踪”和“高等教育”在训练前后均为首选，另一编码的观测词名次未变。只验证即时进程重启，不推断长期保持、其他输入法行为或上次实机变化的唯一原因。五款初始状态对照仍需独立 macOS 账户。
+当前结果（引擎 `d1805f48…c5ed3c`、核心表 `c9888f28…41317`）：固定七键序与定目标 0/1/2/4/8 次轨迹在两个新根、3 轮和重启后全部一致；`khkh3` 选踌躇后其 3→2 与中路互换，`khkh=␠` 选蹊跷后 8→7 与踉跄互换，均可用规则解释；简码保护反例 `j` 下“时”学满 8 分仍停在第 2 位（首位“是”是一级简码）。合成同码用户词验证了精确删除、导出再导入、重启和新根恢复同序。详见[同码候选与翻页](choices.md#同码换位解释与恢复t-loop-042026-12-30)。
 
 ## 热态宿主资源和按键回调
 

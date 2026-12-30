@@ -165,6 +165,59 @@ class LearningConsistencyTests(unittest.TestCase):
             self.assertEqual(slots[1], self.level2[char],
                              f'{char}: 二级简码必须在第二槽位，实际 {row["shorts"]!r}')
 
+    def test_b0_shortcode_slots_match_engine_table(self):
+        """B0 的一/二/三级简码槽必须逐条存在于引擎核心表（学 = 用）。"""
+        counts = {1: 0, 2: 0, 3: 0}
+        missing = []
+        for row in self.rows:
+            slots = row['shorts'].split('/') if row['shorts'] else ['-', '-', '-']
+            for index, slot in enumerate(slots):
+                if slot == '-':
+                    continue
+                counts[index + 1] += 1
+                if (slot, row['char']) not in self.pairs:
+                    missing.append((row['char'], index + 1, slot))
+        self.assertEqual(counts, {1: 25, 2: 598, 3: 3362})
+        self.assertEqual(missing, [], f'B0 简码槽在核心表缺失：{missing[:5]}')
+
+    def test_level1_non_prefix_chars_are_documented(self):
+        """一级简码有 7 个不是全码前缀；教学以实际槽位为准，规范 R6 待修订。"""
+        non_prefix = []
+        for row in self.rows:
+            slot = row['shorts'].split('/')[0] if row['shorts'] else '-'
+            if slot != '-' and not row['code'].startswith(slot):
+                non_prefix.append((row['char'], slot, row['code']))
+        self.assertEqual(sorted(non_prefix), sorted([
+            ('有', 'e', 'def'), ('我', 'q', 'trnt'), ('不', 'i', 'gii'),
+            ('为', 'o', 'ylyi'), ('这', 'p', 'ypi'), ('发', 'v', 'ntcy'),
+            ('以', 'c', 'nywy'),
+        ]))
+        guide = (ROOT / 'docs/五笔输入原理.md').read_text(encoding='utf-8')
+        self.assertIn('我', guide)
+        self.assertIn('Q', guide)
+        self.assertIn('TRNT', guide)
+        self.assertIn('方', guide)
+        self.assertIn('YYGN', guide)
+        standards = (ROOT / 'docs/standards/README.md').read_text(encoding='utf-8')
+        self.assertIn('R6', standards)
+        self.assertIn('TRNT', standards)
+
+    def test_teaching_examples_match_core_table(self):
+        """明 JE/JEG、天 GD/GDI、我 Q/TRNT 的全码与简码必须同表可打。"""
+        by_char = {row['char']: row for row in self.rows}
+        expectations = {
+            '明': ('jeg', 'je', 2),
+            '天': ('gdi', 'gd', 2),
+            '我': ('trnt', 'q', 1),
+        }
+        for char, (code, slot, level) in expectations.items():
+            row = by_char[char]
+            self.assertEqual(row['code'], code)
+            slots = row['shorts'].split('/')
+            self.assertEqual(slots[level - 1], slot)
+            self.assertIn((code, char), self.pairs)
+            self.assertIn((slot, char), self.pairs)
+
 
 if __name__ == '__main__':
     unittest.main()
