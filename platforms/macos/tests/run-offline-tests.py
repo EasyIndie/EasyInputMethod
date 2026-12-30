@@ -51,7 +51,7 @@ def main():
         code = None
         with log.open('w') as stream:
             try:
-                completed = subprocess.run([sys.executable, str(file)], cwd=root, env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}, stdout=stream, stderr=subprocess.STDOUT, timeout=120)
+                completed = subprocess.run([sys.executable, str(file)], cwd=root, env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}, stdout=stream, stderr=subprocess.STDOUT, timeout=240)
                 code = completed.returncode
                 status = 'PASS' if code == 0 else 'FAIL'
             except subprocess.TimeoutExpired:

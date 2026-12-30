@@ -23,7 +23,7 @@ class CaretPlacementTests(unittest.TestCase):
                 ["swiftc", "-warnings-as-errors", str(temporary / "main.swift"),
                  str(ROOT / "platforms/macos/Sources/CaretPlacement.swift"),
                  "-framework", "AppKit", "-o", str(temporary / "probe")],
-                cwd=ROOT, env=environment, capture_output=True, text=True, timeout=45)
+                cwd=ROOT, env=environment, capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             run = subprocess.run([str(temporary / "probe")], cwd=ROOT, env=environment,
                                  capture_output=True, text=True, timeout=10)

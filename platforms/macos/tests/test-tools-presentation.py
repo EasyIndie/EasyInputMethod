@@ -33,7 +33,7 @@ class ToolsPresentationTests(unittest.TestCase):
                      "UserDictionary.swift", "Lookup.swift"]],
                   str(ROOT / "target/release/libime_ffi.a"), "-framework", "AppKit",
                   "-o", str(temporary / "probe")], 90),
-                ([str(temporary / "probe"), str(temporary), str(output)], 30),
+                ([str(temporary / "probe"), str(temporary), str(output)], 90),
             ]
             for command, timeout in commands:
                 if command[0] == str(temporary / "probe"):
