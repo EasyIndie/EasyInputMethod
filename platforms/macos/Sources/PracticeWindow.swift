@@ -212,6 +212,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var specialtySettled = false
     private var specialtyHelpUsed = false
     private var lessonReviewSettled: Set<String> = []
+    private var lessonStepsByID: [String: FirstLessonSession.Step] = [:]
+    private var lessonCourseUnit: String?
     private let reviewCharField = NSTextField()
     private let reviewSpecifyButton = NSButton(title: "指定一个字", target: nil, action: nil)
     private let reviewCapabilityControl = NSSegmentedControl(labels: ["完整码", "简码"],
@@ -1504,12 +1506,42 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         enterLesson()
     }
 
-    private func enterLesson() {
+    @objc private func openCourseUnit(_ sender: NSMenuItem) {
+        guard let unit = sender.representedObject as? String else { return }
+        if lessonMode { exitLesson() }
+        if reviewMode { exitReview() }
+        enterLesson(courseUnit: unit)
+    }
+
+    private func enterLesson(courseUnit: String? = nil) {
         guard !lessonMode else { return }
         if window == nil { build() }
-        guard let created = FirstLessonSession(receiver: { [weak self] event in
+        let receiver: (FirstLessonSession.Event) -> Void = { [weak self] event in
             self?.receiveLessonEvent(event)
-        }) else {
+        }
+        let created: FirstLessonSession?
+        let stepCount: Int
+        var stepsByID: [String: FirstLessonSession.Step] = [:]
+        if let unit = courseUnit {
+            guard let course = LessonCourse.load(), let group = course.firstGroup(for: unit),
+                  let steps = course.steps(for: group) else {
+                feedbackLabel.stringValue = "课程数据暂不可用，请检查随包数据文件。"
+                feedbackLabel.textColor = .secondaryLabelColor
+                return
+            }
+            created = FirstLessonSession(steps: steps, receiver: receiver)
+            stepsByID = Dictionary(uniqueKeysWithValues: steps.map { ($0.id, $0) })
+            stepCount = steps.count
+        } else {
+            created = FirstLessonSession(receiver: receiver)
+            if let loaded = FirstLessonScript.load() {
+                stepsByID = Dictionary(uniqueKeysWithValues: loaded.map { ($0.id, $0) })
+                stepCount = loaded.count
+            } else {
+                stepCount = 0
+            }
+        }
+        guard let created else {
             feedbackLabel.stringValue = "首课数据暂不可用，请检查随包数据文件。"
             feedbackLabel.textColor = .secondaryLabelColor
             return
@@ -1520,7 +1552,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             pendingStroke: pendingStroke, pendingStructure: pendingStructure)
         lessonMode = true
         lessonSession = created
-        lessonTotalSteps = FirstLessonScript.load()?.count ?? 0
+        lessonStepsByID = stepsByID
+        lessonCourseUnit = courseUnit
+        lessonTotalSteps = stepCount
         lessonFeedback = ""
         lessonShowingDemo = false
         lessonAwaitingContinue = false
@@ -1802,12 +1836,18 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func syncLessonOutcomesToReview() {
         guard let session = lessonSession else { return }
         for outcome in session.outcomesInOrder where !lessonReviewSettled.contains(outcome.stepID) {
-            guard let step = FirstLessonScript.load()?.first(where: { $0.id == outcome.stepID }) else { continue }
+            guard let step = lessonStepsByID[outcome.stepID] else { continue }
             lessonReviewSettled.insert(outcome.stepID)
             let capability: String
             switch step.capability {
-            case "short2": capability = "code2"
+            case "short1", "code1": capability = "code1"
+            case "short2", "code2": capability = "code2"
+            case "short3", "code3": capability = "code3"
+            case "code": capability = "code"
             case "root_key": capability = "roots"
+            case "recognition": capability = "recognition"
+            case "split": capability = "split"
+            case "phrase": capability = "phrase"
             case "roots": continue
             default: continue
             }
@@ -1824,9 +1864,19 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func lessonAnswerTarget(_ step: FirstLessonSession.Step) -> String {
         switch step.capability {
         case "root_key": return "键位 \(step.answer.uppercased())"
-        case "word": return "词组 \(step.answer.uppercased())"
+        case "word", "phrase": return "词组 \(step.answer.uppercased())"
+        case "code1", "short1": return "一级 \(step.answer.uppercased())"
+        case "code3", "short3": return "三级 \(step.answer.uppercased())"
+        case "code": return "完整码 \(step.answer.uppercased())"
+        case "recognition": return "识别码 \(step.answer.uppercased())"
+        case "split": return "根序 \(step.answer)"
         default: return "二级 \(step.answer.uppercased())"
         }
+    }
+
+    private func lessonCompletionTarget() -> String {
+        if let unit = lessonCourseUnit { return unit }
+        return "明"
     }
 
     private func renderLesson() {
@@ -1966,8 +2016,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if !session.isFinished { _ = session.finish() }
         glyphCaption.isHidden = false
         glyphCaption.stringValue = "短课 · 完成"
-        questionLabel.text = "明"
-        promptLabel.stringValue = "本组首课完成"
+        questionLabel.text = lessonCompletionTarget()
+        promptLabel.stringValue = lessonCourseUnit == nil ? "本组首课完成" : "本组课程完成"
         answerView.isHidden = true
         lessonTrialField.isHidden = true
         explanation.isHidden = false
@@ -1984,9 +2034,14 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func lessonCapabilityTitle(_ capability: String) -> String {
         switch capability {
-        case "short2": return "二级简码"
+        case "short1", "code1": return "一级简码"
+        case "short2", "code2": return "二级简码"
+        case "short3", "code3": return "三级简码"
+        case "code": return "完整码"
         case "root_key": return "找键"
-        case "word": return "词组"
+        case "word", "phrase": return "词组"
+        case "recognition": return "识别码"
+        case "split": return "拆根"
         case "roots": return "示范"
         default: return "练习"
         }
@@ -2290,6 +2345,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if window == nil { build() }
         enterLesson()
     }
+    func enterCourseForTesting(_ unit: String) {
+        if window == nil { build() }
+        enterLesson(courseUnit: unit)
+    }
+    func leaveCourseForTesting() { exitLesson() }
     func exitLessonForTesting() { exitLesson() }
     var isLessonModeForTesting: Bool { lessonMode }
     var lessonQuestionTextForTesting: String { questionLabel.text }
@@ -2389,6 +2449,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
 extension PracticeWindow: NSToolbarDelegate {
     private enum ToolbarID {
+        static let course = NSToolbarItem.Identifier("practice.course")
         static let reset = NSToolbarItem.Identifier("practice.reset")
         static let export = NSToolbarItem.Identifier("practice.export")
         static let keymap = NSToolbarItem.Identifier("practice.keymap")
@@ -2398,7 +2459,7 @@ extension PracticeWindow: NSToolbarDelegate {
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [ToolbarID.lesson, ToolbarID.review, ToolbarID.passage, .flexibleSpace,
+        [ToolbarID.lesson, ToolbarID.course, ToolbarID.review, ToolbarID.passage, .flexibleSpace,
          ToolbarID.keymap, ToolbarID.reset, ToolbarID.export]
     }
 
@@ -2410,6 +2471,23 @@ extension PracticeWindow: NSToolbarDelegate {
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         let item = NSToolbarItem(itemIdentifier: identifier)
         switch identifier {
+        case ToolbarID.course:
+            let menuItem = NSMenuToolbarItem(itemIdentifier: identifier)
+            menuItem.label = "课程"
+            menuItem.toolTip = "选择 L1–L5 课程起点"
+            menuItem.image = NSImage(systemSymbolName: "list.bullet.rectangle",
+                                     accessibilityDescription: "课程")
+            let menu = NSMenu(title: "课程")
+            for (unit, title) in [("L1", "L1 找键"), ("L2", "L2 日常简码"),
+                                  ("L3", "L3 自己拆"), ("L4", "L4 补最后一位"),
+                                  ("L5", "L5 遇到复杂字")] {
+                let item = NSMenuItem(title: title, action: #selector(openCourseUnit(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = unit
+                menu.addItem(item)
+            }
+            menuItem.menu = menu
+            return menuItem
         case ToolbarID.reset:
             item.label = "重置进度"
             item.toolTip = "重置练习进度"

@@ -1,8 +1,8 @@
 ## 0. 元信息
 
-- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：**M2 A 批完成（PR #440 合入 main c4f8870），B 批完成，D 批进行中：T-LOOP-15 完成，下一张 T-LOOP-16**。M3/M4 未启动。
+- 2026-12-30 / DeepSeek · 固定 dev · **M1 已结项，M2 A 批进行中：**M2 A 批完成（PR #440 合入 main c4f8870），B 批完成，D 批进行中：T-LOOP-15–16 完成，下一张 T-LOOP-17**。M3/M4 未启动。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
-- 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`（17 例合成计分）；T-LOOP-02 补 B0 简码槽与核心表逐条比对、7 个一级非前缀字和「方 YYGN」勘误，L4 3755 字无退步；T-LOOP-03 冻结 D28 样本（SHA 3c271462…）并跑通 aaa1c20 工程基线两次独立回放 72/72（可达/恢复/逐字）；T-LOOP-04 跑通七键序与 0/1/2/4/8 目标矩阵（3 轮×2 新根、重启一致、规则模拟全部吻合、简码保护反例与合成词库删改导入）；A 批 4/4 卡完成；B 批 T-LOOP-05 新增 `ime_session_new_for_practice` 与 `IME_ERR_DISABLED`（ADR-475），FFI 隔离回归通过；T-LOOP-06 完成宿主字段用途分离与跟打窗练习会话接线（ADR-476）；T-LOOP-07 修复练习作答框 ⌘W/⌘↩/⌘⌫ 修饰键与响应链（ADR-477），四态离屏键事件通过；T-LOOP-08 登记 D29 首课编排并在 `Practice.swift` 实现可注入时钟的 `FirstLessonSession`（ADR-478）；T-LOOP-09 接入短课工具栏入口与首课 UI（ADR-479），离屏回归与关闭内存测试通过；T-LOOP-10 首课试打复用练习隔离字段与 `PassageBank.judge`，区分文字一致/帮助/粘贴与拼音（ADR-480），`test-wubi-learning.py` 离屏通过。B 批 6/6 卡完成；C 批 T-LOOP-11 完成 `PracticeReviewStore`（六列、上限、只读/坏行/原子写）与旧 v1 加载器加固（ADR-481）；T-LOOP-12 完成确定性组题与首答结算纯函数（ADR-482）；T-LOOP-13 接入专项/短课首答摘要、复习入口/空态/原因/下一次提示与三文件重置（ADR-483）；T-LOOP-14 指定字/简码或全码选择与薄弱字唯一来源策略（ADR-484）。C 批 4/4 卡完成；T-LOOP-15 拆根题/重复根/错因反馈模型与会话（ADR-485）。M1 离线回归 79 文件 / 432 例属历史结果，未重跑。
+- 本轮 `make benchmark-test` 与 `make verify` 通过；M2 A 批转移协议 v1 已落 `benchmark/transfer.py`（17 例合成计分）；T-LOOP-02 补 B0 简码槽与核心表逐条比对、7 个一级非前缀字和「方 YYGN」勘误，L4 3755 字无退步；T-LOOP-03 冻结 D28 样本（SHA 3c271462…）并跑通 aaa1c20 工程基线两次独立回放 72/72（可达/恢复/逐字）；T-LOOP-04 跑通七键序与 0/1/2/4/8 目标矩阵（3 轮×2 新根、重启一致、规则模拟全部吻合、简码保护反例与合成词库删改导入）；A 批 4/4 卡完成；B 批 T-LOOP-05 新增 `ime_session_new_for_practice` 与 `IME_ERR_DISABLED`（ADR-475），FFI 隔离回归通过；T-LOOP-06 完成宿主字段用途分离与跟打窗练习会话接线（ADR-476）；T-LOOP-07 修复练习作答框 ⌘W/⌘↩/⌘⌫ 修饰键与响应链（ADR-477），四态离屏键事件通过；T-LOOP-08 登记 D29 首课编排并在 `Practice.swift` 实现可注入时钟的 `FirstLessonSession`（ADR-478）；T-LOOP-09 接入短课工具栏入口与首课 UI（ADR-479），离屏回归与关闭内存测试通过；T-LOOP-10 首课试打复用练习隔离字段与 `PassageBank.judge`，区分文字一致/帮助/粘贴与拼音（ADR-480），`test-wubi-learning.py` 离屏通过。B 批 6/6 卡完成；C 批 T-LOOP-11 完成 `PracticeReviewStore`（六列、上限、只读/坏行/原子写）与旧 v1 加载器加固（ADR-481）；T-LOOP-12 完成确定性组题与首答结算纯函数（ADR-482）；T-LOOP-13 接入专项/短课首答摘要、复习入口/空态/原因/下一次提示与三文件重置（ADR-483）；T-LOOP-14 指定字/简码或全码选择与薄弱字唯一来源策略（ADR-484）。C 批 4/4 卡完成；T-LOOP-15 拆根题/重复根/错因反馈模型与会话（ADR-485）；T-LOOP-16 L1–L5 课程编排 D30/生成器/定位建议与课程会话（ADR-486）。M1 离线回归 79 文件 / 432 例属历史结果，未重跑。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
 
 ## 1. 设备与数据
@@ -116,7 +116,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 4. 下一步
 
-- D 批从 [T-LOOP-16](docs/tasks/T-LOOP-16.md) 继续（01–15 已归档）；先读 [M2 执行交接](docs/M2执行交接.md) 与该卡，按卡跑定向测试、make verify，批次收口跑 make macos-offline-tests。
+- D 批从 [T-LOOP-17](docs/tasks/T-LOOP-17.md) 继续（01–16 已归档）；先读 [M2 执行交接](docs/M2执行交接.md) 与该卡，按卡跑定向测试、make verify，批次收口跑 make macos-offline-tests。
 - 已装 1.6.6，规划时输入源 ABC，保持接手时实况；候选包只保留在 `benchmark/out/acceptance-52754907130/`，未安装。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
@@ -142,6 +142,8 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-30 / DeepSeek：完成 M2 T-LOOP-16（ADR-486）：D30 课程编排 285 行/140 组，L1–L5 覆盖 25 键/25 一级简码/15 识别码格/25 键名字/成字字根/特例/四根；生成器可复现校验并排除 D28 留出，多根缺口明示；`LessonCourse` 按需复用首课会话，`LessonPlacement` 五项定位只给建议不落盘，缺资料保留专项。离屏回归通过；下一张 T-LOOP-17。
 
 - 2026-12-30 / DeepSeek：完成 M2 T-LOOP-15（ADR-485）：拆根题（full 有序根实例、同区干扰项、重复根实例、同形多键取逐字键、partial/缺失拒绝）、分层错因反馈（首差异/合法简码/根序/识别码/词码贡献）与 `SplitPracticeSession`（首答遮挡/撤销/重试/跳过/回看/VoiceOver 标签）。离屏回归通过；下一张 T-LOOP-16。
 

@@ -1366,8 +1366,8 @@ enum FirstLessonScript {
         return steps
     }
 
-    private static func makeStep(id: String, kind: FirstLessonSession.StepKind, ref: String,
-                                 capability: String, prompt: String) -> FirstLessonSession.Step? {
+    static func makeStep(id: String, kind: FirstLessonSession.StepKind, ref: String,
+                         capability: String, prompt: String) -> FirstLessonSession.Step? {
         if kind == .trial {
             let resolved: String?
             if ref.count == 1 {
@@ -1382,30 +1382,66 @@ enum FirstLessonScript {
                                            shortCode: ref.count == 1 ? LearningHints.hint(for: ref)?.short2 : nil,
                                            roots: ref.count == 1 ? (LearningHints.hint(for: ref)?.roots ?? []) : [])
         }
+        if capability == "phrase" {
+            guard (2...4).contains(ref.count), let code = coreWordCode(ref), !code.isEmpty else { return nil }
+            return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
+                                           prompt: prompt, answer: code.lowercased(),
+                                           fullCode: code.uppercased(), shortCode: nil, roots: [])
+        }
+        if capability == "split" {
+            guard let hint = LearningHints.hint(for: ref), hint.quality == "full",
+                  let question = SplitQuestion.make(for: ref, layout: KeyRootLayout.load()) else { return nil }
+            let answer = question.roots.map(\.glyph).joined()
+            return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
+                                           prompt: prompt, answer: answer,
+                                           fullCode: hint.code, shortCode: hint.short2, roots: hint.roots)
+        }
+        if capability == "root_key", ref.count == 1 {
+            let layout = KeyRootLayout.load()
+            let hint = LearningHints.hint(for: ref)
+            var key: String?
+            if let recorded = hint?.roots.first(where: { $0.glyph == ref })?.key, !recorded.isEmpty {
+                key = recorded.uppercased()
+            } else {
+                let matched = layout.entries.compactMap { letter, entry -> String? in
+                    (entry.keyName == ref || entry.roots.contains(ref)) ? String(letter).uppercased() : nil
+                }
+                if matched.count == 1 { key = matched[0] }
+                else if matched.isEmpty, let first = hint?.code?.first { key = String(first).uppercased() }
+            }
+            guard let key else { return nil }
+            return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
+                                           prompt: prompt, answer: key.lowercased(),
+                                           fullCode: hint?.code, shortCode: hint?.short2,
+                                           roots: hint?.roots ?? [])
+        }
         guard ref.count == 1, let hint = LearningHints.hint(for: ref) else { return nil }
         let answer: String
         switch capability {
-        case "short2":
+        case "short1", "code1":
+            guard let short1 = hint.short1 else { return nil }
+            answer = short1
+        case "short2", "code2":
             guard let short2 = hint.short2 else { return nil }
             answer = short2
+        case "short3", "code3":
+            guard let short3 = hint.short3 else { return nil }
+            answer = short3
+        case "code":
+            guard let code = hint.code, !code.isEmpty else { return nil }
+            answer = code
         case "roots":
             guard let short2 = hint.short2 else { return nil }
             answer = short2
-        case "root_key":
-            var key: String?
-            if let found = KeyRootLayout.load().entries.first(where: { $0.value.keyName == ref }) {
-                key = String(found.key)
-            } else if let first = hint.code?.first {
-                key = String(first)
-            }
-            guard let key else { return nil }
-            answer = key
+        case "recognition":
+            guard let letter = hint.recognition?.letter, !letter.isEmpty else { return nil }
+            answer = letter
         default:
             return nil
         }
         return FirstLessonSession.Step(id: id, kind: kind, target: ref, capability: capability,
                                        prompt: prompt, answer: answer.lowercased(),
-                                       fullCode: hint.code, shortCode: hint.short2,
+                                       fullCode: hint.code, shortCode: hint.short2 ?? hint.short1 ?? hint.short3,
                                        roots: hint.roots)
     }
 
@@ -1437,6 +1473,179 @@ enum FirstLessonScript {
             return String(fields[0]).lowercased()
         }
         return nil
+    }
+}
+
+/// M2 L1–L5 课程编排（T-LOOP-16 / ADR-486）：按需读 `course-v1.tsv`，只构建当前组的步骤。
+struct LessonCourse {
+    struct Row: Equatable {
+        let unit: String
+        let group: String
+        let step: String
+        let kind: String
+        let ref: String
+        let capability: String
+        let prompt: String
+    }
+
+    struct Group: Equatable {
+        let unit: String
+        let id: String
+        let rows: [Row]
+    }
+
+    let rows: [Row]
+    let groups: [Group]
+    let gaps: [String]
+
+    static let units = ["L1", "L2", "L3", "L4", "L5"]
+
+    static func load() -> LessonCourse? {
+        let name = "course-v1", ext = "tsv"
+        let bundle = Bundle.main
+        let candidates = [bundle.url(forResource: name, withExtension: ext),
+                          bundle.bundleURL.appendingPathComponent("Resources/\(name).\(ext)"),
+                          bundle.bundleURL.deletingLastPathComponent()
+                              .appendingPathComponent("Resources/\(name).\(ext)")]
+        guard let url = candidates.compactMap({ $0 })
+            .first(where: { FileManager.default.fileExists(atPath: $0.path) }),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return parse(tsv: text)
+    }
+
+    static func parse(tsv: String) -> LessonCourse? {
+        var rows: [Row] = []
+        var gaps: [String] = []
+        var groupOrder: [String] = []
+        var units = Set<String>()
+        for raw in tsv.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = String(raw)
+            if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
+            if line.hasPrefix("#") {
+                if line.hasPrefix("# gap ") { gaps.append(line) }
+                continue
+            }
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            guard fields.count == 7 else { return nil }
+            let row = Row(unit: fields[0], group: fields[1], step: fields[2], kind: fields[3],
+                          ref: fields[4], capability: fields[5], prompt: fields[6])
+            units.insert(row.unit)
+            let key = "\(row.unit)\t\(row.group)"
+            if !groupOrder.contains(key) { groupOrder.append(key) }
+            rows.append(row)
+        }
+        guard !rows.isEmpty, units.contains("placement"),
+              Self.units.allSatisfy({ units.contains($0) }) else { return nil }
+        var groups: [Group] = []
+        for key in groupOrder {
+            let parts = key.split(separator: "\t").map(String.init)
+            let members = rows.filter { $0.unit == parts[0] && $0.group == parts[1] }
+            guard !members.isEmpty, members.count <= PracticeReviewPlanner.maxGroup else { return nil }
+            let targets = Set(members.map(\.ref))
+            guard targets.count <= PracticeReviewPlanner.maxGroup else { return nil }
+            groups.append(Group(unit: parts[0], id: parts[1], rows: members))
+        }
+        return LessonCourse(rows: rows, groups: groups, gaps: gaps)
+    }
+
+    func groups(for unit: String) -> [Group] {
+        groups.filter { $0.unit == unit }
+    }
+
+    func firstGroup(for unit: String) -> Group? { groups(for: unit).first }
+
+    func steps(for group: Group) -> [FirstLessonSession.Step]? {
+        var out: [FirstLessonSession.Step] = []
+        for row in group.rows {
+            guard let kind = FirstLessonSession.StepKind(rawValue: row.kind),
+                  let step = FirstLessonScript.makeStep(id: "\(row.group):\(row.step):\(row.ref)",
+                                                        kind: kind, ref: row.ref,
+                                                        capability: row.capability, prompt: row.prompt)
+            else { return nil }
+            out.append(step)
+        }
+        return out
+    }
+
+    var coverageSummary: String {
+        let l1 = rows.filter { $0.group.hasPrefix("l1-key-") && $0.step == "demo" }.count
+        let l2 = rows.filter { $0.group.hasPrefix("l2-short1-") && $0.step == "demo" }.count
+        let l4 = Set(rows.filter { $0.group.hasPrefix("l4-rec-") }.map { $0.group }).count
+        var keyNames = Set<String>()
+        for row in rows where row.group.hasPrefix("l5-keyname-") { keyNames.insert(row.ref) }
+        return "L1 键 \(l1)/25 · L2 一级简码 \(l2)/25 · L4 识别码格 \(l4)/15 · L5 键名字 \(keyNames.count)/25"
+    }
+}
+
+/// §2 五项定位题（只给一次建议，不保存等级；T-LOOP-16）。
+enum LessonPlacement {
+    struct Question: Equatable {
+        let id: String
+        let ref: String
+        let prompt: String
+        let answer: String
+        let options: [String]
+        let unit: String
+    }
+
+    static let order = [("p1", "L1"), ("p2", "L3"), ("p3", "L4"), ("p4", "L6"), ("p5", "L7")]
+
+    static func questions(course: LessonCourse = LessonCourse.load() ?? LessonCourse(rows: [], groups: [], gaps: [])) -> [Question] {
+        var out: [Question] = []
+        let layout = KeyRootLayout.load()
+        for (index, (pid, unit)) in order.enumerated() {
+            guard let row = course.rows.first(where: { $0.unit == "placement" && $0.group == "placement-\(pid)" }),
+                  let question = makeQuestion(id: pid, ref: row.ref, prompt: row.prompt, unit: unit,
+                                              layout: layout) else { continue }
+            if index == 0 || out.count == index { out.append(question) }
+        }
+        return out
+    }
+
+    private static func makeQuestion(id: String, ref: String, prompt: String, unit: String,
+                                     layout: KeyRootLayout) -> Question? {
+        switch id {
+        case "p1":
+            guard let q = SplitQuestion.make(for: ref, layout: layout) else { return nil }
+            let answer = q.roots.map(\.glyph).joined()
+            let reversed = q.roots.reversed().map(\.glyph).joined()
+            let options = reversed == answer ? [answer] : [answer, reversed]
+            return Question(id: id, ref: ref, prompt: prompt, answer: answer, options: options, unit: unit)
+        case "p2":
+            guard let q = SplitQuestion.make(for: ref, layout: layout) else { return nil }
+            let answer = q.roots.map(\.glyph).joined()
+            let reversed = q.roots.reversed().map(\.glyph).joined()
+            let options = reversed == answer ? [answer] : [answer, reversed]
+            return Question(id: id, ref: ref, prompt: prompt, answer: answer, options: options, unit: unit)
+        case "p3":
+            guard let hint = LearningHints.hint(for: ref), let rec = hint.recognition else { return nil }
+            let answer = rec.letter.lowercased()
+            let other = answer == "g" ? "f" : "g"
+            return Question(id: id, ref: ref, prompt: prompt, answer: answer,
+                            options: [answer, other], unit: unit)
+        case "p4":
+            guard let code = FirstLessonScript.coreWordCode(ref), code.count == 4 else { return nil }
+            let other = String(code.prefix(3)) + (code.last == "u" ? "g" : "u")
+            return Question(id: id, ref: ref, prompt: prompt, answer: code.lowercased(),
+                            options: [code.lowercased(), other], unit: unit)
+        case "p5":
+            let original = "明天记得早起。"
+            let wrong = "明天记得早走。"
+            return Question(id: id, ref: ref, prompt: prompt, answer: original,
+                            options: [original, wrong], unit: unit)
+        default:
+            return nil
+        }
+    }
+
+    /// 第一项失误按顺序建议 L1/L3/L4/L6/L7；全部答对去 L7；没有作答从 L0 起。
+    static func recommend(answers: [String: Bool]) -> String {
+        if answers.isEmpty { return "L0" }
+        for (pid, unit) in order {
+            guard let correct = answers[pid] else { return unit }
+            if !correct { return unit }
+        }
+        return "L7"
     }
 }
 

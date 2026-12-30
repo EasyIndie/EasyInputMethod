@@ -1774,3 +1774,134 @@ do {
     require(PracticeDiagnosis.codeFeedback(char: "𠀀", input: "XXXX") == nil, "缺资料不造反馈")
 }
 print("PASS practice-split-feedback: 林 duplicate, 口/囗, 明 JEF, 安 PVF, legal shorts, duplicate keys, partial/missing, clues→verification, session undo/retry/skip/review/VoiceOver")
+
+// T-LOOP-16 / ADR-486：L1–L5 课程、定位题与生成资料覆盖。
+do {
+    guard let course = LessonCourse.load() else { fatalError("课程资料可加载") }
+    require(LessonCourse.units.allSatisfy { !course.groups(for: $0).isEmpty }, "L1–L5 均有课程组")
+    require(course.coverageSummary.contains("L1 键 25/25")
+        && course.coverageSummary.contains("L2 一级简码 25/25")
+        && course.coverageSummary.contains("L4 识别码格 15/15")
+        && course.coverageSummary.contains("L5 键名字 25/25"), "覆盖计数：\(course.coverageSummary)")
+    require(course.gaps.contains { $0.contains("multi-roots") }, "多根缺口明示")
+    // 所有非定位组均可构建会话步骤；每组不超过 5 个不同目标；有示范必有不同换例。
+    for group in course.groups where group.unit.hasPrefix("L") {
+        require(Set(group.rows.map(\.ref)).count <= 5, "组题上限 \(group.id)")
+        let steps = course.steps(for: group)
+        require(steps != nil && steps!.count == group.rows.count, "步骤可解析 \(group.id)")
+        let demos = Set(group.rows.filter { $0.step == "demo" }.map(\.ref))
+        let quizzes = Set(group.rows.filter { $0.step == "quiz" }.map(\.ref))
+        if !demos.isEmpty {
+            require(!quizzes.isEmpty && demos.isDisjoint(with: quizzes), "示范与换例不同 \(group.id)")
+        }
+        for step in steps! {
+            require(!step.answer.isEmpty, "答案非空 \(group.id):\(step.target)")
+        }
+    }
+    // L1：25 键 + 口/囗；Z 不是字根。
+    let l1Keys = course.groups.filter { $0.id.hasPrefix("l1-key-") }
+    require(l1Keys.count == 25 && !l1Keys.contains { $0.id == "l1-key-Z" }, "25 键排除 Z")
+    require(course.groups.contains { $0.id == "l1-contrast"
+        && $0.rows.contains { $0.ref == "口" } && $0.rows.contains { $0.ref == "囗" } }, "口/囗对比")
+    for group in l1Keys {
+        let steps = course.steps(for: group)!
+        require(steps.count == 2 && steps[0].answer.count == 1 && steps[1].answer.count == 1, "键位答案 1 位")
+    }
+    // L2：25 个一级简码槽、答案来自 B0 而不是全码首字母猜测。
+    let l2Groups = course.groups.filter { $0.id.hasPrefix("l2-short1-") }
+    require(l2Groups.count == 25, "25 个一级简码组")
+    var l2Chars = Set<String>()
+    for group in l2Groups {
+        for step in course.steps(for: group)! {
+            l2Chars.insert(step.target)
+            require(LearningHints.hint(for: step.target)?.short1?.lowercased() == step.answer,
+                    "一级简码来自槽位 \(step.target)")
+        }
+    }
+    require(l2Chars.count == 25, "覆盖 25 个一级简码字")
+    // L3：拆根题依次可构建，priority 林/明/回/好等可按根序作答。
+    let l3 = course.groups.filter { $0.unit == "L3" }
+    require(l3.count >= 2, "L3 有示范与换例组")
+    for group in l3 {
+        for row in group.rows {
+            require(SplitQuestion.make(for: row.ref, layout: KeyRootLayout.load()) != nil,
+                    "L3 拆根可核验 \(row.ref)")
+        }
+    }
+    // L4：5×3 识别码格全部覆盖，题面识别码与答案字母一致；全码合法简码对比。
+    let l4Rec = course.groups.filter { $0.id.hasPrefix("l4-rec-") }
+    require(l4Rec.count == 15, "15 个末笔结构格")
+    for group in l4Rec {
+        for step in course.steps(for: group)! {
+            guard let rec = LearningHints.hint(for: step.target)?.recognition else { fatalError("识别码资料") }
+            require(step.answer == rec.letter.lowercased(), "识别码答案 \(step.target)")
+        }
+    }
+    let legalShort = course.steps(for: course.groups.first { $0.id == "l4-legal-short" }!)!
+    require(legalShort.first { $0.target == "明" }?.answer == "jeg"
+        && legalShort.first { $0.target == "安" }?.answer == "pvf", "全码合法简码对比")
+    // L5：键名字 25、成字字根、特例方、四根照、木键位 vs 全码。
+    let l5KeyNames = course.groups.filter { $0.id.hasPrefix("l5-keyname-") }
+    var keyNames = Set<String>()
+    for group in l5KeyNames {
+        for step in course.steps(for: group)! {
+            keyNames.insert(step.target)
+            require(step.answer == LearningHints.hint(for: step.target)?.code?.lowercased(), "键名字全码")
+        }
+    }
+    require(keyNames.count == 25, "键名字覆盖 25")
+    let fang = course.groups.first { $0.id == "l5-special-fang" }
+    require(fang != nil && course.steps(for: fang!)!.contains { $0.target == "方" && $0.answer == "yygn" },
+            "方 YYGN 特例")
+    let four = course.groups.first { $0.id == "l5-four-roots" }
+    require(four != nil && course.steps(for: four!)!.contains { $0.target == "照" && $0.answer == "jvko" },
+            "照 JVKO 四根")
+    let keyVsCode = course.steps(for: course.groups.first { $0.id == "l5-key-vs-code" }!)!
+    require(keyVsCode.contains { $0.target == "木" && $0.capability == "root_key" && $0.answer == "s" }
+        && keyVsCode.contains { $0.target == "书" && $0.capability == "code" && $0.answer == "nnhy" },
+        "木键位与书全码区分")
+    // 逐课复用 08 会话：L1 组可完整作答并结算一次。
+    let l1Steps = course.steps(for: course.firstGroup(for: "L1")!)!
+    var l1Finished = 0
+    let l1Session = FirstLessonSession(steps: l1Steps, receiver: { event in
+        if case .finished = event { l1Finished += 1 }
+    })
+    l1Session?.start()
+    require(l1Session?.currentStep?.kind == .quiz, "L1 示范后进入换例")
+    if let answer = l1Session?.currentStep?.answer {
+        require(l1Session?.submit(answer) == true, "L1 换例首答正确")
+    }
+    let l1Settlement = l1Session?.finish()
+    require(l1Settlement?.soloCount == 1 && l1Finished == 1, "课程复用首答结算")
+    // 按需加载：只构建请求组，损坏/缺组资料保留专项入口（不擅自回退样本）。
+    require(LessonCourse.parse(tsv: "bad\tline") == nil, "损坏资料不解析")
+    require(LessonCourse.parse(tsv: "") == nil, "空资料保留专项")
+    PracticeWindow.shared.prepareForTesting(progressURL: stagedDir.appendingPathComponent("course-missing.tsv"))
+    PracticeWindow.shared.enterCourseForTesting("L9")
+    require(!PracticeWindow.shared.isLessonModeForTesting, "缺课程组不进入短课")
+    PracticeWindow.shared.enterCourseForTesting("L1")
+    require(PracticeWindow.shared.isLessonModeForTesting, "可选 L1 课程进入短课")
+    PracticeWindow.shared.leaveCourseForTesting()
+    require(!PracticeWindow.shared.isLessonModeForTesting, "课程返回专项")
+    // §2 五项定位题：只建议首个失误对应单位，全部正确去 L7，不保存等级。
+    let placement = LessonPlacement.questions(course: course)
+    require(placement.count == 5, "5 项定位题")
+    require(placement.map(\.unit) == ["L1", "L3", "L4", "L6", "L7"], "定位映射")
+    require(placement[0].answer == "囗口" && placement[0].options.contains(placement[0].answer)
+        && placement[0].options.count == 2, "口/囗定位正确项")
+    require(placement[1].answer == "女子", "好拆根定位")
+    require(placement[2].answer == "g", "明末码定位")
+    require(placement[3].answer == "ipnu", "学习取码定位")
+    require(placement[4].answer == "明天记得早起。", "短语纠错定位")
+    require(LessonPlacement.recommend(answers: [:]) == "L0", "无进度从 L0")
+    require(LessonPlacement.recommend(answers: ["p1": false]) == "L1", "首错口/囗建议 L1")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": false]) == "L3", "首错拆根建议 L3")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": true, "p3": false]) == "L4", "首错末码建议 L4")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": true, "p3": true, "p4": false]) == "L6",
+            "首错词码建议 L6")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": true, "p3": true, "p4": true, "p5": false]) == "L7",
+            "首错短语建议 L7")
+    require(LessonPlacement.recommend(answers: ["p1": true, "p2": true, "p3": true, "p4": true, "p5": true]) == "L7",
+            "全部答对去 L7")
+}
+print("PASS practice-course: L1–L5 coverage, groups<=5, demo≠quiz, split/recognition/word validation, placement recommend, course session, missing data fallback")
