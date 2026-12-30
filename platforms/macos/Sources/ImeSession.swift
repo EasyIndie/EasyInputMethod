@@ -271,6 +271,13 @@ final class ImeSession {
         return event.modifierFlags.intersection([.command, .control, .option]).isEmpty
     }
 
+    /// The core always starts Chinese composition with the literal lowercase ASCII key.
+    func initialMarkedText(_ codepoint: UInt32) -> String? {
+        guard (97...122).contains(codepoint), !isEnglish, !isComposing,
+              let letter = Unicode.Scalar(codepoint) else { return nil }
+        return String(letter)
+    }
+
     /// 喂入一个 Unicode 码点。
     func feed(_ codepoint: UInt32, highlight: Int = 0) -> ImeKeyResult {
         guard let handle else { return .failure(IME_ERR_NULL) }

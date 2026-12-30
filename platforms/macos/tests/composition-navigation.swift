@@ -37,6 +37,15 @@ guard ime_config_init(root.appendingPathComponent("config.toml").path) == IME_OK
 let keys: [UInt16] = [115, 119, 117, 123, 124, 125, 126]
 for mode in ["wubi", "pinyin", "mixed"] {
     session.setMode(mode)
+    for code in UInt32(97)...122 {
+        guard let initial = session.initialMarkedText(code),
+              case .consumed = session.feed(code), session.buffer == initial,
+              session.initialMarkedText(code) == nil else { fail("initial mark mismatch") }
+        _ = session.feed(27)
+    }
+    for code: UInt32 in [32, 49, 65, 96, 123, 0x4e00] {
+        guard session.initialMarkedText(code) == nil else { fail("invalid mark") }
+    }
     for key in keys {
         _ = session.feed(27)
         guard !session.consumesCompositionNavigation(event(key)) else { fail("idle key \(key)") }
