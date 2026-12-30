@@ -74,6 +74,7 @@ const REQUIRED_SINGLES: &[(&str, &str)] = &[("你", "wqiy")];
 /// 因词频过低被排除出内置核心的样本（存在于全量词组表，属可选包 1）。
 const BELOW_CUTOFF_SAMPLES: &[(&str, &str)] = &[];
 
+#[derive(Clone)]
 struct Row {
     code: String,
     text: String,
@@ -149,11 +150,29 @@ fn main() -> Result<(), Box<dyn Error>> {
                 (fields.len() == 3 && fields[1] == "train").then(|| fields[2].to_string())
             }),
     );
-    let kept_phrases = top_phrases(&phrases, phrase_limit, &selected);
+    let mut reserved = std::collections::BTreeSet::new();
+    if phrase_limit == CORE_PHRASE_LIMIT {
+        for file in ["pinyin-chars.tsv", "pinyin-core.tsv"] {
+            let input = fs::read_to_string(root.join("data/generated").join(file))?;
+            reserved.extend(input.lines().filter_map(|line| {
+                let (reading, _) = line.split_once('\t')?;
+                let code = reading.replace(' ', "");
+                (3..=4).contains(&code.len()).then_some(code)
+            }));
+        }
+    }
+    let kept_phrases = top_phrases(&phrases, phrase_limit, &selected, &singles, &reserved);
     verify_required(&singles, &kept_phrases)?;
 
     println!("→ 生僻字兜底权重改写：{priors_applied} 条（ADR-401）");
-    let core_tsv = render_core(&singles, &kept_phrases, &level1, &level2, &level3);
+    let core_tsv = render_core(
+        &singles,
+        &kept_phrases,
+        &level1,
+        &level2,
+        &level3,
+        phrase_limit,
+    );
     let core_bytes = core_tsv.len();
     if budget_bytes > 0 && core_bytes > budget_bytes {
         return Err(
@@ -403,6 +422,8 @@ fn top_phrases(
     phrases: &[Row],
     limit: usize,
     selected: &std::collections::BTreeSet<String>,
+    singles: &[Row],
+    reserved: &std::collections::BTreeSet<String>,
 ) -> Vec<Row> {
     let mut sorted: Vec<&Row> = phrases.iter().collect();
     sorted.sort_by(|a, b| {
@@ -411,10 +432,50 @@ fn top_phrases(
             .then(a.code.cmp(&b.code))
             .then(a.text.cmp(&b.text))
     });
+    let mut left = std::collections::BTreeSet::new();
+    let mut right = std::collections::BTreeSet::new();
+    for word in selected {
+        for (a, b) in word.chars().zip(word.chars().skip(1)) {
+            left.insert(a);
+            right.insert(b);
+        }
+    }
+    let occupied: std::collections::BTreeSet<_> = singles
+        .iter()
+        .map(|r| r.code.as_str())
+        .chain(reserved.iter().map(String::as_str))
+        .chain(
+            sorted
+                .iter()
+                .enumerate()
+                .filter(|(i, row)| *i < limit || selected.contains(&row.text))
+                .map(|(_, row)| row.code.as_str()),
+        )
+        .collect();
+    let mut remaining = 4800;
     sorted
         .into_iter()
         .enumerate()
-        .filter(|(index, row)| limit == 0 || *index < limit || selected.contains(row.text.as_str()))
+        .filter(|(index, row)| {
+            if limit == 0 || *index < limit || selected.contains(row.text.as_str()) {
+                return true;
+            }
+            let mut chars = row.text.chars();
+            if remaining > 0
+                && limit == CORE_PHRASE_LIMIT
+                && !occupied.contains(row.code.as_str())
+                && row
+                    .code
+                    .get(..3)
+                    .is_some_and(|prefix| !occupied.contains(prefix))
+                && matches!((chars.next(), chars.next(), chars.next()),
+                    (Some(a),Some(b),None) if left.contains(&a) && right.contains(&b))
+            {
+                remaining -= 1;
+                return true;
+            }
+            false
+        })
         .map(|(_, r)| Row {
             code: r.code.clone(),
             text: r.text.clone(),
@@ -499,6 +560,14 @@ fn find<'a>(rows: &'a [Row], text: &str) -> Option<(&'a str, u32)> {
         .map(|r| (r.code.as_str(), r.weight))
 }
 
+fn supplement_label(limit: usize) -> &'static str {
+    if limit == CORE_PHRASE_LIMIT {
+        "+最多4800个训练字位双字词"
+    } else {
+        ""
+    }
+}
+
 /// 渲染核心码表：单字 + 精选词组，`code` 升序、同码内 `weight` 降序。
 fn render_core(
     singles: &[Row],
@@ -506,7 +575,9 @@ fn render_core(
     level1: &[Row],
     level2: &[Row],
     level3: &[Row],
+    phrase_limit: usize,
 ) -> String {
+    let extra = supplement_label(phrase_limit);
     let mut rows: Vec<&Row> = singles
         .iter()
         .chain(phrases.iter())
@@ -532,7 +603,7 @@ fn render_core(
     );
     let _ = writeln!(
         out,
-        "# 裁剪规则：单字全量保留；前 {CORE_PHRASE_LIMIT} 基础词组+D15训练词+D16组合词；已有频次不变，新组合权重1。"
+        "# 裁剪规则：单字全量保留；前 {CORE_PHRASE_LIMIT} 基础词组+D15训练词+D16组合词{extra}；已有频次不变，新组合权重1。"
     );
     let _ = writeln!(
         out,
@@ -573,6 +644,7 @@ fn render_report(
     budget_bytes: usize,
 ) -> String {
     let extended = phrase_limit == 0;
+    let extra = supplement_label(phrase_limit);
     let mut out = String::new();
     if extended {
         let _ = writeln!(out, "# 五笔86 可选扩展码表报告（U2-3）");
@@ -603,7 +675,7 @@ fn render_report(
     let _ = writeln!(out, "phrase_rows_full = {}（含D16新组合）", phrases.len());
     let _ = writeln!(
         out,
-        "phrase_limit = {phrase_limit}（0 = 全量；否则前 N 基础词+D15训练词+D16组合词；新词权重1，等权按 code/text 升序）"
+        "phrase_limit = {phrase_limit}（0 = 全量；否则前 N 基础词+D15训练词+D16组合词{extra}；新词权重1，等权按 code/text 升序）"
     );
     let _ = writeln!(out, "phrase_rows_kept = {}", kept_phrases.len());
     let _ = writeln!(out);
@@ -680,6 +752,31 @@ fn write_file(path: &Path, content: &str) -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn supplemental_pairs_preserve_occupied_codes_and_readings() {
+        let mut phrases = vec![
+            Row {
+                code: "aaaa".into(),
+                text: "基础".into(),
+                weight: 100
+            };
+            CORE_PHRASE_LIMIT
+        ];
+        for code in ["aaaa", "abcd", "bada", "wxyz", "efgh"] {
+            phrases.push(Row {
+                code: code.into(),
+                text: "工作".into(),
+                weight: 2,
+            });
+        }
+        let singles = parse_rows("abc\t甲\t3\n", "fixture").unwrap();
+        let selected = ["工人".into(), "协作".into()].into_iter().collect();
+        let reserved = ["bada".into(), "wxy".into()].into_iter().collect();
+        let result = top_phrases(&phrases, CORE_PHRASE_LIMIT, &selected, &singles, &reserved);
+        assert_eq!(result.len(), CORE_PHRASE_LIMIT + 1);
+        assert_eq!(result.last().unwrap().code, "efgh");
+    }
 
     #[test]
     fn domain_generation_preserves_existing_weights_and_rejects_unencodable_data() {

@@ -135,3 +135,24 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 ## 空格提交路径定位
 
 [分段报告](commit.md)。先用 `python3 benchmark/commit.py benchmark/out/panel.随机串` 拆分双速回放里的首次回调与提交回调。隔离探针只在临时配置目录运行：按文件头命令编译 `benchmark/out/commit_engine`，再执行 `benchmark/out/commit_engine 临时目录/config.toml data/generated 35 100`；只读对照先把临时目录设为只读，结束后恢复并删除。该诊断不安装输入法、不切换输入源，输出不含输入内容。
+
+## M1 独立词与纠错回放（ADR-468–470）
+
+```sh
+make benchmark-build
+swiftc -O -warnings-as-errors -I crates/ime-ffi/include benchmark/m1.swift target/release/libime_ffi.a -o benchmark/out/m1-replay
+git show 577858d:data/generated/wubi86-core.tsv > benchmark/out/previous.tsv
+python3 benchmark/m1.py benchmark/out/previous.tsv
+```
+
+同一引擎分别载入旧、新五笔表，使用临时空配置，配置后失焦释放个人词库，逐题重置。D27 从项目历史文档摘取、人工归类，排除 D15 全部与 D16，口语词作为聊天代理，未抽样私人对话。全码来自 B0，缺字取单字表。固定指四码加空格（自动提交后透传的空格也算错），直接指只在仍合成时确认。恢复按 [既有诊断](recovery.md) 先试整词，必要时取消、清空再逐字。终态必须正文完全相同且无合成。此处每词独立，不能与 72 词连续窗口混算。
+
+| D27 场景 | 题数 | 固定旧→新 | 直接旧→新 |
+|---|---:|---:|---:|
+| 口语 | 5 | 0→0 | 4→4 |
+| 工作 | 16 | 4→4 | 13→15 |
+| 开发 | 26 | 7→8 | 16→18 |
+| 长词 | 9 | 0→0 | 0→0 |
+| 合计 | 56 | 11→12 | 33→37 |
+
+新增直接完成为归档、核对、加载、异步。“验证”“映射”“安全策略”仍未直接完成。两表逐字均 52/56，失败分布在开发 3 项与长词 1 项。独立 12 词纠错诊断中直接完成 2→3，整词优先完成全部所需 182→172 键，逐字 12/12 不变。此处回放是引擎模拟，尚不能证明真实客户端兼容或真实聊天收益。首次实测后本集转为回归集。
