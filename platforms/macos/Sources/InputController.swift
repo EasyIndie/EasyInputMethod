@@ -984,6 +984,14 @@ final class LampyrisInputController: IMKInputController {
         let offered = composing && !isLetter && ImeConfig.bool("practice.collect_weak_chars")
             ? session.candidates(limit: candidateCount) : []
         let trace = PerfTrace.shared.begin()
+        let initial = trace == nil && !composing && isLetter
+            ? session.initialMarkedText(codepoint) : nil
+        if let initial {
+            updateMarked(client, initial)
+            // IMK client calls may synchronously end or replace the active session.
+            guard activeClient === client, self.session === session, !session.isComposing,
+                  !session.isEnglish else { return true }
+        }
         // 日期/时间候选需要当下的本地时间；双拼与五笔模式不生成（ADR-342）。
         if session.mode != "wubi" {
             session.setNow(Int64(Date().timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT())))
@@ -993,7 +1001,8 @@ final class LampyrisInputController: IMKInputController {
         switch outcome {
         case .consumed:
             PerfTrace.shared.measure(trace, phase: .preedit) {
-                updateMarked(client, session.buffer)
+                let buffer = session.buffer
+                if initial != buffer { updateMarked(client, buffer) }
             }
             cancelInitialDisplay()
             if !composing, isLetter, session.isComposing, trace == nil,
@@ -1031,9 +1040,8 @@ final class LampyrisInputController: IMKInputController {
             PerfTrace.shared.finish(trace, engine: engineStamp, candidates: 1, committed: true)
             recordWeakChar(for: text, offered: offered)
             return true
-        case .passThrough:
-            return false
-        case .failure:
+        case .passThrough, .failure:
+            if initial != nil { clearMarked(client) }
             return false
         }
     }
