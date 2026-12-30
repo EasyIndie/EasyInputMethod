@@ -1883,6 +1883,23 @@ do {
     require(PracticeWindow.shared.isLessonModeForTesting, "可选 L1 课程进入短课")
     PracticeWindow.shared.leaveCourseForTesting()
     require(!PracticeWindow.shared.isLessonModeForTesting, "课程返回专项")
+    // Capture the visible first group separately from direct session submissions.
+    var audit = ["unit\tdemoMatches\ttarget\texpected\tfield\tfeedback"]
+    for unit in ["L1", "L2", "L3", "L4", "L5"] {
+        let window = PracticeWindow.shared
+        let lesson = course.steps(for: course.firstGroup(for: unit)!)!
+        let quiz = lesson.first { $0.kind == .quiz }!
+        window.enterCourseForTesting(unit)
+        let matches = window.lessonPromptTextForTesting == lesson[0].prompt
+        window.lessonContinueForTesting()
+        require(window.lessonQuestionTextForTesting == quiz.target, "换例目标不符 \(unit)")
+        window.lessonTypeForTesting(quiz.answer)
+        audit.append([unit, String(matches), quiz.target, quiz.answer, window.lessonAnswerTextForTesting,
+                      window.lessonFeedbackTextForTesting].joined(separator: "\t"))
+        window.leaveCourseForTesting()
+    }
+    try (audit.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("course-audit.tsv"),
+                                                     atomically: true, encoding: .utf8)
     // §2 五项定位题：只建议首个失误对应单位，全部正确去 L7，不保存等级。
     let placement = LessonPlacement.questions(course: course)
     require(placement.count == 5, "5 项定位题")
@@ -2037,3 +2054,33 @@ do {
             "三种入口互切后回专项")
 }
 print("PASS practice-phrase-sentence: contributions, same-code, look-at-text/page/cancel/per-char/pinyin, D20 sentence/fallback, long/punct/committed/retry/clear, entries")
+
+// ADR-489: deterministic interaction paths, not a model of human learning.
+do {
+    guard let course = LessonCourse.load(), let first = FirstLessonScript.load() else {
+        fatalError("课程资源缺失")
+    }
+    let lessons = [first] + course.groups.filter { $0.unit.hasPrefix("L") }.map { course.steps(for: $0)! }
+    for steps in lessons {
+        let questions = steps.filter { $0.kind != .demo }
+        require(!questions.isEmpty, "课程必须有作答步骤")
+        for path in [FirstLessonSession.ItemResult.help, .wrong, .solo] {
+            let session = FirstLessonSession(steps: steps, receiver: { _ in })!
+            session.start()
+            for step in questions {
+                require(session.currentStep?.id == step.id, "题序异常 \(step.id)")
+                if path == .help {
+                    require(session.requestHint()?.isEmpty == false, "提示缺失 \(step.id)")
+                } else if path == .wrong {
+                    require(session.submit("!") && session.currentStep?.id == step.id,
+                            "错答提前进位 \(step.id)")
+                }
+                require(session.submit(step.kind == .trial ? step.target : step.answer), "正确答案被拒 \(step.id)")
+            }
+            require(session.currentStep == nil, "无法结束课程")
+            let outcomes = session.finish().outcomes
+            require(outcomes.map(\.stepID) == questions.map(\.id) && outcomes.allSatisfy { $0.result == path },
+                    "首答结算异常 \(questions[0].id)")
+        }
+    }
+}
