@@ -16,7 +16,7 @@
 | A | [T-LOOP-01](../archive/tasks/T-LOOP-01.md) | 冻结迁移评测协议（完成） | 无 | #431 |
 | A | [T-LOOP-02](../archive/tasks/T-LOOP-02.md) | 核对教学规则和简码例外（完成） | 01 | #432 |
 | A | [T-LOOP-03](../archive/tasks/T-LOOP-03.md) | 冻结样本和工程基线（完成） | 01、02 | #431 |
-| A | [T-LOOP-04](T-LOOP-04.md) | 解释同码换位与恢复 | 03 | #429 |
+| A | [T-LOOP-04](../archive/tasks/T-LOOP-04.md) | 解释同码换位与恢复（完成） | 03 | #429 |
 | B | [T-LOOP-05](T-LOOP-05.md) | 建立练习专用引擎会话 | 04 | #432、#429 |
 | B | [T-LOOP-06](T-LOOP-06.md) | 隔离跟打和宿主其它字段 | 05 | #432、#429 |
 | B | [T-LOOP-07](T-LOOP-07.md) | 修复练习关闭与组合键透传 | 06 | #432 |
