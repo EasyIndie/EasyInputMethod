@@ -1103,11 +1103,12 @@ final class LampyrisInputController: IMKInputController {
     /// `offered` 是**上屏前**取到的本页候选：只在「刚上屏的文本正是其中一个拼音候选」时记录——
     /// 五笔打出来的不记，分段拼出的整句也不记。浮层提示（ADR-331）已在 ADR-367 删除。
     private func recordWeakChar(for text: String, offered: [ImeCandidate]) {
-        guard ImeConfig.bool("practice.collect_weak_chars") else { return }
-        guard !text.isEmpty, text.count == 1 else { return }
-        guard session?.mode == "mixed" else { return }
-        guard offered.contains(where: { $0.text == text && $0.source == .pinyin }) else { return }
-        guard let code = WubiLearning.lookup(text)?.code, !code.isEmpty else { return }
+        let code = WubiLearning.lookup(text)?.code ?? ""
+        guard WeakCharPolicy.shouldRecord(
+            enabled: ImeConfig.bool("practice.collect_weak_chars"),
+            text: text, mode: session?.mode ?? "",
+            offered: offered, hasFullCode: !code.isEmpty
+        ) else { return }
         WeakChars.shared.record(text)
     }
 
