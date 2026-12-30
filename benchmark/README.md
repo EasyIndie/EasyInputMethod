@@ -1,6 +1,6 @@
 # macOS 输入法评测 · 第一期
 
-[首轮数据](baseline.md) · [长期竞品对比基线](comparison.md) · [迁移评测协议](transfer.md) · [产品及版本锁定](products.json) · [设计记录 ADR-443](../docs/决策记录.md)
+[首轮数据](baseline.md) · [长期竞品对比基线](comparison.md) · [迁移评测协议](transfer.md) · [M2 工程验收](m2-acceptance.md) · [产品及版本锁定](products.json) · [设计记录 ADR-443](../docs/决策记录.md)
 
 ## 长期对比报告与站点
 
@@ -85,6 +85,10 @@ bash benchmark/live.sh --foreground lampyris 1.6.6 输入源ID mixed 5
 从仓库根目录运行 `make benchmark-build && python3 benchmark/learning.py`。脚本通过隔离专用适配器 `benchmark/learning_replay.swift` 在 `ime-learning-` 临时私有根运行，不打开 GUI、不读写日用词库；完整结果写入 `benchmark/out/learning.json`，终端打印摘要。固定 mixed、页长 7、核心表、3 轮且每轮两个新根，逐项比较候选顺序、选中对象、实际词库分数、学习规则、关联词与另一编码快照；任何与 `compare_candidates` / `promote_learned` / `learn_preferred` 规则不符的换位直接抛 FAIL。
 
 当前结果（引擎 `d1805f48…c5ed3c`、核心表 `c9888f28…41317`）：固定七键序与定目标 0/1/2/4/8 次轨迹在两个新根、3 轮和重启后全部一致；`khkh3` 选踌躇后其 3→2 与中路互换，`khkh=␠` 选蹊跷后 8→7 与踉跄互换，均可用规则解释；简码保护反例 `j` 下“时”学满 8 分仍停在第 2 位（首位“是”是一级简码）。合成同码用户词验证了精确删除、导出再导入、重启和新根恢复同序。详见[同码候选与翻页](choices.md#同码换位解释与恢复t-loop-042026-12-30)。
+
+## M2 学练用工程验收与试点限制（T-LOOP-18–20）
+
+[M2 工程验收与限制](m2-acceptance.md) 记录离屏/合成证据：`make verify`、`make benchmark-test`、`make macos-offline-tests` 与 `make macos-ui-snapshots` 通过；签名候选实机换包/占用键鼠与人工 VoiceOver 未获本轮授权，保持 BLOCKED。迁移试点材料（无答案受试说明、观察员计数表、停止清单）见 [docs/experiments/m2-pilot/README.md](../docs/experiments/m2-pilot/README.md)，合成演练运行 `python3 benchmark/pilot_rehearsal.py`；没有明确同意的参与者，不发布真人学习收益结论。
 
 ## 热态宿主资源和按键回调
 
