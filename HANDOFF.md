@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-30 / pi（ADR-464 已随 PR #435 合入 main `ac1d1df`，dev 同步；main CI `52687513233` 重跑后成功，Acceptance `52687513313` 截至 05:56 UTC 仍在 ARM64 队列）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
+- 2026-12-30 / pi（ADR-464 已随 PR #435 合入 main `ac1d1df`，dev 同步；main CI `52687513233` 与 Acceptance `52687513313` 均成功）。阶段：**1.6.6 已发布**，tag `v1.6.6` → `25e3e36`（PR #404）。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - `make verify`、`make macos-offline-tests`（79 文件 / 432 例）通过；PR #435 五项检查通过并合入 main `ac1d1df`。1.6.6 签名包已安装：练习焦点/重答/空格/关闭归还 PASS；质量 33/33 属同产品代码 `9c03ba3`。
 - 真实下载安装待用户；全量性能/久用未在本轮重跑，历史 PASS 仅绑定原执行 SHA。
@@ -71,8 +71,6 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 3. 未决
 
-- [ ] main `ac1d1df` 的 CI `52687513233` 已成功（attempt 2，拿机后 4m02s）；Acceptance `52687513313` attempt 2 截至 05:56 UTC 仍在 ARM64 队列，若取消按同提交重跑并记录实际拿机/耗时。
-
 - [ ] 对比页与圆角 favicon 已上线（Pages 52562673571，`/benchmark.html` 图表结构、`/favicon.ico`、`/assets/favicon.png`、`/assets/apple-touch-icon.png` 均回读 200 且 PNG 为 RGBA）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
 
 - [ ] 模拟系统快捷键与真实菜单切换尚未逐项对照；跨应用微明仍先启用 Shift 切中文（ADR-457），不视为默认体验通过。
@@ -125,7 +123,7 @@ pro 仅保留上次记录，未连接复核。air 经授权用 InstallCore 原�
 
 ## 9. 会话日志（最近）
 
-- 2026-12-30 / pi：ADR-464 固定 macOS 工作流显式版本（`macos-26`）；PR #435 五项检查通过（macos 拿机 3 秒、tooling lane 4m28s），已合入 main `ac1d1df` 并同步 dev；main CI 重跑成功（4m02s），Acceptance 仍排队。Intel 池试跑拿机 3–77 秒但离线回归 6–12 分钟且超时频发，未采用为日常门禁。
+- 2026-12-30 / pi：ADR-464 固定 macOS 工作流显式版本（`macos-26`）；PR #435 五项检查通过（macos 拿机 3 秒、tooling lane 4m28s），已合入 main `ac1d1df` 并同步 dev；main CI 重跑成功（4m02s），Acceptance 重跑成功（11m12s，含排队）。Intel 池试跑拿机 3–77 秒但离线回归 6–12 分钟且超时频发，未采用为日常门禁。
 
 - 2026-12-30 / pi 收尾：工作树 clean，dev 与 origin 同步；下次直接从 M1 的 #420/#421/#422 开始，按 issue 逐项开批次与验证。
 
