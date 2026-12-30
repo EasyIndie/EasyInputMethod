@@ -13,6 +13,7 @@ final class LampyrisInputController: IMKInputController {
     private var session: ImeSession?
     private var candidateWindow: CandidateWindow?
     private var initialDisplay: Timer?
+    private var initialTiming = InitialCandidateDisplay()
 
     private func cancelInitialDisplay() {
         initialDisplay?.invalidate()
@@ -143,6 +144,7 @@ final class LampyrisInputController: IMKInputController {
 
     private func finishComposition(_ textClient: (any IMKTextInput)?) {
         cancelInitialDisplay()
+        initialTiming.reset()
         candidateWindow?.hide()
         candidateSelection.reset()
         autoPhrase.reset()
@@ -894,6 +896,9 @@ final class LampyrisInputController: IMKInputController {
             return false
         }
         activeClient = client
+        if [48, 123, 124, 125, 126].contains(event.keyCode) || event.modifierFlags.contains(.option) {
+            initialTiming.reset()
+        }
         if initialDisplay != nil, [48, 123, 124, 125, 126].contains(event.keyCode), session.isComposing {
             showCandidates(client, session: session)
         }
@@ -994,7 +999,8 @@ final class LampyrisInputController: IMKInputController {
             if !composing, isLetter, session.isComposing, trace == nil,
                candidateWindow?.isVisible != true, !NSWorkspace.shared.isVoiceOverEnabled {
                 if candidateWindow == nil { candidateWindow = configuredCandidateWindow() }
-                initialDisplay = Timer.scheduledTimer(withTimeInterval: 0.045, repeats: false) {
+                let delay = initialTiming.begin(at: ProcessInfo.processInfo.systemUptime)
+                initialDisplay = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) {
                     [weak self, weak client, weak session] timer in
                     guard let self, self.initialDisplay === timer else { return }
                     self.initialDisplay = nil
@@ -1005,12 +1011,18 @@ final class LampyrisInputController: IMKInputController {
                 }
                 return true
             }
+            initialTiming.reset()
             let shown = showCandidates(client, session: session, trace: trace)
             PerfTrace.shared.finish(trace, engine: engineStamp, candidates: shown, committed: false)
             return true
         case .committed(let text):
             PerfTrace.shared.measure(trace, phase: .commit) {
                 cancelInitialDisplay()
+                if composing && codepoint == 32 && !text.isEmpty {
+                    initialTiming.confirm(at: ProcessInfo.processInfo.systemUptime)
+                } else {
+                    initialTiming.reset()
+                }
                 commit(text, to: client, replaceMarked: composing && codepoint == 32)
             }
             PerfTrace.shared.measure(trace, phase: .hide) {

@@ -20,6 +20,17 @@ func event(_ key: UInt16, _ flags: NSEvent.ModifierFlags = [],
         isARepeat: false, keyCode: key) else { fail("event creation") }
     return result
 }
+var timing = InitialCandidateDisplay()
+guard timing.begin(at: 0) == 0.045 else { fail("first paint") }
+timing.confirm(at: 0.14)
+guard timing.begin(at: 0.28) == 0.165 else { fail("quick confirmation") }
+timing.confirm(at: 0.55)
+guard timing.begin(at: 0.60) == 0.045 else { fail("slow selection") }
+timing.confirm(at: 0.70)
+guard timing.begin(at: 1.20) == 0.045 else { fail("idle expiry") }
+timing.confirm(at: 1.30)
+timing.reset()
+guard timing.begin(at: 1.40) == 0.045 else { fail("focus reset") }
 let root = URL(fileURLWithPath: CommandLine.arguments[1])
 guard ime_config_init(root.appendingPathComponent("config.toml").path) == IME_OK,
       let session = ImeSession.sample() else { fail("private session") }
