@@ -1093,7 +1093,11 @@ final class FirstLessonSession {
                 case .demo: return .demo
                 case .trial: return .trial
                 case .choice: return .reinforcement
-                case .quiz: return .quiz
+                case .quiz:
+                    if !answer.isEmpty, prompt.lowercased().contains(answer.lowercased()) {
+                        return .guided
+                    }
+                    return .quiz
                 }
             }
         }
@@ -1603,6 +1607,7 @@ struct LessonCourse {
         var rows: [Row] = []
         var gaps: [String] = []
         var groupOrder: [String] = []
+        var groupIDs = Set<String>()
         var units = Set<String>()
         for raw in tsv.split(separator: "\n", omittingEmptySubsequences: false) {
             let line = String(raw)
@@ -1617,7 +1622,10 @@ struct LessonCourse {
                           ref: fields[4], capability: fields[5], prompt: fields[6])
             units.insert(row.unit)
             let key = "\(row.unit)\t\(row.group)"
-            if !groupOrder.contains(key) { groupOrder.append(key) }
+            if !groupOrder.contains(key) {
+                guard groupIDs.insert(row.group).inserted else { return nil }
+                groupOrder.append(key)
+            }
             rows.append(row)
         }
         guard !rows.isEmpty, units.contains("placement"),
@@ -1627,6 +1635,7 @@ struct LessonCourse {
             let parts = key.split(separator: "\t").map(String.init)
             let members = rows.filter { $0.unit == parts[0] && $0.group == parts[1] }
             guard !members.isEmpty, members.count <= PracticeReviewPlanner.maxGroup else { return nil }
+            guard Set(members.map(\.step)).count == members.count else { return nil }
             let targets = Set(members.map(\.ref))
             guard targets.count <= PracticeReviewPlanner.maxGroup else { return nil }
             groups.append(Group(unit: parts[0], id: parts[1], rows: members))
@@ -1636,6 +1645,23 @@ struct LessonCourse {
 
     func groups(for unit: String) -> [Group] {
         groups.filter { $0.unit == unit }
+    }
+
+    var teachingGroups: [Group] {
+        groups.filter { Self.units.contains($0.unit) }
+    }
+
+    func group(id: String) -> Group? {
+        groups.first { $0.id == id }
+    }
+
+    func nextGroup(after id: String) -> Group? {
+        guard let index = groups.firstIndex(where: { $0.id == id }),
+              index + 1 < groups.count else { return nil }
+        let current = groups[index]
+        let next = groups[index + 1]
+        guard Self.units.contains(current.unit), next.unit == current.unit else { return nil }
+        return next
     }
 
     func firstGroup(for unit: String) -> Group? { groups(for: unit).first }

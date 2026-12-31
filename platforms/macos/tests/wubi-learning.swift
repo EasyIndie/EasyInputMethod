@@ -2688,6 +2688,134 @@ do {
 }
 print("PASS practice-a11y: state-change announcements dedup by event, JF/JE/next/same-error/save-failure, focus chain, AX answer hiding, entry/specify/restart/reset")
 
+// T-LOOP-27 / ADR-495：按组进入课程、示范读取当前组、下一组与安全失败。
+do {
+    guard let course = LessonCourse.load() else { fatalError("课程资料") }
+    let groups = course.teachingGroups
+    let counts = Dictionary(grouping: groups, by: \.unit).mapValues(\.count)
+    require(counts == ["L1": 26, "L2": 25, "L3": 8, "L4": 16, "L5": 65, "L6": 4, "L7": 2],
+            "七单元教学组计数：\(counts)")
+    require(Set(groups.map(\.id)).count == 146, "146 个唯一教学组")
+    require(!groups.contains { $0.unit == "placement" || $0.id.hasPrefix("placement-") },
+            "定位夹具不进入课程菜单")
+    let menuGroups = PracticeWindow.shared.courseMenuGroupsForTesting()
+    require(menuGroups == groups.map(\.id), "窗口课程菜单按资源顺序列出全部 146 组")
+    // 演示不泄漏换例答案；题干不提示同键同格；显式给出答案的题按跟练处理。
+    for group in groups {
+        let steps = course.steps(for: group)!
+        require(steps.count == group.rows.count, "步骤数一致 \(group.id)")
+        if steps.count >= 2 {
+            let demo = steps[0], quiz = steps[1]
+            require(!quiz.prompt.lowercased().contains(quiz.answer.lowercased()),
+                    "测验题干不直接给答案 \(group.id)")
+            require(!quiz.prompt.contains("同键") && !quiz.prompt.contains("同格"),
+                    "测验题干不提示同键/同格 \(group.id): \(quiz.prompt)")
+            if quiz.kind == .quiz, quiz.answer.count > 1 {
+                require(!demo.prompt.lowercased().contains(quiz.answer.lowercased()),
+                        "示范不泄漏换例答案 \(group.id)")
+            }
+            for step in steps where step.kind == .quiz {
+                require(step.role == .quiz, "未显式给答案的测验角色为 quiz \(group.id): \(step.prompt)")
+            }
+        }
+    }
+    let explicit = FirstLessonSession.Step(id: "explicit-answer", kind: .quiz, target: "明",
+                                           capability: "short2", prompt: "照着打 JE", answer: "je",
+                                           fullCode: "jeg", shortCode: "je", roots: [])
+    require(explicit.role == .guided, "题干显式给出答案的项目按跟练处理")
+
+    let root = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-groups27-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    PracticeWindow.shared.prepareForTesting(progressURL: root.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.setWeakEnabledForTesting(false)
+    var entered = 0
+    var completed = 0
+    for group in groups {
+        if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+        require(PracticeWindow.shared.enterCourseGroupForTesting(group.id), "可从窗口进入 \(group.id)")
+        entered += 1
+        require(PracticeWindow.shared.lessonCourseGroupForTesting == group.id, "当前组 ID \(group.id)")
+        require(PracticeWindow.shared.lessonPromptTextForTesting == group.rows[0].prompt
+            && PracticeWindow.shared.lessonQuestionTextForTesting == group.rows[0].ref,
+            "示范读取当前组 prompt/目标 \(group.id)")
+        PracticeWindow.shared.lessonContinueForTesting()
+        require(PracticeWindow.shared.lessonQuestionTextForTesting == group.rows[1].ref
+            && PracticeWindow.shared.lessonPromptTextForTesting == group.rows[1].prompt,
+            "换例按当前组题序 \(group.id)")
+        var guardCount = 0
+        while PracticeWindow.shared.isLessonModeForTesting && guardCount < 6 {
+            let last = PracticeWindow.shared.lessonNavigationForTesting.last?.title ?? ""
+            if last == "下一组" || last == "返回目录" || last == "完成并回专项" { break }
+            PracticeWindow.shared.lessonContinueForTesting()
+            guardCount += 1
+        }
+        require(PracticeWindow.shared.lessonCompletionTargetForTesting == group.rows.last!.ref,
+                "结束引用当前目标 \(group.id)")
+        let completionTitle = PracticeWindow.shared.lessonNavigationForTesting.last?.title
+        let expectedTitle = course.nextGroup(after: group.id) == nil ? "返回目录" : "下一组"
+        require(completionTitle == expectedTitle, "结束主操作 \(group.id): \(completionTitle ?? "nil")")
+        require(PracticeWindow.shared.courseMenuSelectedGroupForTesting() == group.id,
+                "返回目录定位当前组 \(group.id)")
+        require(PracticeWindow.shared.lessonNavigationForTesting.first?.title == "回去写字",
+                "结束保留回去写字 \(group.id)")
+        completed += 1
+    }
+    require(entered == 146 && completed == 146, "146 组可进入并可完成：\(entered)/\(completed)")
+
+    // 首末、下一组、单元末与跨单元。
+    if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+    require(PracticeWindow.shared.enterCourseGroupForTesting(groups.first!.id), "首组进入")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonContinueForTesting() // skip quiz -> completion
+    require(PracticeWindow.shared.lessonNavigationForTesting.last?.title == "下一组", "首组结束有下一组")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonCourseGroupForTesting == course.nextGroup(after: groups.first!.id)?.id,
+            "下一组按资源顺序")
+    PracticeWindow.shared.exitLessonForTesting()
+    let l1Last = course.groups(for: "L1").last!
+    require(PracticeWindow.shared.enterCourseGroupForTesting(l1Last.id), "单元末组进入")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonNavigationForTesting.last?.title == "返回目录", "单元末返回目录")
+    require(PracticeWindow.shared.courseMenuSelectedGroupForTesting() == l1Last.id, "当前组在目录定位")
+    PracticeWindow.shared.exitLessonForTesting()
+    let l2First = course.groups(for: "L2").first!
+    require(PracticeWindow.shared.enterCourseGroupForTesting(l2First.id), "跨单元进入 L2")
+    require(PracticeWindow.shared.lessonCourseUnitForTesting == "L2", "跨单元当前单元 L2")
+    PracticeWindow.shared.exitLessonForTesting()
+    let l7Last = course.groups(for: "L7").last!
+    require(PracticeWindow.shared.enterCourseGroupForTesting(l7Last.id), "末组进入")
+
+    // 缺组、重复 ID、缺步骤安全失败，不回退首课。
+    PracticeWindow.shared.exitLessonForTesting()
+    let beforeFailQuestion = PracticeWindow.shared.questionForTesting
+    require(!PracticeWindow.shared.enterCourseGroupForTesting("missing-group-27"), "缺组安全失败")
+    require(!PracticeWindow.shared.isLessonModeForTesting
+        && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("课程组数据暂不可用"),
+        "缺组提示且不回退首课")
+    require(PracticeWindow.shared.questionForTesting == beforeFailQuestion, "失败后保留原专项")
+    let baseText = course.rows.map { [$0.unit, $0.group, $0.step, $0.kind, $0.ref, $0.capability, $0.prompt].joined(separator: "\t") }
+        .joined(separator: "\n")
+    require(LessonCourse.parse(tsv: baseText) != nil, "原始课程可解析")
+    require(LessonCourse.parse(tsv: baseText + "\nL2\t\(groups.first!.id)\tquiz\tquiz\t土\troot_key\tp") == nil,
+            "跨单元重复组 ID 拒绝")
+    require(LessonCourse.parse(tsv: baseText + "\nL1\t\(groups.first!.id)\tdemo\tdemo\t土\troot_key\tp") == nil,
+            "重复步骤 ID 拒绝")
+    if let badGroup = LessonCourse.parse(tsv: baseText.replacingOccurrences(
+        of: "L1\tl1-key-G\tdemo\tdemo\t王\troot_key",
+        with: "L1\tl1-key-G\tdemo\tdemo\t王\tunknown"))?.group(id: "l1-key-G") {
+        require(LessonCourse.parse(tsv: baseText.replacingOccurrences(
+            of: "L1\tl1-key-G\tdemo\tdemo\t王\troot_key",
+            with: "L1\tl1-key-G\tdemo\tdemo\t王\tunknown"))?.steps(for: badGroup) == nil,
+            "缺步骤构造安全失败")
+    }
+    require(!PracticeWindow.shared.enterCourseGroupForTesting("placement-p1"), "定位组不能从窗口进入")
+    PracticeWindow.shared.closeForTesting()
+    try? FileManager.default.removeItem(at: root)
+}
+print("PASS practice-groups: 146 teaching groups entered/completed from window, demo prompt per group, next/return/writeback, duplicate/missing safe, prompt leak guards")
+
 // T-LOOP-15 / ADR-485：拆根题、重复根、口/囗、错因反馈与拆根会话。
 do {
     let layout = KeyRootLayout.load()

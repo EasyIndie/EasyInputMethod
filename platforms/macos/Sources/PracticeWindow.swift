@@ -115,7 +115,7 @@ final class HandGuideView: NSView {
 ///
 /// 布局用**翻转坐标**从顶部往下排，避免手动从底部算高度导致文字出界（报告 260）：
 /// 题型切换 → 题干 → 提示 → 作答区 → 反馈 → 按钮 → 进度。
-final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
+final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSMenuDelegate {
     static let shared = PracticeWindow()
     static let contentWidth: CGFloat = 720
     static let margin: CGFloat = 24
@@ -334,6 +334,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var reviewNowOverrideForTesting: Int?
     private var lessonStepsByID: [String: FirstLessonSession.Step] = [:]
     private var lessonCourseUnit: String?
+    private var lessonCourseGroupID: String?
+    private var lessonCompletionTargetOverride = "明"
     private let reviewCharField = NSTextField()
     private let reviewSpecifyButton = NSButton(title: "指定一个字", target: nil, action: nil)
     private let reviewCapabilityControl = NSSegmentedControl(labels: ["完整码", "简码"],
@@ -551,16 +553,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             menu.addItem(item)
         }
         let course = NSMenuItem(title: "课程", action: nil, keyEquivalent: "")
-        let submenu = NSMenu(title: "课程")
-        for (unit, title) in [("L1", "L1 找键"), ("L2", "L2 日常简码"),
-                              ("L3", "L3 自己拆"), ("L4", "L4 补最后一位"),
-                              ("L5", "L5 遇到复杂字")] {
-            let item = NSMenuItem(title: title, action: #selector(openCourseUnit(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = unit
-            submenu.addItem(item)
-        }
-        course.submenu = submenu
+        course.submenu = makeCourseMenu()
         menu.addItem(course)
         return menu
     }
@@ -654,6 +647,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonPendingReviews = [:]
         lessonReviewConsumed = []
         lessonGroupID = ""
+        lessonCourseUnit = nil
+        lessonCourseGroupID = nil
+        lessonCompletionTargetOverride = "明"
         specialtyPendingReview = nil
         reviewMode = false
         reviewItems = []
@@ -1604,6 +1600,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonPendingReviews = [:]
         lessonReviewConsumed = []
         lessonGroupID = ""
+        lessonCourseUnit = nil
+        lessonCourseGroupID = nil
+        lessonCompletionTargetOverride = "明"
         practiceSessionHistoryClear()
         restoreSpecialtyControls()
         kindControl.isHidden = false
@@ -2203,15 +2202,80 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         enterLesson()
     }
 
+    @objc private func openCourseGroup(_ sender: NSMenuItem) {
+        guard let groupID = sender.representedObject as? String else { return }
+        if lessonMode { exitLesson() }
+        if reviewMode { exitReview() }
+        _ = enterLesson(courseGroupID: groupID)
+    }
+
     @objc private func openCourseUnit(_ sender: NSMenuItem) {
         guard let unit = sender.representedObject as? String else { return }
         if lessonMode { exitLesson() }
         if reviewMode { exitReview() }
-        enterLesson(courseUnit: unit)
+        _ = enterLesson(courseUnit: unit)
     }
 
-    private func enterLesson(courseUnit: String? = nil) {
-        guard !lessonMode else { return }
+    private func unitTitle(_ unit: String) -> String {
+        switch unit {
+        case "L1": return "L1 找键"
+        case "L2": return "L2 日常简码"
+        case "L3": return "L3 自己拆"
+        case "L4": return "L4 补最后一位"
+        case "L5": return "L5 遇到复杂字"
+        case "L6": return "L6 词组"
+        case "L7": return "L7 连句"
+        default: return unit
+        }
+    }
+
+    private func populateCourseMenu(_ menu: NSMenu) {
+        menu.removeAllItems()
+        guard let course = LessonCourse.load() else {
+            let item = NSMenuItem(title: "课程数据暂不可用", action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            menu.addItem(item)
+            return
+        }
+        let groups = course.teachingGroups
+        for unit in LessonCourse.units {
+            let unitGroups = groups.filter { $0.unit == unit }
+            guard !unitGroups.isEmpty else { continue }
+            let unitItem = NSMenuItem(title: unitTitle(unit), action: nil, keyEquivalent: "")
+            let submenu = NSMenu(title: unit)
+            for group in unitGroups {
+                let targets = group.rows.map(\.ref).joined(separator: "/")
+                let item = NSMenuItem(title: "\(group.id) · \(targets)",
+                                      action: #selector(openCourseGroup(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = group.id
+                if group.id == lessonCourseGroupID { item.state = .on }
+                submenu.addItem(item)
+            }
+            unitItem.submenu = submenu
+            menu.addItem(unitItem)
+        }
+    }
+
+    private func makeCourseMenu() -> NSMenu {
+        let menu = NSMenu(title: "课程")
+        menu.delegate = self
+        populateCourseMenu(menu)
+        return menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu.title == "课程" { populateCourseMenu(menu) }
+    }
+
+    private func showCourseMenu(from anchor: NSView) {
+        let menu = makeCourseMenu()
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: anchor.bounds.height + 2), in: anchor)
+    }
+
+    @discardableResult
+    private func enterLesson(courseUnit: String? = nil, courseGroupID: String? = nil) -> Bool {
+        guard !lessonMode else { return false }
         if window == nil { build() }
         let receiver: (FirstLessonSession.Event) -> Void = { [weak self] event in
             self?.receiveLessonEvent(event)
@@ -2220,14 +2284,31 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let stepCount: Int
         var stepsByID: [String: FirstLessonSession.Step] = [:]
         var groupID = "first-lesson"
-        if let unit = courseUnit {
-            guard let course = LessonCourse.load(), let group = course.firstGroup(for: unit),
+        var resolvedUnit: String?
+        var resolvedGroupID: String?
+        var completionTarget = "明"
+        if courseGroupID != nil || courseUnit != nil {
+            let course = LessonCourse.load()
+            let group: LessonCourse.Group?
+            if let requested = courseGroupID {
+                group = course?.group(id: requested)
+            } else if let unit = courseUnit {
+                group = course?.firstGroup(for: unit)
+            } else {
+                group = nil
+            }
+            guard let course, let group,
+                  LessonCourse.units.contains(group.unit),
                   let steps = course.steps(for: group) else {
-                feedbackLabel.stringValue = "课程数据暂不可用，请检查随包数据文件。"
-                feedbackLabel.textColor = .secondaryLabelColor
-                return
+                feedbackLabel.stringValue = "课程组数据暂不可用，请检查随包数据文件。"
+                feedbackLabel.textColor = .systemOrange
+                relayout()
+                return false
             }
             groupID = group.id
+            resolvedUnit = group.unit
+            resolvedGroupID = group.id
+            completionTarget = group.rows.last?.ref ?? group.rows.first?.ref ?? "明"
             created = FirstLessonSession(steps: steps, receiver: receiver)
             stepsByID = Dictionary(uniqueKeysWithValues: steps.map { ($0.id, $0) })
             stepCount = steps.count
@@ -2242,8 +2323,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
         guard let created else {
             feedbackLabel.stringValue = "首课数据暂不可用，请检查随包数据文件。"
-            feedbackLabel.textColor = .secondaryLabelColor
-            return
+            feedbackLabel.textColor = .systemOrange
+            relayout()
+            return false
         }
         lessonReturnState = LessonReturnState(
             answerText: answerView.text, capacity: answerView.capacity,
@@ -2252,7 +2334,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonMode = true
         lessonSession = created
         lessonStepsByID = stepsByID
-        lessonCourseUnit = courseUnit
+        lessonCourseUnit = resolvedUnit
+        lessonCourseGroupID = resolvedGroupID
+        lessonCompletionTargetOverride = completionTarget
         lessonTotalSteps = stepCount
         lessonFeedback = ""
         lessonShowingDemo = false
@@ -2279,6 +2363,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         created.start()
         renderLesson()
         focusLessonCurrentControl()
+        return true
     }
 
     private func exitLesson() {
@@ -2304,6 +2389,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonPendingReviews = [:]
         lessonReviewConsumed = []
         lessonGroupID = ""
+        lessonCourseUnit = nil
+        lessonCourseGroupID = nil
+        lessonCompletionTargetOverride = "明"
         reviewMode = false
         reviewItems = []
         reviewIndex = 0
@@ -2457,7 +2545,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             return
         }
         if session.isFinished {
-            exitLesson()
+            if let next = nextCourseGroupID() {
+                exitLesson()
+                _ = enterLesson(courseGroupID: next)
+            } else {
+                exitLesson()
+            }
         } else {
             _ = session.finish()
             renderLesson()
@@ -2538,7 +2631,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         case .demonstrated(let stepID, let target, let roots, let shortCode, let fullCode):
             lessonShowingDemo = true
             lessonDemo = (stepID, target, roots, shortCode, fullCode)
-            lessonDemoPrompt = FirstLessonScript.load()?.first(where: { $0.id == stepID })?.prompt
+            lessonDemoPrompt = lessonStepsByID[stepID]?.prompt
                 ?? "先看示范：按拆字顺序看键位，跟着按一个亮一个；初次照打不计成绩。"
         case .firstAttempt(_, _, let correct):
             if correct {
@@ -2650,8 +2743,34 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     private func lessonCompletionTarget() -> String {
-        if let unit = lessonCourseUnit { return unit }
+        if lessonCourseGroupID != nil { return lessonCompletionTargetOverride }
         return "明"
+    }
+
+    private func nextCourseGroupID() -> String? {
+        guard let groupID = lessonCourseGroupID, let course = LessonCourse.load() else { return nil }
+        return course.nextGroup(after: groupID)?.id
+    }
+
+    @objc private func lessonCompletionForwardPressed() {
+        if !lessonPendingReviews.isEmpty {
+            advanceLesson()
+            return
+        }
+        guard let session = lessonSession, session.isFinished else {
+            advanceLesson()
+            return
+        }
+        if let next = nextCourseGroupID() {
+            exitLesson()
+            _ = enterLesson(courseGroupID: next)
+            return
+        }
+        if lessonCourseGroupID != nil {
+            showCourseMenu(from: forwardButton)
+            return
+        }
+        exitLesson()
     }
 
     private func renderLesson() {
@@ -2839,10 +2958,24 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         answerView.isHidden = true
         lessonTrialField.isHidden = true
         explanation.isHidden = false
-        explanation.showPlaceholder("下一步：回去写字时试着用五笔打出刚学的字；也可以回专项。")
+        let nextText = lessonCourseGroupID == nil
+            ? "下一步：回去写字时试着用五笔打出刚学的字；也可以回专项。"
+            : "下一步：用五笔试着打出「\(lessonCompletionTarget())」；也可以回去写字或从目录换一组。"
+        explanation.showPlaceholder(nextText)
         revealButton.isHidden = true
-        forwardButton.title = saveFailed ? "重试保存" : "完成并回专项"
+        let completionTitle: String
+        if saveFailed {
+            completionTitle = "重试保存"
+        } else if lessonCourseGroupID != nil {
+            completionTitle = nextCourseGroupID() == nil ? "返回目录" : "下一组"
+        } else {
+            completionTitle = "完成并回专项"
+        }
+        forwardButton.title = completionTitle
         forwardButton.isEnabled = true
+        forwardButton.target = self
+        forwardButton.action = saveFailed ? #selector(lessonAdvancePressed)
+            : #selector(lessonCompletionForwardPressed)
         backButton.title = "回去写字"
         backButton.setAccessibilityLabel("回去写字")
         backButton.target = self
@@ -3218,7 +3351,36 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
     func enterCourseForTesting(_ unit: String) {
         if window == nil { build() }
-        enterLesson(courseUnit: unit)
+        _ = enterLesson(courseUnit: unit)
+    }
+    @discardableResult
+    func enterCourseGroupForTesting(_ groupID: String) -> Bool {
+        if window == nil { build() }
+        return enterLesson(courseGroupID: groupID)
+    }
+    var lessonCourseGroupForTesting: String? { lessonCourseGroupID }
+    var lessonCourseUnitForTesting: String? { lessonCourseUnit }
+    var lessonCompletionTargetForTesting: String { lessonCompletionTarget() }
+    func courseMenuGroupsForTesting() -> [String] {
+        let menu = makeCourseMenu()
+        var out: [String] = []
+        for unitItem in menu.items {
+            guard let submenu = unitItem.submenu else { continue }
+            for item in submenu.items {
+                if let id = item.representedObject as? String { out.append(id) }
+            }
+        }
+        return out
+    }
+    func courseMenuSelectedGroupForTesting() -> String? {
+        let menu = makeCourseMenu()
+        for unitItem in menu.items {
+            guard let submenu = unitItem.submenu else { continue }
+            for item in submenu.items where item.state == .on {
+                return item.representedObject as? String
+            }
+        }
+        return nil
     }
     func leaveCourseForTesting() { exitLesson() }
     func exitLessonForTesting() { exitLesson() }
@@ -3432,16 +3594,8 @@ extension PracticeWindow: NSToolbarDelegate {
             menuItem.toolTip = "选择 L1–L5 课程起点"
             menuItem.image = NSImage(systemSymbolName: "list.bullet.rectangle",
                                      accessibilityDescription: "课程")
-            let menu = NSMenu(title: "课程")
-            for (unit, title) in [("L1", "L1 找键"), ("L2", "L2 日常简码"),
-                                  ("L3", "L3 自己拆"), ("L4", "L4 补最后一位"),
-                                  ("L5", "L5 遇到复杂字")] {
-                let item = NSMenuItem(title: title, action: #selector(openCourseUnit(_:)), keyEquivalent: "")
-                item.target = self
-                item.representedObject = unit
-                menu.addItem(item)
-            }
-            menuItem.menu = menu
+            menuItem.menu = makeCourseMenu()
+            menuItem.toolTip = "选择 L1–L7 课程组"
             return menuItem
         case ToolbarID.reset:
             item.label = "重置进度"
