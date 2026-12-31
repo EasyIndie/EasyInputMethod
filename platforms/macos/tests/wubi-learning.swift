@@ -2463,6 +2463,231 @@ do {
 }
 print("PASS practice-entry-help: entries, due suggestion, reactivate preserves state, hand guide optional/no key theft, no-map recall clears answer/AX, help marked, temporary keymap preference restored, skip/next/close release")
 
+// T-LOOP-26 / ADR-495：短课与复习按状态变化播报，焦点跟随，去重不靠文本。
+do {
+    let root = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-a11y26-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    var announcements: [String] = []
+    InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+    InHostTextInput.shared.cancelForTesting()
+    PracticeWindow.shared.setAnnouncementReceiverForTesting { announcements.append($0) }
+    func freshCase(_ name: String) -> URL {
+        let dir = root.appendingPathComponent(name)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if PracticeWindow.shared.isReviewModeForTesting { PracticeWindow.shared.exitReviewForTesting() }
+        if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+        PracticeWindow.shared.prepareForTesting(progressURL: dir.appendingPathComponent("practice.tsv"))
+        PracticeWindow.shared.setWeakEnabledForTesting(false)
+        return dir
+    }
+    func visibleAXTexts(_ view: NSView) -> [String] {
+        guard !view.isHidden else { return [] }
+        var out: [String] = []
+        func add(_ value: Any?) {
+            if let text = value as? String, !text.isEmpty { out.append(text) }
+        }
+        add(view.accessibilityLabel())
+        add(view.accessibilityValue())
+        add(view.accessibilityHelp())
+        if let field = view as? NSTextField {
+            add(field.stringValue)
+            add(field.placeholderString)
+        }
+        for child in view.subviews { out.append(contentsOf: visibleAXTexts(child)) }
+        return out
+    }
+    func allVisibleAX() -> String {
+        guard let content = PracticeWindow.shared.windowForTesting?.contentView else { return "" }
+        return visibleAXTexts(content).joined(separator: "\n")
+    }
+
+    // 1. 首课：示范→跟练→找键→独答，JF 线索、相同错误再现、重试、换题各播一次且焦点可用。
+    let lessonDir = freshCase("lesson")
+    announcements.removeAll()
+    PracticeWindow.shared.enterLessonForTesting()
+    require(announcements.count == 1 && announcements[0].contains("示范")
+        && announcements[0].contains("明"), "进入示范播报一次：\(announcements)")
+    require(PracticeWindow.shared.forwardButtonFocusedForTesting, "示范焦点在开始练习按钮")
+    PracticeWindow.shared.rerenderLessonForTesting()
+    PracticeWindow.shared.rerenderLessonForTesting()
+    require(announcements.count == 1, "重复布局不重播示范")
+    announcements.removeAll()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(announcements.count == 1 && announcements[0].contains("明")
+        && announcements[0].contains("跟着打"), "跟练题目就绪播报：\(announcements)")
+    require(PracticeWindow.shared.lessonAnswerHiddenForTesting == false
+        && PracticeWindow.shared.answerViewFocusedForTesting, "跟练焦点在作答框")
+    announcements.removeAll()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    require(announcements.count == 1 && announcements[0].contains("跟上了"), "跟练结果播报一次")
+    require(PracticeWindow.shared.forwardButtonFocusedForTesting, "跟练后焦点在继续")
+    announcements.removeAll()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(announcements.count == 1 && announcements[0].contains("月"), "找键题播报一次")
+    announcements.removeAll()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    require(announcements.count == 1 && announcements[0].contains("找到了"), "找键结果播报")
+    announcements.removeAll()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(announcements.count == 1 && announcements[0].contains("明")
+        && announcements[0].contains("二级简码")
+        && !announcements[0].contains("JE") && !announcements[0].contains("JEG"),
+        "独答题播报不泄漏答案：\(announcements)")
+    let axQuiz = allVisibleAX()
+    require(!axQuiz.contains("JE") && !axQuiz.contains("JEG"), "独答前 AX 树无可读答案：\(axQuiz)")
+    require(PracticeWindow.shared.answerViewFocusedForTesting, "独答焦点在作答框")
+    announcements.removeAll()
+    PracticeWindow.shared.lessonTypeForTesting("jf")
+    require(announcements.count == 1 && announcements[0].contains("第一位对了"), "JF 首错线索播报一次：\(announcements)")
+    require(PracticeWindow.shared.answerViewFocusedForTesting, "错答重试焦点在作答框")
+    announcements.removeAll()
+    PracticeWindow.shared.lessonTypeForTesting("jf")
+    require(announcements.count == 1 && announcements[0].contains("第一位对了"),
+            "相同错误再现仍按新事件播报：\(announcements)")
+    announcements.removeAll()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    require(announcements.count == 1 && announcements[0].contains("重试完成"), "重试完成播报一次：\(announcements)")
+    require(PracticeWindow.shared.forwardButtonFocusedForTesting, "重试后焦点在继续")
+    PracticeWindow.shared.rerenderLessonForTesting()
+    PracticeWindow.shared.rerenderLessonForTesting()
+    require(announcements.count == 1, "重复布局不重播重试结果")
+    announcements.removeAll()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(announcements.count == 1 && announcements[0].contains("试打")
+        && announcements[0].contains("明"), "下一题播报一次：\(announcements)")
+    require(PracticeWindow.shared.lessonTrialFocusedForTesting, "试打焦点在试打字段")
+    let beforeFocusLoss = announcements.count
+    NotificationCenter.default.post(name: NSWindow.didResignKeyNotification,
+                                    object: PracticeWindow.shared.windowForTesting)
+    PracticeWindow.shared.rerenderLessonForTesting()
+    require(announcements.count == beforeFocusLoss, "失焦与重绘不播旧题")
+    PracticeWindow.shared.exitLessonForTesting()
+    try? FileManager.default.removeItem(at: lessonDir)
+
+    // 2. 保存失败：只播一次「进度未保存」，重复渲染不重播；恢复保存后不重复旧失败。
+    let saveDir = freshCase("save")
+    PracticeWindow.shared.setReviewNowForTesting(5_000_000)
+    PracticeWindow.shared.enterLessonForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
+    try! FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: saveDir.path)
+    announcements.removeAll()
+    PracticeWindow.shared.lessonTypeForTesting("jf")
+    require(announcements.count == 1 && announcements[0].contains("进度未保存")
+        && PracticeWindow.shared.forwardButtonFocusedForTesting, "保存失败播报一次且焦点在重试：\(announcements)")
+    PracticeWindow.shared.rerenderLessonForTesting()
+    PracticeWindow.shared.rerenderLessonForTesting()
+    require(announcements.count == 1, "保存失败重复渲染不重播")
+    try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: saveDir.path)
+    announcements.removeAll()
+    PracticeWindow.shared.rerenderLessonForTesting()
+    require(!PracticeWindow.shared.lessonSavePendingForTesting, "恢复后重试保存成功")
+    require(announcements.count <= 1 && !announcements.contains { $0.contains("进度未保存") },
+            "恢复后不再播旧保存失败：\(announcements)")
+    PracticeWindow.shared.exitLessonForTesting()
+    try? FileManager.default.removeItem(at: saveDir)
+
+    // 3. 复习：题目就绪、首错、重试、完成各播一次；重复布局与失焦不重播；焦点跟随。
+    let reviewDir = freshCase("review")
+    let reviewURL = reviewDir.appendingPathComponent("practice-review.tsv")
+    let reviewNow = 6_000_000
+    PracticeWindow.shared.setReviewNowForTesting(reviewNow)
+    let reviewSeed = PracticeReviewStore(url: reviewURL)
+    try! reviewSeed.record(PracticeReviewStore.Row(promptID: "明", capability: "code2",
+                                                   stage: 0, due: reviewNow - 1,
+                                                   lastSettled: reviewNow - 5, result: "wrong"))
+    PracticeWindow.shared.prepareForTesting(progressURL: reviewDir.appendingPathComponent("practice.tsv"))
+    announcements.removeAll()
+    PracticeWindow.shared.enterReviewForTesting()
+    require(announcements.count == 1 && announcements[0].contains("复习")
+        && announcements[0].contains("明") && !announcements[0].contains("JE"),
+        "复习题目就绪播报不泄答案：\(announcements)")
+    require(PracticeWindow.shared.answerViewFocusedForTesting, "复习独答焦点在作答框")
+    let axReview = allVisibleAX()
+    require(!axReview.contains("JE") && !axReview.contains("JEG"), "复习独答 AX 不泄漏答案：\(axReview)")
+    PracticeWindow.shared.rerenderReviewForTesting()
+    PracticeWindow.shared.rerenderReviewForTesting()
+    require(announcements.count == 1, "复习重复布局不重播")
+    announcements.removeAll()
+    PracticeWindow.shared.reviewTypeForTesting("jf")
+    require(announcements.count == 1 && announcements[0].contains("首错")
+        && PracticeWindow.shared.answerViewFocusedForTesting, "复习首错播报且焦点在重试：\(announcements)")
+    announcements.removeAll()
+    PracticeWindow.shared.reviewTypeForTesting("jf")
+    require(announcements.count == 1 && announcements[0].contains("首错"),
+            "复习相同错答再现仍播报一次：\(announcements)")
+    announcements.removeAll()
+    PracticeWindow.shared.reviewTypeForTesting("je")
+    require(announcements.count == 1 && announcements[0].contains("重试完成")
+        && PracticeWindow.shared.forwardButtonFocusedForTesting, "复习重试完成播报且焦点在下一项")
+    PracticeWindow.shared.rerenderReviewForTesting()
+    require(announcements.count == 1, "复习重复布局不重播重试结果")
+    announcements.removeAll()
+    PracticeWindow.shared.reviewAdvanceForTesting()
+    require(announcements.count == 1 && announcements[0].contains("已复习"),
+            "复习完成播报一次：\(announcements)")
+    require(PracticeWindow.shared.forwardButtonFocusedForTesting, "复习完成焦点在回专项")
+    PracticeWindow.shared.exitReviewForTesting()
+    try? FileManager.default.removeItem(at: reviewDir)
+
+    // 4. 入口→指定字→重启→清除：模式切换与重置后不播旧题，新状态重新播报。
+    let crossDir = freshCase("cross")
+    PracticeWindow.shared.setReviewNowForTesting(reviewNow)
+    announcements.removeAll()
+    require(PracticeWindow.shared.entryPerformSelfSelectForTesting("指定一个字")
+        && PracticeWindow.shared.isReviewModeForTesting, "入口进入指定字")
+    require(announcements.count == 1 && announcements[0].contains("暂时没有待复习"),
+            "空复习入口播报一次：\(announcements)")
+    require(PracticeWindow.shared.reviewCharFieldFocusedForTesting, "空态焦点在指定字段")
+    announcements.removeAll()
+    PracticeWindow.shared.reviewSpecifyFieldTypeForTesting("明天")
+    require(announcements.count == 1 && announcements[0].contains("只接受"),
+            "非法指定错误播报一次：\(announcements)")
+    announcements.removeAll()
+    PracticeWindow.shared.reviewSpecifyFieldSetForTesting("明")
+    require(PracticeWindow.shared.specifyCharacterForTesting("明", capability: "code2"), "入口指定明")
+    require(announcements.count == 1 && announcements[0].contains("复习")
+        && announcements[0].contains("明") && announcements[0].contains("指定"),
+        "指定后题目就绪播报：\(announcements)")
+    require(PracticeWindow.shared.answerViewFocusedForTesting, "指定题焦点在作答框")
+    announcements.removeAll()
+    PracticeWindow.shared.reviewTypeForTesting("je")
+    require(announcements.count == 1 && announcements[0].contains("独立答对"),
+            "指定题答对播报一次：\(announcements)")
+    PracticeWindow.shared.exitReviewForTesting()
+    PracticeWindow.shared.closeForTesting()
+    require(PracticeWindow.shared.windowForTesting == nil, "关闭释放窗口")
+    PracticeWindow.shared.prepareForTesting(progressURL: crossDir.appendingPathComponent("practice.tsv"))
+    announcements.removeAll()
+    PracticeWindow.shared.enterReviewForTesting()
+    require(announcements.count == 1 && announcements[0].contains("暂时没有待复习"),
+            "重启后按当前状态重新播报：\(announcements)")
+    require(PracticeWindow.shared.reviewCharFieldFocusedForTesting, "重启空态焦点在指定字段")
+    PracticeWindow.shared.exitReviewForTesting()
+    announcements.removeAll()
+    let resetFailed = PracticeWindow.shared.resetPracticeDataForTesting(confirm: true)
+    require(resetFailed.isEmpty && announcements.isEmpty, "清除不播旧题")
+    PracticeWindow.shared.rerenderLessonForTesting()
+    PracticeWindow.shared.rerenderReviewForTesting()
+    require(announcements.isEmpty, "清除后重绘不播旧题")
+    announcements.removeAll()
+    PracticeWindow.shared.enterLessonForTesting()
+    require(announcements.count == 1 && announcements[0].contains("示范"),
+            "清除后重新进入按新题实例播报")
+    PracticeWindow.shared.exitLessonForTesting()
+    PracticeWindow.shared.closeForTesting()
+    InHostTextInput.shared.cancelForTesting()
+    InHostTextInput.shared.resourceRootOverrideForTesting = nil
+    PracticeWindow.shared.setAnnouncementReceiverForTesting(nil)
+    PracticeWindow.shared.setReviewNowForTesting(nil)
+    try? FileManager.default.removeItem(at: root)
+}
+print("PASS practice-a11y: state-change announcements dedup by event, JF/JE/next/same-error/save-failure, focus chain, AX answer hiding, entry/specify/restart/reset")
+
 // T-LOOP-15 / ADR-485：拆根题、重复根、口/囗、错因反馈与拆根会话。
 do {
     let layout = KeyRootLayout.load()
