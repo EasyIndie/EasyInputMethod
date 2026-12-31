@@ -1335,6 +1335,278 @@ require(PracticeWindow.shared.windowForTesting == nil, "关窗释放")
 InHostTextInput.shared.resourceRootOverrideForTesting = nil
 print("PASS first-lesson-trial: short/full/pinyin/auto-commit, per-char, retry, paste, missing resources, close cancel")
 
+// T-LOOP-23 / ADR-495：试打累计可证实来源，编辑/粘贴不混淆，真实字段回归。
+do {
+    InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+    InHostTextInput.shared.cancelForTesting()
+    let pasteboard = NSPasteboard.general
+    let savedClipboard = pasteboard.string(forType: .string)
+    defer {
+        pasteboard.clearContents()
+        if let savedClipboard { pasteboard.setString(savedClipboard, forType: .string) }
+    }
+    let ansiKeyCodes: [Character: UInt16] = [
+        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9,
+        "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19,
+        "3": 20, "4": 21, "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29, "o": 31,
+        "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46,
+    ]
+    func trialKey(_ field: NSTextField, _ text: String, keyCode: UInt16 = 0,
+                  flags: NSEvent.ModifierFlags = []) -> Bool {
+        let resolved = keyCode != 0 ? keyCode
+            : (text.count == 1 ? (ansiKeyCodes[Character(text)] ?? 0) : 0)
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
+                                           modifierFlags: flags, timestamp: 0,
+                                           windowNumber: 0, context: nil, characters: text,
+                                           charactersIgnoringModifiers: text,
+                                           isARepeat: false, keyCode: resolved) else { return false }
+        return InHostTextInput.shared.handleLocalForTesting(event, field: field)
+    }
+    func trialFeed(_ field: NSTextField, _ keys: String) -> Bool {
+        var consumed = true
+        for ch in keys {
+            consumed = trialKey(field, String(ch), keyCode: ch == " " ? 49 : 0) && consumed
+        }
+        return consumed
+    }
+    func freshTrialRoot(_ name: String) -> URL {
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("lampyris-trial23-\(name)-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+        PracticeWindow.shared.prepareForTesting(progressURL: dir.appendingPathComponent("practice.tsv"))
+        return dir
+    }
+    func normalCandidateSnapshot() -> [String] {
+        let session = InHostTextInput.shared.beginForTesting(.normal)!
+        session.reset()
+        for scalar in "khkh".unicodeScalars { _ = session.feed(scalar.value) }
+        let list = session.candidates(limit: 9).map { "\($0.text)|\($0.code)|\($0.source.rawValue)" }
+        session.reset()
+        return list
+    }
+
+    let dictBeforeTrial23 = try! Data(contentsOf: hostDictionary)
+    let normalBeforeTrial23 = normalCandidateSnapshot()
+
+    // 1. ming 选明再五笔天：累计保留拼音帮助，试打不覆盖 21–22 的首答。
+    let dirA = freshTrialRoot("pinyin-wubi")
+    let reviewAURL = dirA.appendingPathComponent("practice-review.tsv")
+    walkToTrialMing()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明天」"), "进入试打明天")
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "试打字段获得焦点")
+    let fieldA = PracticeWindow.shared.lessonTrialFieldForTesting()
+    let rowBeforeA = PracticeReviewStore(url: reviewAURL).row(promptID: "明", capability: "code2")
+    require(rowBeforeA?.result == "wrong", "试打前保留独答首错")
+    require(trialFeed(fieldA, "ming"), "ming 字母进入练习会话")
+    require(InHostTextInput.shared.isComposing(field: fieldA), "ming 正在合成")
+    let sessionA = InHostTextInput.shared.sessionForTesting(.practice)!
+    let candidatesA = sessionA.candidates(limit: 9)
+    guard let mingIndexA = candidatesA.firstIndex(where: { $0.text == "明" }) else {
+        require(false, "ming 候选含明: \(candidatesA.map { "\($0.text):\($0.source.rawValue):\($0.isPrefix)" }.joined(separator: ","))")
+        exit(1)
+    }
+    require(trialKey(fieldA, String(mingIndexA + 1)), "键盘选择明")
+    require(fieldA.stringValue == "明" && !InHostTextInput.shared.isComposing(field: fieldA),
+            "键盘选明上屏：\(fieldA.stringValue)")
+    require(trialFeed(fieldA, "gd "), "五笔天提交")
+    require(fieldA.stringValue == "明天", "逐字组成明天：\(fieldA.stringValue)")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    let messageA = PracticeWindow.shared.lessonTrialMessageForTesting
+    require(messageA.contains("文字一致") && messageA.contains("用了拼音兜底")
+        && !messageA.contains("粘贴不计独立"), "先拼音后五笔保留帮助：\(messageA)")
+    require(PracticeReviewStore(url: reviewAURL).row(promptID: "明", capability: "code2") == rowBeforeA,
+            "试打不改写明 code2 首答")
+    try? FileManager.default.removeItem(at: dirA)
+
+    // 2. 粘贴明再输入天：显式粘贴保留，不被末次五笔覆盖。
+    let dirB = freshTrialRoot("paste-wubi")
+    walkToTrialMing()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "粘贴试打焦点")
+    let fieldB = PracticeWindow.shared.lessonTrialFieldForTesting()
+    pasteboard.clearContents()
+    pasteboard.setString("明", forType: .string)
+    (fieldB.currentEditor() as? NSTextView)?.paste(nil)
+    require(fieldB.stringValue == "明", "显式粘贴明进入字段：\(fieldB.stringValue)")
+    require(trialFeed(fieldB, "gd "), "粘贴后输入五笔天")
+    require(fieldB.stringValue == "明天", "粘贴加五笔组成明天")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    let messageB = PracticeWindow.shared.lessonTrialMessageForTesting
+    require(messageB.contains("文字一致") && messageB.contains("粘贴不计独立")
+        && !messageB.contains("用了拼音兜底"), "先粘贴后五笔保留粘贴标记：\(messageB)")
+    try? FileManager.default.removeItem(at: dirB)
+
+    // 3. 编辑删除、直接修改与纯五笔：不凭空判为粘贴；来源不明只说文字一致。
+    let dirC = freshTrialRoot("edit-retype")
+    walkToTrialMing()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "编辑试打焦点")
+    let fieldC = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldC, "je "), "纯五笔明")
+    require(fieldC.stringValue == "明", "纯五笔上屏明")
+    (fieldC.currentEditor() as? NSTextView)?.deleteBackward(nil)
+    require(fieldC.stringValue.isEmpty, "删除明")
+    require(trialFeed(fieldC, "je "), "删除后重输五笔明")
+    require(fieldC.stringValue == "明", "重输明")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    let messageC = PracticeWindow.shared.lessonTrialMessageForTesting
+    require(messageC.contains("文字一致") && !messageC.contains("粘贴不计独立")
+        && !messageC.contains("用了拼音兜底"), "删除重输不判粘贴：\(messageC)")
+    try? FileManager.default.removeItem(at: dirC)
+
+    let dirC2 = freshTrialRoot("unknown-edit")
+    walkToTrialMing()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "来源不明试打焦点")
+    let fieldC2 = PracticeWindow.shared.lessonTrialFieldForTesting()
+    (fieldC2.currentEditor() as? NSTextView)?.insertText("明",
+        replacementRange: NSRange(location: NSNotFound, length: 0))
+    require(fieldC2.stringValue == "明", "外部修改进入字段")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    let messageC2 = PracticeWindow.shared.lessonTrialMessageForTesting
+    require(messageC2.contains("文字一致") && !messageC2.contains("粘贴不计独立")
+        && !messageC2.contains("用了拼音兜底"), "来源不明只说文字一致：\(messageC2)")
+    try? FileManager.default.removeItem(at: dirC2)
+
+    // 4. 鼠标选词与四码整词自动上屏。
+    let dirD = freshTrialRoot("mouse-select")
+    walkToTrialMing()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "鼠标选词焦点")
+    let fieldD = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldD, "ming"), "鼠标选词前组合")
+    let sessionD = InHostTextInput.shared.sessionForTesting(.practice)!
+    guard let mingIndexD = sessionD.candidates(limit: 9).firstIndex(where: { $0.text == "明" }) else {
+        require(false, "鼠标候选含明")
+        exit(1)
+    }
+    guard let candidateWindowD = InHostTextInput.shared.candidateWindowForTesting(purpose: .practice) else {
+        require(false, "练习候选窗可点击")
+        exit(1)
+    }
+    candidateWindowD.simulateClick(at: mingIndexD)
+    require(fieldD.stringValue == "明", "鼠标选明上屏：\(fieldD.stringValue)")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    let messageD = PracticeWindow.shared.lessonTrialMessageForTesting
+    require(messageD.contains("文字一致") && messageD.contains("用了拼音兜底"),
+            "鼠标选词保留来源：\(messageD)")
+    try? FileManager.default.removeItem(at: dirD)
+
+    let dirAuto = freshTrialRoot("auto-commit")
+    walkToTrialMing()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "自动上屏焦点")
+    let fieldAuto = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldAuto, "jegd"), "四码整词输入")
+    require(fieldAuto.stringValue == "明天", "四码自动上屏明天：\(fieldAuto.stringValue)")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    let messageAuto = PracticeWindow.shared.lessonTrialMessageForTesting
+    require(messageAuto.contains("文字一致") && !messageAuto.contains("粘贴不计独立")
+        && !messageAuto.contains("用了拼音兜底"), "整词自动上屏结果：\(messageAuto)")
+    try? FileManager.default.removeItem(at: dirAuto)
+
+    // 5. 合成期间回车交给输入会话；Esc 不提交；核对不重复上屏；失焦取消。
+    let dirReturn = freshTrialRoot("return-compose")
+    walkToTrialMing()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "回车试打焦点")
+    let fieldReturn = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldReturn, "ming"), "回车前组合")
+    require(trialKey(fieldReturn, "\r", keyCode: 36), "合成期间回车由输入会话消费")
+    require(!InHostTextInput.shared.isComposing(field: fieldReturn), "回车完成组合")
+    require(fieldReturn.stringValue == "ming", "回车提交组合缓冲：\(fieldReturn.stringValue)")
+    require(!PracticeWindow.shared.lessonTrialMessageForTesting.contains("不一致"),
+            "合成期间回车不提前核对")
+    require(!trialKey(fieldReturn, "\r", keyCode: 36), "空闲回车放行给字段核对")
+    require(fieldReturn.stringValue == "ming", "核对不上屏")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    require(fieldReturn.stringValue == "ming"
+        && PracticeWindow.shared.lessonTrialMessageForTesting.contains("第 1 个字不一致"),
+        "核对不重复上屏")
+    try? FileManager.default.removeItem(at: dirReturn)
+
+    let dirEsc = freshTrialRoot("cancel")
+    walkToTrialMing()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "取消试打焦点")
+    let fieldEsc = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldEsc, "ming"), "取消前组合")
+    require(trialKey(fieldEsc, "\u{1b}", keyCode: 53), "Esc 由输入会话处理")
+    require(!InHostTextInput.shared.isComposing(field: fieldEsc) && fieldEsc.stringValue.isEmpty,
+            "取消不提交文字")
+    require(!PracticeWindow.shared.lessonTrialMessageForTesting.contains("不一致"),
+            "取消不触发核对")
+    try? FileManager.default.removeItem(at: dirEsc)
+
+    let dirLost = freshTrialRoot("focus-lost")
+    walkToTrialMing()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "失焦试打焦点")
+    let fieldLost = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldLost, "ming"), "失焦前组合")
+    NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: fieldLost.window)
+    require(!InHostTextInput.shared.isComposing(field: fieldLost) && fieldLost.stringValue.isEmpty,
+            "失焦取消组合不提交")
+    try? FileManager.default.removeItem(at: dirLost)
+
+    // 6. 切题、退出/重新开始与关闭清空来源和组合；匹配后重复核对不重复上屏。
+    let dirSwitch = freshTrialRoot("switch")
+    walkToTrialMing()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "切题试打焦点")
+    let fieldSwitch = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldSwitch, "ming"), "切题前组合")
+    let sessionSwitch = InHostTextInput.shared.sessionForTesting(.practice)!
+    guard let mingIndexS = sessionSwitch.candidates(limit: 9).firstIndex(where: { $0.text == "明" }) else {
+        require(false, "切题候选含明")
+        exit(1)
+    }
+    require(trialKey(fieldSwitch, String(mingIndexS + 1)), "切题前选明")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("用了拼音兜底"), "切题前有拼音帮助")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明天」"), "切到下一试打")
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "下一试打焦点")
+    let fieldSwitch2 = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldSwitch2, "jegd"), "下一试打四码")
+    require(fieldSwitch2.stringValue == "明天", "下一试打自动上屏")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    let messageSwitch = PracticeWindow.shared.lessonTrialMessageForTesting
+    require(messageSwitch.contains("文字一致") && !messageSwitch.contains("用了拼音兜底")
+        && !messageSwitch.contains("粘贴不计独立"), "切题清空本题来源：\(messageSwitch)")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    require(fieldSwitch2.stringValue == "明天"
+        && PracticeWindow.shared.lessonTrialMessageForTesting == messageSwitch,
+        "重复核对不重复上屏或改写")
+    PracticeWindow.shared.exitLessonForTesting()
+    require(PracticeWindow.shared.lessonTrialFieldTextForTesting.isEmpty, "退出清空试打字段")
+    PracticeWindow.shared.enterLessonForTesting()
+    walkToTrialMing()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "重新开始焦点")
+    let fieldRestart = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldRestart, "je "), "重新开始纯五笔")
+    require(fieldRestart.stringValue == "明", "重新开始上屏明")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    let messageRestart = PracticeWindow.shared.lessonTrialMessageForTesting
+    require(messageRestart.contains("文字一致") && !messageRestart.contains("用了拼音兜底")
+        && !messageRestart.contains("粘贴不计独立"), "退出重新开始清空来源：\(messageRestart)")
+    try? FileManager.default.removeItem(at: dirSwitch)
+
+    let dirClose = freshTrialRoot("close-compose")
+    walkToTrialMing()
+    require(PracticeWindow.shared.lessonTrialFocusForTesting(), "关闭前试打焦点")
+    let fieldClose = PracticeWindow.shared.lessonTrialFieldForTesting()
+    require(trialFeed(fieldClose, "ming"), "关闭前组合")
+    let sessionClose = InHostTextInput.shared.sessionForTesting(.practice)!
+    PracticeWindow.shared.closeForTesting()
+    require(sessionClose.buffer.isEmpty && PracticeWindow.shared.windowForTesting == nil,
+            "关闭清空试打组合并释放")
+    try? FileManager.default.removeItem(at: dirClose)
+
+    require(try! Data(contentsOf: hostDictionary) == dictBeforeTrial23,
+            "整轮试打不改个人词库文件")
+    let normalAfterTrial23 = normalCandidateSnapshot()
+    require(normalAfterTrial23 == normalBeforeTrial23, "整轮试打不改变正常候选次序")
+    InHostTextInput.shared.cancelForTesting()
+    InHostTextInput.shared.resourceRootOverrideForTesting = nil
+}
+print("PASS first-lesson-trial-sources: pinyin+paste cumulative, edit/retype, mouse/auto commit, return/cancel/focus, switch/close clear, dictionary+candidate isolated")
+
 // T-LOOP-11 / ADR-481：六列复习摘要与旧 v1 存储边界（临时目录，不碰日用数据）。
 do {
     let reviewDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lampyris-review-\(UUID().uuidString)")

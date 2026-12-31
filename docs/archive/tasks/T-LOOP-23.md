@@ -1,9 +1,9 @@
 # T-LOOP-23 · 核准整次试打的输入来源
 
-- 状态：待认领
+- 状态：完成（2026-12-31，归档）
 - 批次：F · #432、#431
 - 前置：22
-- 范围：[ADR-495](../决策记录.md)、[执行约定](../M2执行交接.md)、[失败证据](../../benchmark/m2-acceptance.md)。
+- 范围：[ADR-495](../../决策记录.md)、[执行约定](../../M2执行交接.md)、[失败证据](../../../benchmark/m2-acceptance.md)。
 - 入口：InHostTextInput.swift 的练习字段提交回调，PracticeWindow.swift 的 controlTextDidChange、submitTrialField 与试打反馈。
 
 ## 步骤

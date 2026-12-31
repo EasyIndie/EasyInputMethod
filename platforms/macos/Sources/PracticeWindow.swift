@@ -48,6 +48,21 @@ final class PracticeGlyphView: NSView {
     }
 }
 
+/// 试打字段编辑器：显式粘贴才置粘贴标记，直接编辑/删除不走这里。
+private final class TrialFieldEditor: NSTextView {
+    var onPasteCommand: (() -> Void)?
+
+    override func paste(_ sender: Any?) {
+        onPasteCommand?()
+        super.paste(sender)
+    }
+
+    override func pasteAsPlainText(_ sender: Any?) {
+        onPasteCommand?()
+        super.pasteAsPlainText(sender)
+    }
+}
+
 /// 练习窗口（ADR-313）：独立、非模态、可随时关闭；不碰候选窗，不常驻焦点。
 ///
 /// 布局用**翻转坐标**从顶部往下排，避免手动从底部算高度导致文字出界（报告 260）：
@@ -206,7 +221,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let lessonTrialField = NSTextField()
     private var lessonTrialPaste = false
     private var lessonTrialUsedPinyin = false
+    private var lessonTrialUsedUnknown = false
+    private var lessonTrialObservedText = ""
+    private var lessonTrialPasteCommandPending = false
     private var lessonTrialMessage = ""
+    private var trialFieldEditor: TrialFieldEditor?
     private var lessonTrialForceComposingForTesting = false
     private var weakEnabledOverrideForTesting: Bool?
     private var practiceReview: PracticeReviewStore?
@@ -316,6 +335,16 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func reviewNow() -> Int {
         reviewNowOverrideForTesting ?? Int(Date().timeIntervalSince1970)
     }
+
+    private func resetLessonTrialTracking(clearText: Bool = false) {
+        if clearText { lessonTrialField.stringValue = "" }
+        lessonTrialPaste = false
+        lessonTrialUsedPinyin = false
+        lessonTrialUsedUnknown = false
+        lessonTrialPasteCommandPending = false
+        lessonTrialMessage = ""
+        lessonTrialObservedText = lessonTrialField.stringValue
+    }
     private func syncWeakPreference() {
         session.setWeak(weakEnabled ? weakStore : nil)
     }
@@ -370,6 +399,16 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         dismantle()
     }
 
+    func windowWillReturnFieldEditor(_ sender: NSWindow, to client: Any?) -> Any? {
+        guard let field = client as? NSTextField, field === lessonTrialField else { return nil }
+        if let trialFieldEditor { return trialFieldEditor }
+        let editor = TrialFieldEditor(frame: .zero)
+        editor.isFieldEditor = true
+        editor.onPasteCommand = { [weak self] in self?.lessonTrialPasteCommandPending = true }
+        trialFieldEditor = editor
+        return editor
+    }
+
     /// 拆掉窗口与视图层级，只保留进度、题库与题型位置。
     private func dismantle() {
         (window as? PracticePanel)?.onKey = nil
@@ -380,6 +419,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         content?.subviews.forEach { $0.removeFromSuperview() }
         content = nil
         window = nil
+        trialFieldEditor = nil
         answered = false
         retrying = false
         pendingStroke = nil
@@ -395,9 +435,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonReturnState = nil
         lessonTrialField.stringValue = ""
         lessonTrialField.isHidden = true
-        lessonTrialPaste = false
-        lessonTrialUsedPinyin = false
-        lessonTrialMessage = ""
+        resetLessonTrialTracking()
         lessonPendingReviews = [:]
         lessonReviewConsumed = []
         lessonGroupID = ""
@@ -1190,6 +1228,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonDemo = nil
         lessonAwaitingContinue = false
         lessonHoldingStep = nil
+        lessonTrialField.stringValue = ""
+        lessonTrialField.isHidden = true
+        resetLessonTrialTracking()
         lessonPendingReviews = [:]
         lessonReviewConsumed = []
         lessonGroupID = ""
@@ -1626,9 +1667,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonStepID = nil
         lessonTrialField.stringValue = ""
         lessonTrialField.isHidden = true
-        lessonTrialPaste = false
-        lessonTrialUsedPinyin = false
-        lessonTrialMessage = ""
+        resetLessonTrialTracking()
         lessonGroupID = groupID
         lessonPendingReviews = [:]
         lessonReviewConsumed = []
@@ -1663,9 +1702,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonReturnState = nil
         lessonTrialField.stringValue = ""
         lessonTrialField.isHidden = true
-        lessonTrialPaste = false
-        lessonTrialUsedPinyin = false
-        lessonTrialMessage = ""
+        resetLessonTrialTracking()
         lessonPendingReviews = [:]
         lessonReviewConsumed = []
         lessonGroupID = ""
@@ -1856,14 +1893,37 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         renderLesson()
     }
 
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        if control === lessonTrialField, commandSelector == #selector(NSTextView.paste(_:)) {
+            lessonTrialPasteCommandPending = true
+        }
+        return false
+    }
+
     func controlTextDidChange(_ notification: Notification) {
         guard let field = notification.object as? NSTextField, field === lessonTrialField else { return }
-        if InHostTextInput.shared.takeCompositionCommit(for: field) {
-            lessonTrialUsedPinyin = InHostTextInput.shared.lastCommittedSource(for: field) == .pinyin
-            lessonTrialPaste = false
-        } else if !InHostTextInput.shared.isComposing(field: field) {
-            lessonTrialPaste = true
+        let commits = InHostTextInput.shared.takeCompositionCommits(for: field)
+        let newText = field.stringValue
+        if !commits.isEmpty {
+            for commit in commits {
+                if commit.source == .pinyin {
+                    lessonTrialUsedPinyin = true
+                } else if commit.source == nil {
+                    lessonTrialUsedUnknown = true
+                }
+            }
+            lessonTrialPasteCommandPending = false
+            lessonTrialObservedText = newText
+            return
         }
+        if InHostTextInput.shared.isComposing(field: field) { return }
+        if lessonTrialPasteCommandPending {
+            lessonTrialPaste = true
+            lessonTrialPasteCommandPending = false
+        } else if newText != lessonTrialObservedText, newText.count >= lessonTrialObservedText.count {
+            lessonTrialUsedUnknown = true
+        }
+        lessonTrialObservedText = newText
     }
 
     private func receiveLessonEvent(_ event: FirstLessonSession.Event) {
@@ -1897,7 +1957,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 lessonAwaitingContinue = true
                 var message = "文字一致：\(target)（只说明文字匹配，不代表掌握五笔）"
                 if lessonTrialPaste { message += " · 粘贴不计独立" }
-                else if lessonTrialUsedPinyin { message += " · 用了拼音兜底" }
+                if lessonTrialUsedPinyin { message += " · 用了拼音兜底" }
                 lessonTrialMessage = message
                 lessonFeedback = message
             } else {
@@ -2076,10 +2136,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 answerView.setActive(true)
                 if step.kind != .trial { answerView.capacity = max(1, step.answer.count) }
                 if step.kind == .trial {
-                    lessonTrialField.stringValue = ""
-                    lessonTrialPaste = false
-                    lessonTrialUsedPinyin = false
-                    lessonTrialMessage = ""
+                    resetLessonTrialTracking(clearText: true)
                 }
             }
             glyphCaption.isHidden = false
@@ -2499,10 +2556,16 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         !lessonTrialField.isHidden && lessonTrialField.isEnabled
     }
     var lessonTrialFieldTextForTesting: String { lessonTrialField.stringValue }
+    func lessonTrialFieldForTesting() -> NSTextField { lessonTrialField }
+    func lessonTrialFocusForTesting() -> Bool {
+        window?.makeFirstResponder(lessonTrialField) ?? false
+    }
     func lessonTrialSetInputForTesting(_ text: String, origin: String = "typed") {
         lessonTrialField.stringValue = text
-        lessonTrialPaste = origin == "paste"
-        lessonTrialUsedPinyin = origin == "pinyin"
+        lessonTrialObservedText = text
+        if origin == "paste" { lessonTrialPaste = true }
+        if origin == "pinyin" { lessonTrialUsedPinyin = true }
+        if origin == "unknown" { lessonTrialUsedUnknown = true }
     }
     func lessonTrialSubmitForTesting() { submitTrialField() }
     func lessonTrialSetComposingForTesting(_ composing: Bool) {

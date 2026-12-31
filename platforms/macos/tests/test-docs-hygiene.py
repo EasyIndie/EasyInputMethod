@@ -15,7 +15,7 @@ FROZEN = ('archive', 'history', 'reviews', 'design', 'experiments', 'research')
 LIVE_CARD_ALLOWLIST = {'README.md', 'T-ITER-22.md', 'T-ITER-22-coverage.md', 'T-ITER-22-1.1.0-affected.md',
                        'T-ROOT86.md', 'T-STD86.md',
                        'T-LOOP-18.md', 'T-LOOP-19.md',
-                       'T-LOOP-23.md', 'T-LOOP-24.md', 'T-LOOP-25.md', 'T-LOOP-26.md',
+                       'T-LOOP-24.md', 'T-LOOP-25.md', 'T-LOOP-26.md',
                        'T-LOOP-27.md', 'T-LOOP-28.md', 'T-LOOP-29.md', 'T-LOOP-30.md',
                        'T-LOOP-31.md'}
 
