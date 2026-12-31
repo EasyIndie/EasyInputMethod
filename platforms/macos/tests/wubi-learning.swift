@@ -2274,6 +2274,195 @@ do {
 }
 print("PASS practice-specify-review: actual slots, 你 WQ/WQI/WQIY, 我 Q not TRNT, non-empty specify/cancel, max five, due reopen without hint, same-char multi-capability, retry keeps first wrong")
 
+// T-LOOP-25 / ADR-495：简化入口、按需手位与键位帮助、无图独答与结束下一步。
+do {
+    let root = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-entry25-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let now = 4_000_000
+    PracticeWindow.shared.setReviewNowForTesting(now)
+    func freshCase(_ name: String) -> URL {
+        let dir = root.appendingPathComponent(name)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if PracticeWindow.shared.isReviewModeForTesting { PracticeWindow.shared.exitReviewForTesting() }
+        if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+        PracticeWindow.shared.prepareForTesting(progressURL: dir.appendingPathComponent("practice.tsv"))
+        PracticeWindow.shared.setWeakEnabledForTesting(false)
+        PracticeWindow.shared.setKeymapVisibleForTesting(false)
+        PracticeWindow.shared.setHandGuideVisibleForTesting(false)
+        return dir
+    }
+
+    // 1. 新根首课与自选入口；到期摘要才出现复习建议；重新激活不重置进行中的练习。
+    let entryDir = freshCase("entry")
+    require(PracticeWindow.shared.entryStartVisibleForTesting
+        && PracticeWindow.shared.entrySelfSelectVisibleForTesting, "新根突出学打明与自己选练习")
+    require(!PracticeWindow.shared.entryReviewSuggestionVisibleForTesting, "无到期摘要不出现复习建议")
+    let options = PracticeWindow.shared.entrySelfSelectOptionsForTesting()
+    require(options == ["指定一个字", "专项练习", "文章跟打", "课程"],
+            "自己选练习连接指定字、专项、跟打与课程：\(options)")
+    require(PracticeWindow.shared.entryPerformSelfSelectForTesting("指定一个字")
+        && PracticeWindow.shared.isReviewModeForTesting
+        && !PracticeWindow.shared.reviewSpecifyFieldHiddenForTesting, "直接选字进入指定字段")
+    PracticeWindow.shared.exitReviewForTesting()
+    require(PracticeWindow.shared.entryPerformSelfSelectForTesting("专项练习")
+        && !PracticeWindow.shared.isLessonModeForTesting
+        && !PracticeWindow.shared.isReviewModeForTesting, "自选可回专项")
+    let entryQuestion = PracticeWindow.shared.questionForTesting
+    let answer = PracticeWindow.shared.expectedAnswerForTesting
+    let wrongLetter = "abcdefghijklmnopqrstuvwxy".first { String($0) != answer } ?? "z"
+    PracticeWindow.shared.typeForTesting(String(wrongLetter))
+    require(PracticeWindow.shared.retryStateForTesting, "专项进入错答重试")
+    let retryAnswer = PracticeWindow.shared.answerTextForTesting
+    PracticeWindow.shared.reactivateForTesting()
+    require(PracticeWindow.shared.questionForTesting == entryQuestion
+        && PracticeWindow.shared.retryStateForTesting
+        && PracticeWindow.shared.answerTextForTesting == retryAnswer,
+        "进行中重新激活不重置题目或作答状态")
+    try? FileManager.default.removeItem(at: entryDir)
+
+    let dueDir = freshCase("due-entry")
+    let dueReviewURL = dueDir.appendingPathComponent("practice-review.tsv")
+    let dueStore = PracticeReviewStore(url: dueReviewURL)
+    try! dueStore.record(PracticeReviewStore.Row(promptID: "明", capability: "code2",
+                                                 stage: 0, due: now - 1, lastSettled: now - 5,
+                                                 result: "wrong"))
+    PracticeWindow.shared.prepareForTesting(progressURL: dueDir.appendingPathComponent("practice.tsv"))
+    require(PracticeWindow.shared.entryReviewSuggestionVisibleForTesting
+        && PracticeWindow.shared.entryStartVisibleForTesting, "有到期摘要原位建议复习且保留首课")
+    PracticeWindow.shared.entryReviewSuggestionForTesting()
+    require(PracticeWindow.shared.isReviewModeForTesting
+        && PracticeWindow.shared.reviewItemCountForTesting == 1, "原位复习建议进入到期题")
+    PracticeWindow.shared.exitReviewForTesting()
+    require(PracticeWindow.shared.entryPerformSelfSelectForTesting("指定一个字")
+        && PracticeWindow.shared.reviewSpecifyingForTesting, "非空队列直接选字打开指定态")
+    PracticeWindow.shared.reviewCancelSpecifyForTesting()
+    require(PracticeWindow.shared.reviewPlanForTesting == ["明|code2"], "取消仍保留到期队列")
+    PracticeWindow.shared.exitReviewForTesting()
+    try? FileManager.default.removeItem(at: dueDir)
+
+    // 2. 手位提示可略过、不吞键、D 不进入答案；缺图降级。
+    let guideDir = freshCase("hand")
+    require(!PracticeWindow.shared.lessonKeymapBuiltForTesting
+        && !PracticeWindow.shared.handGuideBuiltForTesting, "未展开不构造手位与键位图")
+    PracticeWindow.shared.setHandGuideVisibleForTesting(true)
+    require(PracticeWindow.shared.handGuideBuiltForTesting
+        && PracticeWindow.shared.handGuideVisibleForTesting, "手位图按需展开")
+    let narrative = PracticeWindow.shared.handGuideNarrativeForTesting
+    require(narrative.contains("F") && narrative.contains("J")
+        && narrative.contains("D") && narrative.contains("E")
+        && narrative.contains("空格") && narrative.contains("自由"),
+        "手位图包含 F/J、八指与空格、D→E 回位和自由指法：\(narrative)")
+    PracticeWindow.shared.enterLessonForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "进入跟练明")
+    require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty
+        && !PracticeWindow.shared.lessonAnswerAXValueForTesting.contains("D"),
+        "打开手位提示不写入 D 或答案")
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    require(PracticeWindow.shared.lessonAnswerTextForTesting == "je",
+            "手位提示不吞键，跟练仍可输入")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "进入独答明")
+    let chart = KeyRootLayout.load(resourceName: "missing-key-roots-25")
+    require(chart.entries.count == 26 && chart.mnemonicsByZone.isEmpty, "缺键位图数据回落键名表")
+    let fallbackPanel = KeymapPanelView(layout: chart)
+    require(fallbackPanel.height(forWidth: 320) > 0
+        && fallbackPanel.map.entries.count == 26, "缺图降级仍可显示键名且不崩")
+    PracticeWindow.shared.setHandGuideVisibleForTesting(false)
+    PracticeWindow.shared.exitLessonForTesting()
+    try? FileManager.default.removeItem(at: guideDir)
+
+    // 3. 跟练→独答清答案、高亮与 AX；无图独答；测验中打开帮助即标记；临时帮助不改偏好。
+    let mapDir = freshCase("map")
+    require(!PracticeWindow.shared.lessonKeymapBuiltForTesting, "新根未展开不构建键位图")
+    PracticeWindow.shared.enterLessonForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.setKeymapVisibleForTesting(true)
+    require(PracticeWindow.shared.lessonKeymapBuiltForTesting
+        && PracticeWindow.shared.keymapVisibleForTesting, "测验前可临时展开键位图")
+    require(!PracticeWindow.shared.keymapPreferredForTesting, "课内展开不覆盖原键位图偏好")
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.markAnswerForTesting("JE")
+    require(PracticeWindow.shared.keymapPanelMarkedForTesting == ["E", "J"],
+            "模拟高亮已标记：\(PracticeWindow.shared.keymapPanelMarkedForTesting)")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "进入独答")
+    require(!PracticeWindow.shared.keymapVisibleForTesting
+        && !PracticeWindow.shared.keymapPreferredForTesting, "切到独答临时收图且不改偏好")
+    require(PracticeWindow.shared.keymapPanelMarkedForTesting.isEmpty
+        && PracticeWindow.shared.keymapPanelPressedForTesting == nil, "切题清除高亮与闪烁")
+    require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty
+        && !PracticeWindow.shared.lessonAnswerAXValueForTesting.contains("JE")
+        && !PracticeWindow.shared.lessonExplanationAXForTesting.contains("JE")
+        && !PracticeWindow.shared.lessonExplanationAXForTesting.contains("JEG"),
+        "独答前答案、高亮与 AX 值已清除")
+    PracticeWindow.shared.setKeymapVisibleForTesting(true)
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("看提示后完成"),
+            "测验中主动打开帮助记为提示")
+    let helpStore = PracticeReviewStore(url: mapDir.appendingPathComponent("practice-review.tsv"))
+    require(helpStore.row(promptID: "明", capability: "code2")?.result == "help",
+            "帮助后的首对按 help 结算")
+    PracticeWindow.shared.exitLessonForTesting()
+    require(!PracticeWindow.shared.keymapVisibleForTesting, "退出后恢复原键位图偏好（关闭）")
+    try? FileManager.default.removeItem(at: mapDir)
+
+    let preferredDir = freshCase("map-preferred")
+    PracticeWindow.shared.setKeymapVisibleForTesting(true)
+    require(PracticeWindow.shared.keymapPreferredForTesting
+        && PracticeWindow.shared.keymapVisibleForTesting, "专项开启键位图偏好")
+    PracticeWindow.shared.enterLessonForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(!PracticeWindow.shared.keymapVisibleForTesting
+        && PracticeWindow.shared.keymapPreferredForTesting, "独答临时收图不改已开偏好")
+    PracticeWindow.shared.exitLessonForTesting()
+    require(PracticeWindow.shared.keymapVisibleForTesting, "退出后恢复原先开启的键位图偏好")
+    PracticeWindow.shared.setKeymapVisibleForTesting(false)
+    try? FileManager.default.removeItem(at: preferredDir)
+
+    // 4. 普通测验明确跳过；结束时一个下一步与回去写字；关闭释放手位与键位图。
+    let skipDir = freshCase("skip")
+    PracticeWindow.shared.enterLessonForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "到达普通独答")
+    require(PracticeWindow.shared.lessonNavigationForTesting.last?.title == "跳过"
+        && PracticeWindow.shared.lessonNavigationForTesting.last?.enabled == true,
+        "普通测验有明确跳过")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明」"),
+            "跳过后进入下一项")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项", "结束主操作")
+    require(PracticeWindow.shared.lessonNavigationForTesting.first?.title == "回去写字", "结束可回去写字")
+    require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("下一步"), "结束只给一个下一步")
+    require(!PracticeWindow.shared.lessonFeedbackTextForTesting.contains("掌握"), "结束不宣称掌握")
+    PracticeWindow.shared.setHandGuideVisibleForTesting(true)
+    PracticeWindow.shared.setKeymapVisibleForTesting(true)
+    PracticeWindow.shared.closeForTesting()
+    require(PracticeWindow.shared.windowForTesting == nil
+        && !PracticeWindow.shared.handGuideBuiltForTesting
+        && !PracticeWindow.shared.lessonKeymapBuiltForTesting, "关闭释放手位与键位图")
+    PracticeWindow.shared.setHandGuideVisibleForTesting(false)
+    try? FileManager.default.removeItem(at: skipDir)
+    PracticeWindow.shared.setReviewNowForTesting(nil)
+    try? FileManager.default.removeItem(at: root)
+}
+print("PASS practice-entry-help: entries, due suggestion, reactivate preserves state, hand guide optional/no key theft, no-map recall clears answer/AX, help marked, temporary keymap preference restored, skip/next/close release")
+
 // T-LOOP-15 / ADR-485：拆根题、重复根、口/囗、错因反馈与拆根会话。
 do {
     let layout = KeyRootLayout.load()

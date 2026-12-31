@@ -1,9 +1,9 @@
 # T-LOOP-25 · 简化入口并按需显示手位与键位帮助
 
-- 状态：待认领
+- 状态：完成（2026-12-31，归档）
 - 批次：F · #432
 - 前置：24
-- 范围：[ADR-495](../决策记录.md)、[执行约定](../M2执行交接.md)、[失败证据](../../benchmark/m2-acceptance.md)。
+- 范围：[ADR-495](../../决策记录.md)、[执行约定](../../M2执行交接.md)、[失败证据](../../../benchmark/m2-acceptance.md)。
 - 入口：PracticeWindow.swift 的 show、工具栏、短课和键位图。复用 KeymapPanelView、KeyboardMapView、KeyRootLayout。
 
 ## 步骤

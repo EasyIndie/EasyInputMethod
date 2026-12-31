@@ -63,6 +63,54 @@ private final class TrialFieldEditor: NSTextView {
     }
 }
 
+/// 可选的手位提示：只展示基准键、八指与空格、D→E 回位，不参与按键处理。
+final class HandGuideView: NSView {
+    static let height: CGFloat = 76
+
+    override var isFlipped: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(Self.narrative)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    static let narrative = "手位提示：左手小指 A、无名指 S、中指 D、食指 F；右手食指 J、中指 K、无名指 L、小指分号；两拇指轻放空格。左中指从 D 移到 E，按完轻回 D 上方；可用自由指法。"
+    var narrativeForTesting: String { Self.narrative }
+
+    private let lines = [
+        "左手　小指 A · 无名指 S · 中指 D · 食指 F",
+        "右手　食指 J · 中指 K · 无名指 L · 小指 ;",
+        "两拇指轻放空格　·　左中指 D → E，按完轻回 D 上方　·　自由指法可用",
+    ]
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard !lines.isEmpty else { return }
+        let box = bounds.insetBy(dx: 10, dy: 8)
+        let rect = NSBezierPath(roundedRect: box, xRadius: 8, yRadius: 8)
+        NSColor.controlAccentColor.withAlphaComponent(0.06).setFill()
+        rect.fill()
+        NSColor.separatorColor.withAlphaComponent(0.7).setStroke()
+        rect.lineWidth = 1
+        rect.stroke()
+        let lineHeight = (box.height - 12) / CGFloat(lines.count)
+        for (index, line) in lines.enumerated() {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = .center
+            NSAttributedString(string: line, attributes: [
+                .font: NSFont.systemFont(ofSize: 11.5),
+                .foregroundColor: NSColor.labelColor,
+                .paragraphStyle: paragraph,
+            ]).draw(in: NSRect(x: box.minX + 4, y: box.minY + 6 + CGFloat(index) * lineHeight,
+                               width: box.width - 8, height: lineHeight))
+        }
+    }
+}
+
 /// 练习窗口（ADR-313）：独立、非模态、可随时关闭；不碰候选窗，不常驻焦点。
 ///
 /// 布局用**翻转坐标**从顶部往下排，避免手动从底部算高度导致文字出界（报告 260）：
@@ -99,6 +147,10 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         static let progressBarHeight: CGFloat = 6
         static let afterProgressLabel: CGFloat = 5
         static let afterProgress: CGFloat = 10
+        static let entryHeight: CGFloat = 32
+        static let afterEntry: CGFloat = 10
+        static let handGuideHeight: CGFloat = HandGuideView.height
+        static let afterHandGuide: CGFloat = 8
         static let afterScheme: CGFloat = 12
         static let bottom: CGFloat = 16
     }
@@ -113,12 +165,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             height += PracticeExplanationView.height + Gap.afterExplanation + Gap.cardPadding
             height += Gap.feedbackHeight + Gap.afterFeedback + Gap.navHeight + Gap.afterNav
             height += Gap.progressHeight + Gap.afterProgress
+            if showsHandGuide, handGuideBuilt {
+                height += Gap.afterHandGuide + Gap.handGuideHeight
+            }
             if showsKeymap, keymapPanelBuilt {
                 height += Gap.afterScheme + keymapPanel.height(forWidth: Self.contentWidth - Self.margin * 2)
             }
             return height + Gap.bottom
         }
-        var height = Gap.top + Gap.kindHeight + Gap.afterKind
+        var height = Gap.top + Gap.entryHeight + Gap.afterEntry + Gap.kindHeight + Gap.afterKind
         height += Gap.captionHeight + Gap.afterCaption + questionHeight + Gap.afterQuestion
         height += Gap.cardPadding + Gap.promptHeight + Gap.afterPrompt
         height += (kind.isTyping ? Gap.codeAnswerHeight : Gap.recognitionAnswerHeight) + Gap.afterAnswer
@@ -129,6 +184,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         height += Gap.unlockHeight + Gap.afterUnlock
         height += Gap.navHeight + Gap.afterNav
         height += Gap.progressHeight + Gap.afterProgressLabel + Gap.progressBarHeight + Gap.afterProgress
+        if showsHandGuide, handGuideBuilt {
+            height += Gap.afterHandGuide + Gap.handGuideHeight
+        }
         if showsKeymap, keymapPanelBuilt {
             height += Gap.afterScheme + keymapPanel.height(forWidth: Self.contentWidth - Self.margin * 2)
         }
@@ -166,6 +224,25 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var keymapMnemonics = false
     /// 键位图面板是否显示（由顶部工具栏的「键位图」按钮切换）。
     private var showsKeymap = false
+    /// 用户原键位图偏好：课堂临时收图/求助不覆盖。
+    private var keymapPreferred = false
+    private var keymapTemporarilyHidden = false
+    /// 可选手位提示：默认不构造，按需展开。
+    private var handGuideStorage: HandGuideView?
+    private var handGuideBuilt: Bool { handGuideStorage != nil }
+    private var showsHandGuide = false
+    private var handGuide: HandGuideView {
+        if let handGuideStorage { return handGuideStorage }
+        let guide = HandGuideView(frame: .zero)
+        guide.isHidden = !showsHandGuide
+        handGuideStorage = guide
+        if let content { content.addSubview(guide) }
+        return guide
+    }
+    /// 原练习窗顶部的两个主入口与按需出现的到期复习建议。
+    private let startLessonButton = NSButton(title: "学打明", target: nil, action: nil)
+    private let selfSelectButton = NSButton(title: "自己选练习", target: nil, action: nil)
+    private let reviewSuggestionButton = NSButton(title: "再试试上次的字", target: nil, action: nil)
     private let progressBar = NSProgressIndicator()
     private let card = NSBox()
     private let scrollView = NSScrollView()
@@ -235,6 +312,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var reviewIndex = 0
     private var reviewSettled = false
     private var reviewRevealed = false
+    private var reviewHelpUsed = false
     private var reviewAwaitingRetry = false
     private var reviewRetrySolved = false
     private var reviewSpecifying = false
@@ -377,7 +455,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     // MARK: 展示
 
     func show() {
-        if window == nil { build() }
+        if window != nil {
+            HostFocus.activate()
+            bringExistingWindowForward()
+            return
+        }
+        build()
         syncWeakPreference()
         kindControl.selectedSegment = 0
         applyStagedUnlock()
@@ -386,10 +469,131 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         // 输入法宿主是 LSBackgroundOnly：普通窗口不一定能成为 key/前台，
         // 先记录打开前的应用，激活宿主后再补一次 orderFrontRegardless（报告 262/344）。
         HostFocus.activate()
-        if let window { WindowPlacement.place(window) }
-        window?.makeKeyAndOrderFront(nil)
-        window?.orderFrontRegardless()
-        window?.makeFirstResponder(answerView)
+        bringExistingWindowForward()
+    }
+
+    /// 重新激活已存在的练习窗：保留当前题型、题目与作答状态，不重新初始化。
+    private func bringExistingWindowForward() {
+        guard let window else { return }
+        syncWeakPreference()
+        WindowPlacement.place(window)
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        restoreFocusForCurrentMode()
+    }
+
+    private func restoreFocusForCurrentMode() {
+        if lessonMode {
+            if !lessonShowingDemo, let step = lessonSession?.currentStep {
+                if step.kind == .trial, InHostTextInput.shared.practiceAvailable {
+                    window?.makeFirstResponder(lessonTrialField)
+                } else {
+                    window?.makeFirstResponder(answerView)
+                }
+            }
+        } else if reviewMode {
+            if reviewSpecifying || reviewItems.isEmpty {
+                window?.makeFirstResponder(reviewCharField)
+            } else {
+                window?.makeFirstResponder(answerView)
+            }
+        } else if kind.isTyping {
+            window?.makeFirstResponder(answerView)
+        }
+    }
+
+    private func setEntryButtonsHidden(_ hidden: Bool) {
+        startLessonButton.isHidden = hidden
+        selfSelectButton.isHidden = hidden
+        reviewSuggestionButton.isHidden = hidden
+    }
+
+    private func hasDueReviewSuggestion() -> Bool {
+        reviewStore.rows.values.contains { row in
+            row.due <= reviewNow() && reviewAvailable(row.promptID, row.capability)
+        }
+    }
+
+    private func updateEntryBar() {
+        let visible = !lessonMode && !reviewMode
+        startLessonButton.isHidden = !visible
+        selfSelectButton.isHidden = !visible
+        reviewSuggestionButton.isHidden = !visible || !hasDueReviewSuggestion()
+    }
+
+    @objc private func entryStartLessonPressed() {
+        if reviewMode { exitReview() }
+        enterLesson()
+    }
+
+    @objc private func entryReviewSuggestionPressed() {
+        if lessonMode { exitLesson() }
+        enterReview()
+    }
+
+    @objc private func entrySelfSelectPressed() {
+        showSelfSelectMenu()
+    }
+
+    private func selfSelectMenu() -> NSMenu {
+        let menu = NSMenu(title: "自己选练习")
+        for title in ["指定一个字", "专项练习", "文章跟打"] {
+            let item = NSMenuItem(title: title, action: #selector(selfSelectMenuAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = title
+            menu.addItem(item)
+        }
+        let course = NSMenuItem(title: "课程", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: "课程")
+        for (unit, title) in [("L1", "L1 找键"), ("L2", "L2 日常简码"),
+                              ("L3", "L3 自己拆"), ("L4", "L4 补最后一位"),
+                              ("L5", "L5 遇到复杂字")] {
+            let item = NSMenuItem(title: title, action: #selector(openCourseUnit(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = unit
+            submenu.addItem(item)
+        }
+        course.submenu = submenu
+        menu.addItem(course)
+        return menu
+    }
+
+    private func showSelfSelectMenu() {
+        let menu = selfSelectMenu()
+        menu.popUp(positioning: nil,
+                   at: NSPoint(x: 0, y: selfSelectButton.bounds.height + 2),
+                   in: selfSelectButton)
+    }
+
+    @objc private func selfSelectMenuAction(_ sender: NSMenuItem) {
+        guard let title = sender.representedObject as? String else { return }
+        _ = performSelfSelect(title)
+    }
+
+    @discardableResult
+    private func performSelfSelect(_ title: String) -> Bool {
+        switch title {
+        case "指定一个字":
+            if lessonMode { exitLesson() }
+            if reviewMode { exitReview() }
+            enterReview()
+            if reviewMode, !reviewItems.isEmpty, !reviewSpecifying { reviewSpecifyPressed() }
+            return reviewMode
+        case "专项练习":
+            if lessonMode { exitLesson() }
+            if reviewMode { exitReview() }
+            if kind.isTyping { window?.makeFirstResponder(answerView) }
+            return !lessonMode && !reviewMode
+        case "文章跟打":
+            openPassage()
+            return true
+        default:
+            return false
+        }
+    }
+
+    @objc private func closeToWriting() {
+        window?.performClose(nil)
     }
 
     /// 关窗即拆（P1-M2 / 报告 330）：练习窗口是单例，`isReleasedWhenClosed = false`，
@@ -451,6 +655,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewRevealed = false
         reviewAwaitingRetry = false
         reviewRetrySolved = false
+        reviewHelpUsed = false
         reviewSpecifying = false
         reviewPending = nil
         reviewCharField.stringValue = ""
@@ -466,6 +671,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             panel.removeFromSuperview()
         }
         keymapPanelStorage = nil
+        if let guide = handGuideStorage { guide.removeFromSuperview() }
+        handGuideStorage = nil
+        showsHandGuide = false
+        showsKeymap = keymapPreferred
+        keymapTemporarilyHidden = false
     }
     private func build() {
         let size = NSSize(width: Self.contentWidth, height: contentHeight())
@@ -479,6 +689,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
         scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.documentView = buildContent()
         window.contentView = scrollView
@@ -495,6 +706,22 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let content = FlippedView(frame: NSRect(origin: .zero,
                                                 size: NSSize(width: Self.contentWidth, height: contentHeight())))
         self.content = content
+
+        for (button, action, label) in [
+            (startLessonButton, #selector(entryStartLessonPressed), "学打明"),
+            (selfSelectButton, #selector(entrySelfSelectPressed), "自己选练习"),
+            (reviewSuggestionButton, #selector(entryReviewSuggestionPressed), "再试试上次的字"),
+        ] as [(NSButton, Selector, String)] {
+            button.target = self
+            button.action = action
+            button.bezelStyle = .rounded
+            button.font = .systemFont(ofSize: 13, weight: .semibold)
+            button.setAccessibilityLabel(label)
+            content.addSubview(button)
+        }
+        startLessonButton.toolTip = "从零开始，先学会打出「明」"
+        selfSelectButton.toolTip = "直接指定一个字、选课程、专项或文章跟打"
+        reviewSuggestionButton.toolTip = "有到期的复习内容，也可以继续学新字"
 
         kindControl.target = self
         kindControl.action = #selector(kindChanged)
@@ -667,6 +894,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
         // 键位图面板（含方案名与口诀开关）自包含，**第一次点「键位图」时才构造**（P1-M2）；
         // 上一轮关窗时用户正开着键位图，则按原样重建（开关是显示偏好，不因关窗被重置）。
+        if showsHandGuide { _ = handGuide }
         if showsKeymap { _ = keymapPanel } else if keymapPanelBuilt { content.addSubview(keymapPanel) }
         relayout()
         return content
@@ -683,6 +911,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let margin = Self.margin
         let inner = width - margin * 2
         var y = Gap.top
+        updateEntryBar()
+        startLessonButton.frame = NSRect(x: margin, y: y, width: 112, height: Gap.entryHeight)
+        selfSelectButton.frame = NSRect(x: margin + 120, y: y, width: 132, height: Gap.entryHeight)
+        reviewSuggestionButton.frame = NSRect(x: margin + 260, y: y, width: 164, height: Gap.entryHeight)
+        y += Gap.entryHeight + Gap.afterEntry
 
         kindControl.frame = NSRect(x: margin, y: y, width: inner, height: Gap.kindHeight)
         y += Gap.kindHeight + Gap.afterKind
@@ -783,6 +1016,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                    width: inner, height: Gap.progressBarHeight)
         y += Gap.progressHeight + Gap.afterProgressLabel + Gap.progressBarHeight + Gap.afterProgress
 
+        if handGuideBuilt { handGuide.isHidden = !showsHandGuide }
+        if showsHandGuide, handGuideBuilt {
+            handGuide.frame = NSRect(x: margin, y: y, width: inner, height: Gap.handGuideHeight)
+            y += Gap.handGuideHeight + Gap.afterHandGuide
+        }
         if keymapPanelBuilt { keymapPanel.isHidden = !showsKeymap }
         if showsKeymap, keymapPanelBuilt {
             let panelHeight = keymapPanel.height(forWidth: inner)
@@ -856,12 +1094,52 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
 
     @objc private func toggleKeymap(_ sender: Any?) {
-        showsKeymap.toggle()
-        if showsKeymap { _ = keymapPanel } // 第一次点「键位图」才付出构造/布局开销（P1-M2）
-        (sender as? NSButton)?.state = showsKeymap ? .on : .off
-        // 提示语可能引用"上面的字根与键位"，需要跟着显隐改口。
+        setKeymapVisible(!showsKeymap, marksHelp: true, updatesPreference: !lessonMode && !reviewMode)
+    }
+
+    private func setKeymapVisible(_ visible: Bool, marksHelp: Bool, updatesPreference: Bool) {
+        showsKeymap = visible
+        keymapTemporarilyHidden = false
+        if updatesPreference { keymapPreferred = visible }
+        if showsKeymap {
+            _ = keymapPanel
+            if marksHelp { markQuizHelpIfNeeded() }
+        }
         if let question = current { promptLabel.stringValue = promptText(for: question) }
         relayout()
+    }
+
+    @objc private func toggleHandGuide(_ sender: Any?) {
+        setHandGuideVisible(!showsHandGuide, marksHelp: true)
+    }
+
+    private func setHandGuideVisible(_ visible: Bool, marksHelp: Bool) {
+        showsHandGuide = visible
+        if visible {
+            _ = handGuide
+            if marksHelp { markQuizHelpIfNeeded() }
+        }
+        relayout()
+    }
+
+    private func restoreKeymapPreference() {
+        showsKeymap = keymapPreferred
+        keymapTemporarilyHidden = false
+        if keymapPanelBuilt { keymapPanel.isHidden = !showsKeymap }
+    }
+
+    private func markQuizHelpIfNeeded() {
+        if lessonMode {
+            guard let session = lessonSession, let step = session.currentStep,
+                  !lessonShowingDemo, step.role == .quiz else { return }
+            _ = session.requestHint()
+        } else if reviewMode {
+            guard reviewIndex < reviewItems.count, !reviewSettled,
+                  !(reviewAwaitingRetry && !reviewRetrySolved) else { return }
+            reviewHelpUsed = true
+        } else if kind.isTyping, session.currentEntry == nil, !answered {
+            specialtyHelpUsed = true
+        }
     }
 
     /// 打字时闪一下对应键位：面板没建/没显示就什么都不做（别为了闪烁把 4 MiB 建出来）。
@@ -1238,6 +1516,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewRevealed = false
         reviewAwaitingRetry = false
         reviewRetrySolved = false
+        reviewHelpUsed = false
         reviewSpecifying = false
         reviewPending = nil
         specialtySettled = false
@@ -1311,6 +1590,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func enterReview() {
         guard !reviewMode else { return }
+        resetKeymapHighlight()
         if window == nil { build() }
         if lessonMode { exitLesson() }
         lessonReturnState = LessonReturnState(
@@ -1331,6 +1611,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewPending = nil
         reviewAwaitingRetry = false
         reviewRetrySolved = false
+        reviewHelpUsed = false
         reviewSpecifying = false
         reviewSpecifiedCapability = "code"
         reviewCharField.stringValue = ""
@@ -1367,8 +1648,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewRevealed = false
         reviewAwaitingRetry = false
         reviewRetrySolved = false
+        reviewHelpUsed = false
         reviewSpecifying = false
         reviewPending = nil
+        restoreKeymapPreference()
+        resetKeymapHighlight()
         lessonReturnState = nil
         lessonTrialField.isHidden = true
         reviewCharField.stringValue = ""
@@ -1574,6 +1858,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewHelpUsed = false
         reviewAwaitingRetry = false
         reviewRetrySolved = false
         refreshSpecifiedCapabilities(for: "")
@@ -1725,7 +2010,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             }
             return
         }
-        let outcome = reviewRevealed ? "help" : "solo"
+        let outcome = (reviewRevealed || reviewHelpUsed) ? "help" : "solo"
         let saved = settleReview(outcome)
         if saved {
             feedbackLabel.stringValue = reviewRevealed ? "看提示后完成" : "独立答对"
@@ -1800,7 +2085,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewRevealed = false
         reviewAwaitingRetry = false
         reviewRetrySolved = false
+        reviewHelpUsed = false
         reviewSpecifying = false
+        resetKeymapHighlight()
         answerView.clear()
         if reviewIndex < reviewItems.count { window?.makeFirstResponder(answerView) }
         renderReview()
@@ -1895,6 +2182,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard lessonMode else { return }
         let snapshot = lessonReturnState
         lessonMode = false
+        restoreKeymapPreference()
+        resetKeymapHighlight()
         lessonSession = nil
         lessonShowingDemo = false
         lessonDemo = nil
@@ -2062,6 +2351,10 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             if step.kind == .trial {
                 _ = session.skip()
                 lessonFeedback = "已跳过试打，下一项继续。"
+                renderLesson()
+            } else {
+                _ = session.skip()
+                lessonFeedback = "已跳过当前题，下一项继续。"
                 renderLesson()
             }
             return
@@ -2347,6 +2640,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 answerView.clear()
                 answerView.isAnswered = false
                 answerView.setActive(true)
+                resetKeymapHighlight()
+                if step.role == .quiz, showsKeymap {
+                    showsKeymap = false
+                    keymapTemporarilyHidden = true
+                }
                 if step.kind != .trial { answerView.capacity = max(1, step.answer.count) }
                 if step.kind == .trial {
                     resetLessonTrialTracking(clearText: true)
@@ -2388,8 +2686,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 }
                 revealButton.isHidden = false
                 revealButton.isEnabled = true
-                forwardButton.title = "继续"
-                forwardButton.isEnabled = false
+                forwardButton.title = "跳过"
+                forwardButton.isEnabled = true
             }
             if saveFailed {
                 forwardButton.title = "重试保存"
@@ -2414,10 +2712,14 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         answerView.isHidden = true
         lessonTrialField.isHidden = true
         explanation.isHidden = false
-        explanation.showPlaceholder("回去写字时试试刚才学过的「明」。")
+        explanation.showPlaceholder("下一步：回去写字时试着用五笔打出刚学的字；也可以回专项。")
         revealButton.isHidden = true
         forwardButton.title = saveFailed ? "重试保存" : "完成并回专项"
         forwardButton.isEnabled = true
+        backButton.title = "回去写字"
+        backButton.setAccessibilityLabel("回去写字")
+        backButton.target = self
+        backButton.action = #selector(closeToWriting)
         backButton.isEnabled = true
         feedbackLabel.stringValue = saveFailed
             ? "这次进度未保存；请检查练习数据目录后重试。"
@@ -2447,6 +2749,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let width = Self.contentWidth
         let margin = Self.margin
         let inner = width - margin * 2
+        setEntryButtonsHidden(true)
         var y = Gap.top
         let cardStart = y
         y += Gap.cardPadding
@@ -2493,6 +2796,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         goalLabel.frame = NSRect(x: margin + inner / 2, y: y, width: inner / 2, height: Gap.progressHeight)
         progressLabel.frame = NSRect(x: margin, y: y, width: inner / 2, height: Gap.progressHeight)
         y += Gap.progressHeight + Gap.afterProgress
+        if handGuideBuilt { handGuide.isHidden = !showsHandGuide }
+        if showsHandGuide, handGuideBuilt {
+            handGuide.frame = NSRect(x: margin, y: y, width: inner, height: Gap.handGuideHeight)
+            y += Gap.handGuideHeight + Gap.afterHandGuide
+        }
         if keymapPanelBuilt { keymapPanel.isHidden = !showsKeymap }
         if showsKeymap, keymapPanelBuilt {
             let panelHeight = keymapPanel.height(forWidth: inner)
@@ -2708,10 +3016,28 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     /// 测试用：显示/隐藏键位图面板（等同工具栏「键位图」）。
     func setKeymapVisibleForTesting(_ visible: Bool) {
-        showsKeymap = visible
-        if visible { _ = keymapPanel }
-        relayout()
+        setKeymapVisible(visible, marksHelp: true,
+                         updatesPreference: !lessonMode && !reviewMode)
     }
+    var keymapVisibleForTesting: Bool { showsKeymap }
+    var keymapPreferredForTesting: Bool { keymapPreferred }
+    func setHandGuideVisibleForTesting(_ visible: Bool) {
+        setHandGuideVisible(visible, marksHelp: true)
+    }
+    var handGuideBuiltForTesting: Bool { handGuideBuilt }
+    var handGuideVisibleForTesting: Bool {
+        showsHandGuide && handGuideBuilt && !(handGuideStorage?.isHidden ?? true)
+    }
+    var handGuideNarrativeForTesting: String { handGuide.narrativeForTesting }
+    var entryStartVisibleForTesting: Bool { !startLessonButton.isHidden }
+    var entrySelfSelectVisibleForTesting: Bool { !selfSelectButton.isHidden }
+    var entryReviewSuggestionVisibleForTesting: Bool { !reviewSuggestionButton.isHidden }
+    func entryStartLessonForTesting() { entryStartLessonPressed() }
+    func entryReviewSuggestionForTesting() { entryReviewSuggestionPressed() }
+    func entrySelfSelectOptionsForTesting() -> [String] { selfSelectMenu().items.map(\.title) }
+    @discardableResult
+    func entryPerformSelfSelectForTesting(_ title: String) -> Bool { performSelfSelect(title) }
+    func reactivateForTesting() { bringExistingWindowForward() }
 
     /// 测试用：把工具栏挂到给定窗口（复现真实外观）。
     func attachToolbarForTesting(to window: NSWindow) {
@@ -2764,6 +3090,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     func lessonRevealForTesting() { revealLesson() }
     func lessonTypeForTesting(_ letters: String) { typeForTesting(letters) }
     var lessonKeymapBuiltForTesting: Bool { keymapPanelBuilt }
+    var keymapPanelPressedForTesting: String? {
+        keymapPanelBuilt ? keymapPanel.map.pressedLetterForTesting : nil
+    }
+    var keymapPanelMarkedForTesting: [Character] {
+        keymapPanelBuilt ? keymapPanel.map.markedLettersForTesting.sorted().map { $0 } : []
+    }
+    var lessonAnswerAXValueForTesting: String {
+        (answerView.accessibilityValue() as? String) ?? ""
+    }
     var specialtyQuestionTextForTesting: String { questionLabel.text }
     var specialtyPromptTextForTesting: String { promptLabel.stringValue }
     var specialtyAnswerTextForTesting: String { answerView.text }
@@ -2910,11 +3245,12 @@ extension PracticeWindow: NSToolbarDelegate {
         static let passage = NSToolbarItem.Identifier("practice.passage")
         static let lesson = NSToolbarItem.Identifier("practice.lesson")
         static let review = NSToolbarItem.Identifier("practice.review")
+        static let hand = NSToolbarItem.Identifier("practice.hand")
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [ToolbarID.lesson, ToolbarID.course, ToolbarID.review, ToolbarID.passage, .flexibleSpace,
-         ToolbarID.keymap, ToolbarID.reset, ToolbarID.export]
+        [ToolbarID.lesson, ToolbarID.course, ToolbarID.review, ToolbarID.hand, ToolbarID.passage,
+         .flexibleSpace, ToolbarID.keymap, ToolbarID.reset, ToolbarID.export]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -2973,6 +3309,12 @@ extension PracticeWindow: NSToolbarDelegate {
             item.image = NSImage(systemSymbolName: "text.book.closed", accessibilityDescription: "文章跟打")
             item.target = self
             item.action = #selector(openPassage)
+        case ToolbarID.hand:
+            item.label = "手位"
+            item.toolTip = "查看双手基准位置与移动提示（可跳过、可用自由指法）"
+            item.image = NSImage(systemSymbolName: "hand.raised", accessibilityDescription: "手位")
+            item.target = self
+            item.action = #selector(toggleHandGuide(_:))
         case ToolbarID.keymap:
             item.label = "键位图"
             item.toolTip = "显示或隐藏键位字根图"
