@@ -2,11 +2,33 @@
 
 [任务卡](../docs/tasks/T-LOOP-18.md) · [设计](../docs/M2学练用.md) · [迁移协议](transfer.md) · [试点材料](../docs/experiments/m2-pilot/README.md)
 
-**工程验收未通过（历史签名候选）**。首课与复习已在旧签名候选实测；课程可达性、拆根、示范与旁白失败保留为历史归属。按 ADR-489，真人试点独立推进。
+**工程自动项通过；VoiceOver 实际音频语义核听仍 BLOCKED（ADR-489）**。2026-12-31 从明确 main `c1dc892` 构建的新签名候选完成自动实机复验；质量 33/33、双速与 400 键持续输入、课程抽测、复习/重置/重启、恢复身份与隐私静态/动态检查均通过。VoiceOver 实际输出音频会话已记录，但代理未做人耳语义核听，不能以 AX/通知或音频会话日志代替听测；T-LOOP-18 保留在册，T-LOOP-19 真人试点独立待办。
 
-**F/G 批后状态（2026-12-31，T-LOOP-21–31 离线）**：21–31 已完成并通过离屏窗口回归；真实工具栏菜单遍历 L1–L7 146/146 组可达、示范对应、实际控件作答并退出。旧 a53ece9 候选上的四项失败不因离线通过而改写，仍需从合入 main 的新签名候选实机复验，系统旁白实际音频与 T-LOOP-19 真人迁移独立待办。
+**历史记录（旧签名候选）**：a53ece9 的课程可达性、拆根、示范、旁白失败及 2026-12-30/31 的旧结果保留为历史归属，不复用为本轮结论。F/G 批 21–31 已合入 main（F #447 `8fb2c7e`、G #448 `c1dc892`）。
 
-## 当前执行身份
+## 新签名候选复验（2026-12-31，T-LOOP-18）
+
+- **候选身份**：`main` `c1dc892beb68f4bbf1acf4bd46d3abb3e80be059`；macOS Acceptance Package run `52932769580`（`headSha` 与上述 main 一致，`success`）。更新载荷 ZIP SHA-256 `cb73d6566e7d5d1935834669086dfca6df92d92463502125a7fe7246ebe9ac02`；源归档校验通过；解包应用执行 SHA-256 `63e22b1e977bf24fd546ce909f65f42140a40ae8d0b94964f48801c4fc72ddbf`。`codesign --verify --strict --deep` 通过，identifier `cn.jokerhub.inputmethod.Lampyris`、Team ID `2N62934Y28`、hardened runtime；`spctl --assess --type execute` accepted（Notarized Developer ID）。
+- **隔离与证据**：仅使用私有根 `platforms/macos/build/accept-m2-c1dc892/support*` 和隔离质量根 `quality-final/support`；原始证据在 `platforms/macos/build/accept-m2-c1dc892/`（本机忽略目录，不入库）。授权范围仅包含本轮换包、占用键鼠、隔离根测试与 VoiceOver 检查；未发版。
+- **恢复身份**：验收后恢复 1.6.6 / build 63，执行 SHA `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f`；输入源 `com.apple.keylayout.ABC`；`LAMPYRIS_SUPPORT_DIR` 为空。日用 config `58083b8620c41eb7622733f3bd89c12392ac9fde919177066fde550808430375`、user-dictionary `9b5d0cfcc94e2652fbe16c41acffbad581d9bac78a29d6caa408f9c5835b97b7`（1178 行）、practice `620d25a0adb0983a5b262cb317213013859d3f3c2b2f4d806cf10b80e6c63b2a` 与开始一致；`weak-chars.tsv`、`practice-review.tsv` 仍不存在；恢复后宿主网络连接 0。
+
+| 项目 | 结果 | 证据 / 限制 |
+|---|---|---|
+| 报告 345 开关窗/错答/重试/⌘W/返回文稿 | PASS | 隔离 TextEdit：`a`→「✗ 再试一次 · 你答 A」，`p`→「✓ 正确 · 你答 P」；⌘W 关闭后焦点回 TextEdit，文稿未写入练习字母，随后输入 `wqiy`→「你你」；`r345-wrong.ax`、`r345-retry.ax`、`test-course-l7.sh` 输出 |
+| L0→兜底→复习→清除→重启；首错不被覆盖 | PASS | 短课 JE→找月 E→JF 首错线索「第一位对了…」→JE 重试→试打 `ming` 选「明」显示「文字一致…用了拼音兜底」；摘要只保留 `明 code2 wrong`，关闭重开后仍为 wrong；随后复习 JE→独立答对并升阶段 1 solo；重启后清除的文件不复活，复习空态；`lesson-*.ax`、`review-code2*.ax`、`reset-*.ax`、`steps.tsv` |
+| 指定字与三类原能力回队 | PASS | 隔离指定「你」全码 WQIY→独立答对并写入 `你 code solo`；构造私有到期摘要后，拆根「休」按 亻木核对、词组「学习」IPNU、识别码「明」按 横/左右均独立答对并写回 solo；`spec2-*.ax`、`cap1-*`、`cap2-*`、`cap3-*`、`test-recognition.sh` |
+| 实机课程抽测（非首组/切组/拆根/同码/短句/返回） | PASS | 工具栏课程菜单进入 `l3-split-1`（明示范、休实际拆 亻木），切到 `l3-split-2`（章示范、林实际排两个木）；`l6-same-code` 中路/踌躇按文字翻页、取消、改选踌躇→独立答对；`l7-sentence-ming` 用拼音输入整句，缺句号显示「第 10 个字不一致」，右移补「。」后「文字一致」且摘要不变；结束按「回去写字」回 TextEdit；`l3-*`、`l6-*`、`l7c-*` |
+| 清除确认与重启 | PASS | 重置确认框取消保留原三文件；确认后 `practice.tsv`/`weak-chars.tsv`/`practice-review.tsv` 删除；宿主重启后复习为空且文件不复活；私有 config/user-dictionary 摘要未变；`reset-alert.ax`、`reset-done.ax`、`reset-review-empty.ax` |
+| VoiceOver 实际音频 | 部分 PASS / 语义核听 BLOCKED | VoiceOver 已启用期间操作真实练习窗（含 JF 错答、JE 重试、换题及保存失败路径）；CoreAudio 日志记录到 VoiceOver 实际输出会话 `setPlayState Started/Stopped`（`vo-real-log.txt`、`vo-save-log.txt`）；真实窗口 AX 反馈与保存失败「这次进度未保存…重试保存」文本已核对。代理未做人耳核听或离线语音转写（未授权/不使用联网语音识别），故不判定「无遗漏、无重复」的语义结论；ADR-489 要求的人耳语义听测仍 BLOCKED |
+| M1 质量样本 33 项回归 | PASS | 隔离根 `quality-samples.sh`：33/33，failed=0，blocked=0；`quality-final.log`、`quality-final/preflight.json` |
+| 双速与 400 键持续输入 | PASS（本机测量，无同期旧包配对） | 慢档空格中位 2.375 ms / P95 4.27 ms（字母 2.76 / 5.90 ms），快档空格 2.06 / 3.08 ms（字母 2.45 / 5.09 ms）；两档各两轮正文正确。400 键持续输入 63.55 s、120 采样、CPU 2.077 s、能量 0.286 J、磁盘写入 114688 B、footprint 峰值 31.99 MiB；`m1-speed/speed.json`、`m1-speed/soak.json` |
+| 隐私与恢复核对 | PASS | 候选宿主 `lsof -nP -i` 连接 0，候选可执行文件无已知网络符号；`make verify-no-network` 通过；恢复 1.6.6 后宿主网络连接 0、`99-post.txt` 与 `00-pre.txt` 身份一致；`candidate-net.txt`、`steps.tsv` |
+
+**本轮结论**：ADR-495 冻结范围内的自动工程路径与恢复/隔离通过；唯一未闭合项是 ADR-489 明确的 VoiceOver 实际音频语义核听（需人耳，BLOCKED），因此 T-LOOP-18 不宣称通过，`#431/#432/#429` 保持开放。历史 a53ece9 的四项失败不覆盖本轮；旧包 / 旧授权结论未复用。
+
+**最终门禁**：`make verify`、`make benchmark-test`（88 例）、`make macos-ui-snapshots`、`JOBS=2 make macos-offline-tests`（79 文件 / 436 例）、`test-docs-hygiene.py` / `test-docs-sync.py`（9 例）全部通过；证据日志位于 `platforms/macos/build/accept-m2-c1dc892/`。
+
+## 历史执行身份（2026-12-30，旧候选 a53ece9）
 
 - 签名候选来自 main `a53ece9`，与 `5a55b91` 的 platforms、crates、data 相同。
 - 设备为 arm64 Mac，日用版本为 1.6.6。
