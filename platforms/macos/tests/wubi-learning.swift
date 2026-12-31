@@ -2816,6 +2816,180 @@ do {
 }
 print("PASS practice-groups: 146 teaching groups entered/completed from window, demo prompt per group, next/return/writeback, duplicate/missing safe, prompt leak guards")
 
+// T-LOOP-28 / ADR-495：真实拆根与识别码控件、键盘、AX 与首错保留。
+do {
+    let root = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-split28-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let progressURL = root.appendingPathComponent("practice.tsv")
+    let reviewURL = root.appendingPathComponent("practice-review.tsv")
+    PracticeWindow.shared.prepareForTesting(progressURL: progressURL)
+    PracticeWindow.shared.setWeakEnabledForTesting(false)
+    func enterQuiz(_ groupID: String) {
+        if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+        require(PracticeWindow.shared.enterCourseGroupForTesting(groupID), "进入课程组 \(groupID)")
+        PracticeWindow.shared.lessonContinueForTesting()
+    }
+    func tileIndex(_ labels: [String], _ glyph: String, nth: Int = 0) -> Int? {
+        var seen = 0
+        for (index, label) in labels.enumerated() where label.contains("字根 \(glyph)") || label.contains("字根 \(glyph)（") {
+            if seen == nth { return index }
+            seen += 1
+        }
+        return nil
+    }
+    func focusSplit(_ choice: SplitChoiceView, _ target: Int) {
+        for _ in 0..<10 {
+            if choice.focusedTileForTesting == target { return }
+            choice.keyDownForTesting(keyCode: 124)
+        }
+    }
+
+    // 1. 休：真实瓦片、满槽不自动进位、撤销、错误线索、键盘方向/空格/删除/回车、首错保留。
+    enterQuiz("l3-split-1")
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "休", "进入拆根换例休")
+    require(PracticeWindow.shared.splitChoiceVisibleForTesting
+        && !PracticeWindow.shared.recognitionControlsVisibleForTesting, "拆根显示真实瓦片而非字母框")
+    let split = PracticeWindow.shared.splitChoiceViewForTesting()
+    let labels = split.tileLabelsForTesting
+    require(labels.count == 3 && labels.allSatisfy { !$0.contains("键 W") && !$0.contains("键 S") },
+            "拆根瓦片不泄漏键码：\(labels)")
+    require(tileIndex(labels, "亻") != nil && tileIndex(labels, "木") != nil, "休包含亻木瓦片")
+    let renIndex = tileIndex(labels, "亻")!
+    let muIndex = tileIndex(labels, "木")!
+    // 满槽不自动进位；明确核对前仍是当前题。
+    split.pressTileForTesting(muIndex)
+    split.pressTileForTesting(renIndex)
+    require(split.selectedIndicesForTesting.count == 2, "两个根已选")
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "休", "满槽不自动进位")
+    require(PracticeWindow.shared.lessonNavigationForTesting.last?.title == "跳过", "满槽仍需核对或跳过")
+    let axSplitWide = PracticeWindow.shared.lessonExplanationAXForTesting
+    require(!axSplitWide.contains("根序 亻:W 木:S"), "未核对时不泄漏完整答案")
+    // 错误顺序：木 亻 -> 核对 => 具体线索，首错立即写入，选择清空。
+    split.pressCheckForTesting()
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("第 1 个根"),
+            "错序给首个根线索：\(PracticeWindow.shared.lessonFeedbackTextForTesting)")
+    require(split.selectedIndicesForTesting.isEmpty, "错答保留重试但清空当前选择")
+    let wrongRow = PracticeReviewStore(url: reviewURL).row(promptID: "休", capability: "split")
+    require(wrongRow?.result == "wrong" && wrongRow?.stage == 0, "拆根首错立即写入 wrong")
+    // 撤销与键盘：选木 -> 删除撤销 -> 选亻 -> 空格选木 -> 回车核对。
+    split.pressTileForTesting(muIndex)
+    require(split.tileLabelsForTesting[muIndex].contains("已选"), "瓦片读出已选状态")
+    split.keyDownForTesting(keyCode: 51) // delete reverses selection
+    require(split.selectedIndicesForTesting.isEmpty, "删除键撤销")
+    focusSplit(split, renIndex)
+    split.keyDownForTesting(keyCode: 49) // space select 亻
+    focusSplit(split, muIndex)
+    split.keyDownForTesting(keyCode: 49) // space select 木
+    require(split.selectedIndicesForTesting == [renIndex, muIndex], "键盘按顺序选根：\(split.selectedIndicesForTesting)")
+    split.keyDownForTesting(keyCode: 36) // return check
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("重试完成"), "回车核对后重试完成")
+    require(PracticeWindow.shared.forwardButtonFocusedForTesting, "答对后焦点在继续")
+    let retriedRow = PracticeReviewStore(url: reviewURL).row(promptID: "休", capability: "split")
+    require(retriedRow == wrongRow, "拆根重试不改写首错")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    // 2. 林：两个木是独立实例，选同一实例无效，第二个木可选；不会因重复字形混淆。
+    enterQuiz("l3-split-2")
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "林", "进入林")
+    let linSplit = PracticeWindow.shared.splitChoiceViewForTesting()
+    let linLabels = linSplit.tileLabelsForTesting
+    let linFirst = tileIndex(linLabels, "木", nth: 0)!
+    let linSecond = tileIndex(linLabels, "木", nth: 1)!
+    require(linLabels[linFirst].contains("第 1 项") && linLabels[linSecond].contains("第 2 项"),
+            "重复根按实例区分：\(linLabels)")
+    linSplit.pressTileForTesting(linFirst)
+    linSplit.pressTileForTesting(linFirst)
+    require(linSplit.selectedIndicesForTesting == [linFirst], "同一木实例不可重复选")
+    linSplit.pressTileForTesting(linSecond)
+    require(linSplit.slotTextForTesting == "木  木", "两个木分别进入槽位：\(linSplit.slotTextForTesting)")
+    linSplit.keyDownForTesting(keyCode: 36)
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"), "林两个木正确")
+    let linRow = PracticeReviewStore(url: reviewURL).row(promptID: "林", capability: "split")
+    require(linRow?.result == "solo" && linRow?.stage == 1, "林首次独答写入 solo")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    // 3. 回：口与囗可辨，错误顺序给包围外框线索，重试不改首错。
+    enterQuiz("l3-split-3")
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "回", "进入回")
+    let huiSplit = PracticeWindow.shared.splitChoiceViewForTesting()
+    let huiLabels = huiSplit.tileLabelsForTesting
+    require(huiLabels.contains { $0.contains("字根 口（嘴巴，如「吃」「吗」）") }
+        && huiLabels.contains { $0.contains("字根 囗（包围外框，如「国」「园」）") },
+        "口与囗在瓦片标签中可区分：\(huiLabels)")
+    let mouth = tileIndex(huiLabels, "口")!
+    let box = huiLabels.firstIndex { $0.contains("字根 囗") }!
+    huiSplit.pressTileForTesting(mouth)
+    huiSplit.pressTileForTesting(box)
+    huiSplit.pressCheckForTesting()
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("包围外框"),
+            "回错序先给口/囗辨识线索：\(PracticeWindow.shared.lessonFeedbackTextForTesting)")
+    let huiWrong = PracticeReviewStore(url: reviewURL).row(promptID: "回", capability: "split")
+    require(huiWrong?.result == "wrong", "回首错写入 wrong")
+    huiSplit.pressTileForTesting(box)
+    huiSplit.pressTileForTesting(mouth)
+    huiSplit.pressCheckForTesting()
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("重试完成"), "回正确根序重试完成")
+    require(PracticeReviewStore(url: reviewURL).row(promptID: "回", capability: "split") == huiWrong,
+            "回重试不改写首错")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    // 4. 识别码：复用末笔与结构真实控件及诊断，错误后重试不覆盖首错。
+    enterQuiz("l4-rec-横-左右")
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "好", "进入识别码换例好")
+    require(PracticeWindow.shared.recognitionControlsVisibleForTesting
+        && !PracticeWindow.shared.splitChoiceVisibleForTesting, "识别码显示末笔结构控件")
+    require(!PracticeWindow.shared.lessonExplanationAXForTesting.contains("识别码"),
+            "识别码作答前不泄漏答案")
+    require(PracticeWindow.shared.lessonStrokeClickForTesting(0), "选择末笔横")
+    require(PracticeWindow.shared.recognitionSelectionForTesting.0 == "横"
+        && PracticeWindow.shared.recognitionSelectionForTesting.1 == nil, "只选末笔不提交")
+    require(PracticeWindow.shared.lessonStrokeClickForTesting(0)
+        && PracticeWindow.shared.lessonStructureClickForTesting(1), "选择结构上下（错）")
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("末笔横对了"),
+            "识别码错因按末笔/结构给线索：\(PracticeWindow.shared.lessonFeedbackTextForTesting)")
+    require(PracticeWindow.shared.recognitionSelectionForTesting.0 == nil
+        && PracticeWindow.shared.recognitionSelectionForTesting.1 == nil, "错答清空末笔结构重试")
+    let recWrong = PracticeReviewStore(url: reviewURL).row(promptID: "好", capability: "recognition")
+    require(recWrong?.result == "wrong", "识别码首错立即写入 wrong")
+    require(PracticeWindow.shared.lessonStrokeClickForTesting(0)
+        && PracticeWindow.shared.lessonStructureClickForTesting(0), "选择正确横·左右")
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("重试完成"), "识别码重试完成")
+    require(PracticeReviewStore(url: reviewURL).row(promptID: "好", capability: "recognition") == recWrong,
+            "识别码重试保留首错")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    // 5. 完整码题：合法简码未打满不提前判错；打满正确才提交。
+    enterQuiz("l4-legal-short")
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "安", "进入完整码对比安")
+    require(!PracticeWindow.shared.lessonAnswerHiddenForTesting, "完整码使用字母作答框")
+    PracticeWindow.shared.lessonTypeForTesting("pv")
+    require(PracticeWindow.shared.lessonAnswerTextForTesting == "pv"
+        && PracticeWindow.shared.lessonQuestionTextForTesting == "安", "合法简码 PV 未打满不提前判错")
+    require(PracticeWindow.shared.lessonNavigationForTesting.last?.title == "跳过",
+            "未打满仍可继续输入")
+    PracticeWindow.shared.lessonTypeForTesting("f")
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"), "安 PVF 打满判对")
+    let legalRow = PracticeReviewStore(url: reviewURL).row(promptID: "安", capability: "code")
+    require(legalRow?.result == "solo" && legalRow?.stage == 1, "安完整码写入 solo")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    // 6. partial 与缺资料降级。
+    require(SplitQuestion.make(for: "璺", layout: KeyRootLayout.load()) == nil
+        && SplitTraining.availabilityMessage(for: "璺") == SplitTraining.partialMessage,
+        "partial 不造根序题并说明资料不全")
+    require(SplitQuestion.make(for: "𠀀", layout: KeyRootLayout.load()) == nil
+        && SplitTraining.availabilityMessage(for: "𠀀") == SplitTraining.missingMessage,
+        "缺资料不造根序题")
+    require(PracticeDiagnosis.codeFeedback(char: "明", input: "JEF")?.status == .wrong
+        && PracticeDiagnosis.codeFeedback(char: "明", input: "JEG")?.status == .correct
+        && PracticeDiagnosis.codeFeedback(char: "明", input: "JE")?.status == .legalShort("JE"),
+        "明 JEF/JEG/JE 诊断保持")
+    PracticeWindow.shared.closeForTesting()
+    try? FileManager.default.removeItem(at: root)
+}
+print("PASS practice-response-controls: 休/林/回 real split tiles, duplicate roots, 口囗 labels, keyboard undo/space/return, recognition controls/diagnosis, legal short not early, partial/missing")
+
 // T-LOOP-15 / ADR-485：拆根题、重复根、口/囗、错因反馈与拆根会话。
 do {
     let layout = KeyRootLayout.load()

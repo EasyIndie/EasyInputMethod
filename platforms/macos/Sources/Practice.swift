@@ -595,6 +595,7 @@ final class SplitPracticeSession {
     }
 
     let question: SplitQuestion
+    private let deferEvaluation: Bool
     private(set) var selectedIndices: [Int] = []
     private(set) var firstAnswer: [String]?
     private(set) var attempts = 0
@@ -603,7 +604,10 @@ final class SplitPracticeSession {
     private(set) var skipped = false
     private(set) var history: [Snapshot] = []
 
-    init(question: SplitQuestion) { self.question = question }
+    init(question: SplitQuestion, deferEvaluation: Bool = false) {
+        self.question = question
+        self.deferEvaluation = deferEvaluation
+    }
 
     var selectedGlyphs: [String] { selectedIndices.map { question.tiles[$0] } }
     var isFirstAnswerHidden: Bool { !revealed && firstAnswer == nil }
@@ -622,6 +626,17 @@ final class SplitPracticeSession {
               !selectedIndices.contains(tileIndex), selectedIndices.count < question.roots.count else { return nil }
         selectedIndices.append(tileIndex)
         guard isComplete else { return nil }
+        if deferEvaluation { return nil }
+        return evaluate()
+    }
+
+    /// Explicit check used when slots do not auto-submit.
+    func check() -> SplitFeedback? {
+        guard !skipped, !revealed, !wrong, isComplete else { return nil }
+        return evaluate()
+    }
+
+    private func evaluate() -> SplitFeedback {
         attempts += 1
         let feedback = SplitTraining.feedback(for: question, selected: selectedGlyphs)
         if firstAnswer == nil { firstAnswer = selectedGlyphs }

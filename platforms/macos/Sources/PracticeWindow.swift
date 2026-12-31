@@ -63,6 +63,190 @@ private final class TrialFieldEditor: NSTextView {
     }
 }
 
+/// 拆根真实控件：字根瓦片、已选槽位、撤销与核对；支持方向键、空格、删除和回车。
+final class SplitChoiceView: NSView {
+    static let height: CGFloat = 104
+    var onSelect: ((Int) -> Void)?
+    var onUndo: (() -> Void)?
+    var onCheck: (() -> Void)?
+
+    private let slotLabel = NSTextField(labelWithString: "")
+    private var tileButtons: [NSButton] = []
+    private let undoButton = NSButton(title: "撤销", target: nil, action: nil)
+    private let checkButton = NSButton(title: "核对", target: nil, action: nil)
+    private var tiles: [String] = []
+    private var baseLabels: [String] = []
+    private var selected: [Int] = []
+    private var rootCount = 0
+    private var enabled = true
+    private var revealedAnswer: String?
+    private var focusedIndex = 0
+
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        slotLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        slotLabel.alignment = .center
+        slotLabel.setAccessibilityLabel("已选字根")
+        addSubview(slotLabel)
+        undoButton.target = self
+        undoButton.action = #selector(undoPressed)
+        undoButton.bezelStyle = .rounded
+        undoButton.setAccessibilityLabel("撤销")
+        addSubview(undoButton)
+        checkButton.target = self
+        checkButton.action = #selector(checkPressed)
+        checkButton.bezelStyle = .rounded
+        checkButton.setAccessibilityLabel("核对")
+        addSubview(checkButton)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func configure(tiles: [String], labels: [String], rootCount: Int,
+                   selected: [Int], enabled: Bool, revealedAnswer: String? = nil) {
+        if self.tiles != tiles || tileButtons.count != tiles.count {
+            for button in tileButtons { button.removeFromSuperview() }
+            tileButtons = []
+            self.tiles = tiles
+            for (index, glyph) in tiles.enumerated() {
+                let button = NSButton(title: glyph, target: self, action: #selector(tilePressed(_:)))
+                button.tag = index
+                button.bezelStyle = .rounded
+                button.font = .systemFont(ofSize: 16, weight: .semibold)
+                button.refusesFirstResponder = true
+                addSubview(button)
+                tileButtons.append(button)
+            }
+        }
+        baseLabels = labels
+        self.rootCount = max(1, rootCount)
+        focusedIndex = min(focusedIndex, max(0, tiles.count - 1))
+        update(selected: selected, enabled: enabled, revealedAnswer: revealedAnswer)
+    }
+
+    func update(selected: [Int], enabled: Bool, revealedAnswer: String? = nil) {
+        self.selected = selected
+        self.enabled = enabled
+        self.revealedAnswer = revealedAnswer
+        undoButton.isEnabled = enabled && !selected.isEmpty
+        checkButton.isEnabled = enabled
+        for (index, button) in tileButtons.enumerated() where index < tiles.count {
+            let glyph = tiles[index]
+            button.isEnabled = enabled
+            button.title = selected.contains(index) ? "✓\(glyph)" : glyph
+            if let base = baseLabels.indices.contains(index) ? baseLabels[index] : nil {
+                let state = selected.contains(index) ? "已选" : "未选"
+                let focus = enabled && index == focusedIndex ? "，当前浏览" : ""
+                button.setAccessibilityLabel("\(base)，\(state)\(focus)")
+            }
+        }
+        if let revealedAnswer {
+            slotLabel.stringValue = "答案：\(revealedAnswer)"
+            slotLabel.setAccessibilityLabel("答案：\(revealedAnswer)")
+        } else {
+            let glyphs = selected.compactMap { $0 < tiles.count ? tiles[$0] : nil }
+            let filled = glyphs.joined(separator: " ")
+            var slots: [String] = []
+            for index in 0..<rootCount {
+                slots.append(index < glyphs.count ? glyphs[index] : "＿")
+            }
+            slotLabel.stringValue = slots.joined(separator: "  ")
+            slotLabel.setAccessibilityLabel("已选 \(glyphs.count)/\(rootCount)" + (filled.isEmpty ? "" : "：\(filled)"))
+        }
+        needsLayout = true
+    }
+
+    var focusedTileForTesting: Int { focusedIndex }
+    var selectedIndicesForTesting: [Int] { selected }
+    var tileLabelsForTesting: [String] { tileButtons.map { $0.accessibilityLabel() ?? "" } }
+    var slotTextForTesting: String { slotLabel.stringValue }
+    func pressTileForTesting(_ index: Int) {
+        guard tileButtons.indices.contains(index) else { return }
+        tileButtons[index].performClick(nil)
+    }
+    func pressUndoForTesting() { undoButton.performClick(nil) }
+    func pressCheckForTesting() { checkButton.performClick(nil) }
+    func keyDownForTesting(keyCode: UInt16) {
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                           timestamp: 0, windowNumber: 0, context: nil,
+                                           characters: "", charactersIgnoringModifiers: "",
+                                           isARepeat: false, keyCode: keyCode) else { return }
+        keyDown(with: event)
+    }
+
+    @objc private func tilePressed(_ sender: NSButton) {
+        guard enabled, tileButtons.indices.contains(sender.tag) else { return }
+        focusedIndex = sender.tag
+        onSelect?(sender.tag)
+        window?.makeFirstResponder(self)
+    }
+
+    @objc private func undoPressed() {
+        guard enabled else { return }
+        onUndo?()
+    }
+
+    @objc private func checkPressed() {
+        guard enabled else { return }
+        onCheck?()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard enabled, !tileButtons.isEmpty else {
+            super.keyDown(with: event)
+            return
+        }
+        switch event.keyCode {
+        case 123:
+            focusedIndex = (focusedIndex - 1 + tileButtons.count) % tileButtons.count
+            update(selected: selected, enabled: enabled, revealedAnswer: revealedAnswer)
+            window?.makeFirstResponder(self)
+        case 124, 125:
+            focusedIndex = (focusedIndex + 1) % tileButtons.count
+            update(selected: selected, enabled: enabled, revealedAnswer: revealedAnswer)
+            window?.makeFirstResponder(self)
+        case 126:
+            focusedIndex = (focusedIndex - 1 + tileButtons.count) % tileButtons.count
+            update(selected: selected, enabled: enabled, revealedAnswer: revealedAnswer)
+            window?.makeFirstResponder(self)
+        case 49:
+            onSelect?(focusedIndex)
+        case 51, 117:
+            onUndo?()
+        case 36, 76:
+            onCheck?()
+        default:
+            super.keyDown(with: event)
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        let width = bounds.width
+        slotLabel.frame = NSRect(x: 0, y: 0, width: width, height: 28)
+        let count = max(1, tileButtons.count)
+        let gap: CGFloat = 8
+        let maxButtonWidth: CGFloat = 92
+        let available = width - CGFloat(max(0, count - 1)) * gap - 160
+        let buttonWidth = max(38, min(maxButtonWidth, available / CGFloat(count)))
+        let rowWidth = CGFloat(tileButtons.count) * buttonWidth
+            + CGFloat(max(0, tileButtons.count - 1)) * gap
+        var x: CGFloat = max(0, (width - rowWidth - 148) / 2)
+        for button in tileButtons {
+            button.frame = NSRect(x: x, y: 34, width: buttonWidth, height: 32)
+            x += buttonWidth + gap
+        }
+        undoButton.frame = NSRect(x: max(0, width - 140), y: 34, width: 64, height: 32)
+        checkButton.frame = NSRect(x: max(0, width - 68), y: 34, width: 68, height: 32)
+        undoButton.isHidden = tileButtons.isEmpty
+        checkButton.isHidden = tileButtons.isEmpty
+    }
+}
+
 /// 可选的手位提示：只展示基准键、八指与空格、D→E 回位，不参与按键处理。
 final class HandGuideView: NSView {
     static let height: CGFloat = 76
@@ -161,7 +345,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
             var height = Gap.top + Gap.captionHeight + Gap.afterCaption
             height += questionHeight + Gap.afterQuestion
             height += Gap.cardPadding + Gap.promptHeight + Gap.afterPrompt
-            height += Gap.codeAnswerHeight + Gap.afterAnswer
+            height += responseAreaHeight() + Gap.afterAnswer
             height += PracticeExplanationView.height + Gap.afterExplanation + Gap.cardPadding
             height += Gap.feedbackHeight + Gap.afterFeedback + Gap.navHeight + Gap.afterNav
             height += Gap.progressHeight + Gap.afterProgress
@@ -203,6 +387,10 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
     private let goalLabel = NSTextField(labelWithString: "")
     private let progressLabel = NSTextField(labelWithString: "")
     private let answerView = PracticeAnswerView()
+    private let splitChoiceView = SplitChoiceView(frame: .zero)
+    private var splitQuestion: SplitQuestion?
+    private var splitSession: SplitPracticeSession?
+    private var splitContextKey: String?
     private let explanation = PracticeExplanationView()
     /// 键位图面板本体：**默认不构造**（P1-M2 / 报告 330）。
     /// 构造 + 首次布局实测约 4 MiB（含 CJK 字形与 25 键布局），而它默认是隐藏的。
@@ -273,6 +461,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         let isActive: Bool
         let pendingStroke: String?
         let pendingStructure: String?
+    }
+    private enum ResponseKind {
+        case text, split, recognition, trial, hidden
     }
     private struct PendingReviewWrite {
         let slot: String
@@ -797,6 +988,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         }
         content.addSubview(answerView)
 
+        splitChoiceView.isHidden = true
+        splitChoiceView.onSelect = { [weak self] index in self?.selectSplitTile(index) }
+        splitChoiceView.onUndo = { [weak self] in self?.undoSplitTile() }
+        splitChoiceView.onCheck = { [weak self] in self?.checkSplitResponse() }
+        content.addSubview(splitChoiceView)
+
         lessonTrialField.font = .systemFont(ofSize: 16)
         lessonTrialField.placeholderString = "输入文字，按回车核对"
         lessonTrialField.setAccessibilityLabel("试打输入")
@@ -1075,6 +1272,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
 
     private func applyKindVisibility() {
         guard !lessonMode, !reviewMode else { return }
+        splitChoiceView.isHidden = true
         let isTyping = kind.isTyping
         answerView.isHidden = !isTyping
         explanation.isHidden = !(kind == .recognition || answered)
@@ -1420,13 +1618,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
     @objc private func pickStroke(_ sender: NSButton) {
         pendingStroke = Practice.strokes[sender.tag]
         updateSelectionTitle()
-        evaluateRecognition()
+        if lessonMode || reviewMode { evaluateRecognitionResponse() } else { evaluateRecognition() }
     }
 
     @objc private func pickStructure(_ sender: NSButton) {
         pendingStructure = Practice.structures[sender.tag]
         updateSelectionTitle()
-        evaluateRecognition()
+        if lessonMode || reviewMode { evaluateRecognitionResponse() } else { evaluateRecognition() }
     }
 
     /// 选中态用按钮自身的高亮表示；左侧标题保持"末笔"/"结构"，避免被值挤到显示不全。
@@ -1510,12 +1708,21 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
             window?.makeFirstResponder(forwardButton)
             return
         }
-        if lessonSession?.currentStep?.kind == .trial {
-            if InHostTextInput.shared.practiceAvailable {
-                window?.makeFirstResponder(lessonTrialField)
+        if let step = lessonSession?.currentStep {
+            switch lessonResponseKind(step) {
+            case .trial:
+                if InHostTextInput.shared.practiceAvailable {
+                    window?.makeFirstResponder(lessonTrialField)
+                }
+            case .split:
+                window?.makeFirstResponder(splitChoiceView)
+            case .recognition:
+                if let first = strokeButtons.first { window?.makeFirstResponder(first) }
+            case .text:
+                window?.makeFirstResponder(answerView)
+            case .hidden:
+                break
             }
-        } else if lessonSession?.currentStep != nil {
-            window?.makeFirstResponder(answerView)
         }
     }
 
@@ -1530,7 +1737,165 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
             window?.makeFirstResponder(forwardButton)
             return
         }
+        if reviewItems[reviewIndex].capability == "split" {
+            window?.makeFirstResponder(splitChoiceView)
+            return
+        }
         window?.makeFirstResponder(answerView)
+    }
+
+    private func lessonResponseKind(_ step: FirstLessonSession.Step) -> ResponseKind {
+        if step.kind == .trial || step.role == .trial { return .trial }
+        switch step.capability {
+        case "split": return .split
+        case "recognition": return .recognition
+        default: return .text
+        }
+    }
+
+    private func currentResponseKind() -> ResponseKind {
+        if lessonMode {
+            if lessonShowingDemo { return .hidden }
+            if lessonAwaitingContinue, let step = lessonHoldingStep {
+                return lessonResponseKind(step)
+            }
+            if let step = lessonSession?.currentStep {
+                return lessonResponseKind(step)
+            }
+            return .hidden
+        }
+        if reviewMode {
+            if reviewSpecifying || reviewItems.isEmpty || reviewIndex >= reviewItems.count {
+                return .text
+            }
+            switch reviewItems[reviewIndex].capability {
+            case "split": return .split
+            case "recognition": return .recognition
+            default: return .text
+            }
+        }
+        return .text
+    }
+
+    private func responseAreaHeight() -> CGFloat {
+        switch currentResponseKind() {
+        case .split: return SplitChoiceView.height
+        case .recognition: return Gap.recognitionAnswerHeight
+        default: return Gap.codeAnswerHeight
+        }
+    }
+
+    private func setResponseVisibility(_ kind: ResponseKind) {
+        answerView.isHidden = kind != .text
+        splitChoiceView.isHidden = kind != .split
+        let recognition = kind == .recognition
+        strokeTitle.isHidden = !recognition
+        structureTitle.isHidden = !recognition
+        for button in strokeButtons + structureButtons { button.isHidden = !recognition }
+    }
+
+    private func ensureLessonSplitResponse(for step: FirstLessonSession.Step) -> Bool {
+        let key = "lesson:" + step.id
+        if splitContextKey == key, splitQuestion != nil, splitSession != nil { return true }
+        guard let question = SplitQuestion.make(for: step.target, layout: KeyRootLayout.load()) else {
+            splitQuestion = nil
+            splitSession = nil
+            splitContextKey = nil
+            splitChoiceView.configure(tiles: [], labels: [], rootCount: 0,
+                                      selected: [], enabled: false)
+            return false
+        }
+        splitQuestion = question
+        splitSession = SplitPracticeSession(question: question, deferEvaluation: true)
+        splitContextKey = key
+        return true
+    }
+
+    private func splitLabels(_ question: SplitQuestion) -> [String] {
+        question.tiles.enumerated().map { index, glyph in
+            let note = RootNotes.note(for: glyph).map { "（\($0)）" } ?? ""
+            return "字根 \(glyph)\(note)，第 \(index + 1) 项"
+        }
+    }
+
+    private func updateLessonSplitView(for step: FirstLessonSession.Step, enabled: Bool,
+                                       revealedAnswer: String? = nil) {
+        guard let question = splitQuestion, let session = splitSession else { return }
+        splitChoiceView.configure(tiles: question.tiles, labels: splitLabels(question),
+                                  rootCount: question.roots.count,
+                                  selected: session.selectedIndices,
+                                  enabled: enabled, revealedAnswer: revealedAnswer)
+    }
+
+    private func selectSplitTile(_ index: Int) {
+        guard let session = splitSession else { return }
+        _ = session.select(tileIndex: index)
+        if lessonMode, !lessonShowingDemo, !lessonAwaitingContinue,
+           let step = lessonSession?.currentStep, step.capability == "split" {
+            updateLessonSplitView(for: step, enabled: true)
+        }
+    }
+
+    private func undoSplitTile() {
+        guard let session = splitSession else { return }
+        session.undo()
+        if lessonMode, !lessonShowingDemo, !lessonAwaitingContinue,
+           let step = lessonSession?.currentStep, step.capability == "split" {
+            updateLessonSplitView(for: step, enabled: true)
+        }
+    }
+
+    private func checkSplitResponse() {
+        guard let session = splitSession else { return }
+        if lessonMode, !lessonShowingDemo, !lessonAwaitingContinue,
+           let lesson = lessonSession, let step = lesson.currentStep, step.capability == "split" {
+            guard let feedback = session.check() else {
+                lessonFeedback = "按书写顺序选好全部字根，再按核对。"
+                renderLesson()
+                return
+            }
+            lessonHoldingStep = step
+            lessonStepID = step.id
+            _ = lesson.submit(session.selectedGlyphs.joined())
+            if feedback.correct {
+                lessonFeedback = ""
+                updateLessonSplitView(for: step, enabled: false, revealedAnswer: step.answer)
+            } else {
+                lessonFeedback = feedback.clue
+                session.retry()
+                updateLessonSplitView(for: step, enabled: true)
+            }
+            renderLesson()
+        }
+    }
+
+    private func evaluateRecognitionResponse() {
+        if lessonMode {
+            guard !lessonShowingDemo, !lessonAwaitingContinue,
+                  let session = lessonSession, let step = session.currentStep,
+                  step.capability == "recognition",
+                  let stroke = pendingStroke, let structure = pendingStructure else { return }
+            guard let rec = LearningHints.hint(for: step.target)?.recognition else {
+                lessonFeedback = "缺少识别码资料，可跳过这一题。"
+                renderLesson()
+                return
+            }
+            let feedback = PracticeDiagnosis.recognitionFeedback(stroke: stroke, structure: structure,
+                                                                 expected: rec)
+            let letter = Practice.recognitionLetter(stroke: stroke, structure: structure)?.lowercased() ?? ""
+            lessonHoldingStep = step
+            lessonStepID = step.id
+            _ = session.submit(letter)
+            if feedback.correct {
+                lessonFeedback = ""
+            } else {
+                lessonFeedback = feedback.clue
+                pendingStroke = nil
+                pendingStructure = nil
+                updateSelectionTitle()
+            }
+            renderLesson()
+        }
     }
 
     @objc private func revealAnswer() {
@@ -1689,6 +2054,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         reviewCapabilityControl.isHidden = true
         answerView.clear()
         answerView.isAnswered = false
+        splitChoiceView.isHidden = true
+        setResponseVisibility(.text)
+        answerView.isHidden = false
         let enabledWeak = weakEnabled
         reviewItems = PracticeReviewPlanner.plan(
             now: reviewNow(),
@@ -1728,6 +2096,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         lastReviewAnnouncedRevision = -1
         restoreKeymapPreference()
         resetKeymapHighlight()
+        splitChoiceView.isHidden = true
         lessonReturnState = nil
         lessonTrialField.isHidden = true
         reviewCharField.stringValue = ""
@@ -2484,9 +2853,14 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         guard lessonMode, !lessonShowingDemo, !lessonAwaitingContinue,
               let session = lessonSession, let step = session.currentStep,
               step.kind != .trial, step.kind != .demo else { return }
+        guard step.capability != "split", step.capability != "recognition" else { return }
         lessonHoldingStep = step
         lessonStepID = step.id
         _ = session.submit(text)
+        if step.capability == "code", let diagnosis = PracticeDiagnosis.codeFeedback(char: step.target, input: text),
+           diagnosis.status == .wrong {
+            lessonFeedback = diagnosis.clue
+        }
         renderLesson()
     }
 
@@ -2782,14 +3156,18 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
             glyphCaption.isHidden = false
             questionLabel.text = demo.target
             promptLabel.stringValue = lessonDemoPrompt
-            answerView.isHidden = true
+            setResponseVisibility(.hidden)
             lessonTrialField.isHidden = true
             explanation.isHidden = false
             let hint = LearningHints.hint(for: demo.target)
-            explanation.show(char: demo.target, roots: demo.roots, recognition: nil,
+            let isRecognitionDemo = lessonStepsByID[demo.id]?.capability == "recognition"
+            explanation.show(char: demo.target, roots: demo.roots,
+                             recognition: isRecognitionDemo ? hint?.recognition : nil,
                              code: demo.fullCode ?? "",
                              short1: hint?.short1, short2: demo.shortCode, short3: hint?.short3,
-                             target: demo.shortCode.map { "二级 \($0.uppercased())" },
+                             target: isRecognitionDemo
+                                ? hint?.recognition.map { "识别码 \($0.letter)" }
+                                : demo.shortCode.map { "二级 \($0.uppercased())" },
                              revealsAnswer: true)
             feedbackLabel.stringValue = "示范不计成绩；看完点继续。"
             revealButton.isHidden = true
@@ -2808,7 +3186,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
             questionLabel.text = step.target
             promptLabel.stringValue = step.prompt
             if step.kind == .trial {
-                answerView.isHidden = true
+                setResponseVisibility(.trial)
                 let available = InHostTextInput.shared.practiceAvailable
                 lessonTrialField.isHidden = !available
                 lessonTrialField.isEnabled = available
@@ -2819,8 +3197,18 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                     : lessonTrialMessage + "。空格或继续下一项。"
             } else {
                 lessonTrialField.isHidden = true
-                answerView.isHidden = false
-                answerView.showAnswer(step.answer)
+                switch lessonResponseKind(step) {
+                case .split:
+                    setResponseVisibility(.split)
+                    if ensureLessonSplitResponse(for: step) {
+                        updateLessonSplitView(for: step, enabled: false, revealedAnswer: step.answer)
+                    }
+                case .recognition:
+                    setResponseVisibility(.hidden)
+                default:
+                    setResponseVisibility(.text)
+                    answerView.showAnswer(step.answer)
+                }
                 explanation.isHidden = false
                 let hint = LearningHints.hint(for: step.target)
                 explanation.show(char: step.target, roots: step.roots,
@@ -2875,6 +3263,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                 answerView.isAnswered = false
                 answerView.setActive(true)
                 resetKeymapHighlight()
+                pendingStroke = nil
+                pendingStructure = nil
+                updateSelectionTitle()
                 if step.role == .quiz, showsKeymap {
                     showsKeymap = false
                     keymapTemporarilyHidden = true
@@ -2889,7 +3280,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
             questionLabel.text = step.target
             promptLabel.stringValue = step.prompt
             if step.kind == .trial {
-                answerView.isHidden = true
+                setResponseVisibility(.trial)
                 let available = InHostTextInput.shared.practiceAvailable
                 lessonTrialField.isHidden = !available
                 lessonTrialField.isEnabled = available
@@ -2903,9 +3294,57 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                 revealButton.isHidden = true
                 forwardButton.title = "跳过"
                 forwardButton.isEnabled = true
+            } else if lessonResponseKind(step) == .split {
+                lessonTrialField.isHidden = true
+                setResponseVisibility(.split)
+                explanation.isHidden = false
+                if ensureLessonSplitResponse(for: step) {
+                    updateLessonSplitView(for: step, enabled: true)
+                    if lessonRevealedStepID == step.id {
+                        explanation.show(char: step.target, roots: step.roots,
+                                         recognition: nil, code: LearningHints.hint(for: step.target)?.code ?? "",
+                                         short1: nil, short2: nil, short3: nil,
+                                         target: "根序 \(step.answer)", revealsAnswer: true)
+                    } else {
+                        explanation.showPlaceholder("按书写顺序选择字根，再按核对。")
+                    }
+                    feedbackLabel.stringValue = lessonFeedback.isEmpty
+                        ? "按顺序放入字根；可撤销、核对或跳过。"
+                        : lessonFeedback
+                } else {
+                    splitChoiceView.configure(tiles: [], labels: [], rootCount: 0,
+                                              selected: [], enabled: false)
+                    explanation.showPlaceholder(SplitTraining.availabilityMessage(for: step.target))
+                    feedbackLabel.stringValue = SplitTraining.availabilityMessage(for: step.target)
+                    revealButton.isHidden = true
+                }
+                revealButton.isHidden = revealButton.isHidden
+                revealButton.isEnabled = true
+                forwardButton.title = "跳过"
+                forwardButton.isEnabled = true
+            } else if lessonResponseKind(step) == .recognition {
+                lessonTrialField.isHidden = true
+                setResponseVisibility(.recognition)
+                explanation.isHidden = false
+                updateSelectionTitle()
+                let hint = LearningHints.hint(for: step.target)
+                if let rec = hint?.recognition {
+                    explanation.show(char: step.target, roots: step.roots,
+                                     recognition: hint?.recognition,
+                                     code: hint?.code ?? "",
+                                     short1: nil, short2: nil, short3: nil,
+                                     target: "识别码 \(rec.letter)",
+                                     revealsAnswer: lessonRevealedStepID == step.id)
+                } else {
+                    explanation.showPlaceholder("缺少识别码资料，可跳过。")
+                }
+                revealButton.isHidden = false
+                revealButton.isEnabled = true
+                forwardButton.title = "跳过"
+                forwardButton.isEnabled = true
             } else {
                 lessonTrialField.isHidden = true
-                answerView.isHidden = false
+                setResponseVisibility(.text)
                 explanation.isHidden = false
                 let hint = LearningHints.hint(for: step.target)
                 if lessonRevealedStepID == step.id {
@@ -2955,7 +3394,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         glyphCaption.stringValue = "短课 · 完成"
         questionLabel.text = lessonCompletionTarget()
         promptLabel.stringValue = lessonCourseUnit == nil ? "本组首课完成" : "本组课程完成"
-        answerView.isHidden = true
+        setResponseVisibility(.hidden)
         lessonTrialField.isHidden = true
         explanation.isHidden = false
         let nextText = lessonCourseGroupID == nil
@@ -3037,10 +3476,41 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         promptLabel.frame = NSRect(x: margin + Gap.cardPadding, y: y,
                                    width: inner - Gap.cardPadding * 2, height: Gap.promptHeight)
         y += Gap.promptHeight + Gap.afterPrompt
+        let responseHeight = responseAreaHeight()
         answerView.frame = NSRect(x: margin, y: y, width: inner, height: Gap.codeAnswerHeight)
         lessonTrialField.frame = NSRect(x: margin, y: y, width: inner, height: 28)
         reviewCharField.frame = NSRect(x: margin, y: y, width: inner, height: 28)
-        y += Gap.codeAnswerHeight + Gap.afterAnswer
+        splitChoiceView.frame = NSRect(x: margin, y: y, width: inner, height: SplitChoiceView.height)
+        if currentResponseKind() == .recognition {
+            let titleWidth: CGFloat = 46
+            let titleGap: CGFloat = 10
+            let strokeButtonWidth: CGFloat = 66
+            let strokeButtonGap: CGFloat = 8
+            let strokeRowWidth = titleWidth + titleGap
+                + CGFloat(strokeButtons.count) * strokeButtonWidth
+                + CGFloat(max(0, strokeButtons.count - 1)) * strokeButtonGap
+            var strokeX = margin + max(0, (inner - strokeRowWidth) / 2)
+            strokeTitle.frame = NSRect(x: strokeX, y: y + 5, width: titleWidth, height: 18)
+            strokeX += titleWidth + titleGap
+            for button in strokeButtons {
+                button.frame = NSRect(x: strokeX, y: y, width: strokeButtonWidth, height: 28)
+                strokeX += strokeButtonWidth + strokeButtonGap
+            }
+            let structureY = y + 32
+            let structureButtonWidth: CGFloat = 108
+            let structureButtonGap: CGFloat = 8
+            let structureRowWidth = titleWidth + titleGap
+                + CGFloat(structureButtons.count) * structureButtonWidth
+                + CGFloat(max(0, structureButtons.count - 1)) * structureButtonGap
+            var structureX = margin + max(0, (inner - structureRowWidth) / 2)
+            structureTitle.frame = NSRect(x: structureX, y: structureY + 5, width: titleWidth, height: 18)
+            structureX += titleWidth + titleGap
+            for button in structureButtons {
+                button.frame = NSRect(x: structureX, y: structureY, width: structureButtonWidth, height: 28)
+                structureX += structureButtonWidth + structureButtonGap
+            }
+        }
+        y += responseHeight + Gap.afterAnswer
         explanation.frame = NSRect(x: margin, y: y, width: inner, height: PracticeExplanationView.height)
         y += PracticeExplanationView.height + Gap.afterExplanation
         let cardHeight = y + Gap.cardPadding - cardStart
@@ -3396,6 +3866,20 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
     func lessonRevealForTesting() { revealLesson() }
     func lessonTypeForTesting(_ letters: String) { typeForTesting(letters) }
     var lessonKeymapBuiltForTesting: Bool { keymapPanelBuilt }
+    var splitChoiceVisibleForTesting: Bool { !splitChoiceView.isHidden }
+    var recognitionControlsVisibleForTesting: Bool { !strokeButtons[0].isHidden }
+    func splitChoiceViewForTesting() -> SplitChoiceView { splitChoiceView }
+    func lessonStrokeClickForTesting(_ index: Int) -> Bool {
+        guard strokeButtons.indices.contains(index) else { return false }
+        strokeButtons[index].performClick(nil)
+        return true
+    }
+    func lessonStructureClickForTesting(_ index: Int) -> Bool {
+        guard structureButtons.indices.contains(index) else { return false }
+        structureButtons[index].performClick(nil)
+        return true
+    }
+    var recognitionSelectionForTesting: (String?, String?) { (pendingStroke, pendingStructure) }
     var keymapPanelPressedForTesting: String? {
         keymapPanelBuilt ? keymapPanel.map.pressedLetterForTesting : nil
     }

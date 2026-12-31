@@ -1,9 +1,9 @@
 # T-LOOP-28 · 用真实控件完成拆根和识别码
 
-- 状态：待认领
+- 状态：完成（2026-12-31，归档）
 - 批次：G · #432
 - 前置：27
-- 范围：[ADR-495](../决策记录.md)、[执行约定](../M2执行交接.md)、[失败证据](../../benchmark/m2-acceptance.md)。
+- 范围：[ADR-495](../../决策记录.md)、[执行约定](../../M2执行交接.md)、[失败证据](../../../benchmark/m2-acceptance.md)。
 - 入口：Practice.swift 的 SplitQuestion、SplitPracticeSession、PracticeDiagnosis，PracticeWindow.swift 的题型分派和现有识别码控件。
 
 ## 步骤
