@@ -2011,6 +2011,269 @@ do {
 }
 print("PASS practice-specify-weak: policy sources, duplicate weak once, single-char specify, short/full choice, discard uncommitted")
 
+// T-LOOP-24 / ADR-495：指定任意一个字、实际槽位、原能力复习与到期重开。
+do {
+    let root = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-spec24-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let baseNow = 1_000_000
+    PracticeWindow.shared.setReviewNowForTesting(baseNow)
+    func freshCase(_ name: String) -> URL {
+        let dir = root.appendingPathComponent(name)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if PracticeWindow.shared.isReviewModeForTesting { PracticeWindow.shared.exitReviewForTesting() }
+        if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+        PracticeWindow.shared.prepareForTesting(progressURL: dir.appendingPathComponent("practice.tsv"))
+        PracticeWindow.shared.setWeakEnabledForTesting(false)
+        return dir
+    }
+
+    // 1. 关闭采集、专项锁定：你按实际槽位练 WQ/WQI/WQIY；我只用 Q，不猜 TRNT 前缀。
+    let youDir = freshCase("you")
+    require(!PracticeWindow.shared.kindEnabledForTesting(.code1), "专项未解锁仍可指定")
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewSpecifyFieldHiddenForTesting == false, "空队列显示指定字段")
+    PracticeWindow.shared.reviewSpecifyFieldSetForTesting("你")
+    require(PracticeWindow.shared.reviewSpecifiedCapabilityLabelsForTesting == ["完整码", "二级", "三级"],
+            "你只提供实际存在的槽：\(PracticeWindow.shared.reviewSpecifiedCapabilityLabelsForTesting)")
+    require(PracticeWindow.shared.reviewSelectSpecifiedCapabilityForTesting(2), "选择三级槽")
+    require(PracticeWindow.shared.specifyCharacterForTesting("你"), "按所选能力指定你")
+    require(PracticeWindow.shared.reviewCurrentCapabilityForTesting == "code3"
+        && PracticeWindow.shared.reviewExpectedAnswerForTesting == "wqi",
+        "指定你三级槽 WQI cap=\(PracticeWindow.shared.reviewCurrentCapabilityForTesting ?? "nil") ans=\(PracticeWindow.shared.reviewExpectedAnswerForTesting) plan=\(PracticeWindow.shared.reviewPlanForTesting)")
+    require(PracticeWindow.shared.reviewPromptForTesting.contains("指定"), "指定题说明缘由")
+    let youReviewURL = youDir.appendingPathComponent("practice-review.tsv")
+    require(!FileManager.default.fileExists(atPath: youReviewURL.path), "指定本身不落盘")
+    PracticeWindow.shared.reviewTypeForTesting("wqi")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("独立答对"), "你三级槽答对")
+    let youStore = PracticeReviewStore(url: youReviewURL)
+    require(youStore.rows.count == 1
+        && youStore.row(promptID: "你", capability: "code3")?.result == "solo"
+        && youStore.row(promptID: "你", capability: "code3")?.stage == 1, "你 WQI 写入原能力")
+    PracticeWindow.shared.exitReviewForTesting()
+
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 0, "未来到期不占本轮队列")
+    require(PracticeWindow.shared.specifyCharacterForTesting("你", capability: "code2"), "指定你二级槽")
+    require(PracticeWindow.shared.reviewExpectedAnswerForTesting == "wq"
+        && PracticeWindow.shared.reviewCurrentCapabilityForTesting == "code2", "你二级槽 WQ")
+    PracticeWindow.shared.reviewTypeForTesting("wq")
+    require(PracticeReviewStore(url: youReviewURL).row(promptID: "你", capability: "code2")?.result == "solo",
+            "你 WQ 写入原能力")
+    PracticeWindow.shared.exitReviewForTesting()
+
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.specifyCharacterForTesting("你", capability: "code"), "指定你完整码")
+    require(PracticeWindow.shared.reviewExpectedAnswerForTesting == "wqiy", "你完整码 WQIY")
+    PracticeWindow.shared.reviewTypeForTesting("wqiy")
+    let youAll = PracticeReviewStore(url: youReviewURL)
+    require(youAll.rows.count == 3
+        && youAll.row(promptID: "你", capability: "code")?.result == "solo", "你三槽各自记录")
+    PracticeWindow.shared.exitReviewForTesting()
+
+    PracticeWindow.shared.enterReviewForTesting()
+    require(!PracticeWindow.shared.specifyCharacterForTesting("你", capability: "code1"),
+            "不存在的槽拒绝")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("没有该"), "缺槽说明")
+    require(!PracticeWindow.shared.specifyCharacterForTesting("𠀀", capability: "code"),
+            "无资料汉字拒绝")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("只接受"), "无资料提示")
+    require(PracticeReviewStore(url: youReviewURL).rows.count == 3, "拒绝写入不改变摘要")
+    PracticeWindow.shared.exitReviewForTesting()
+
+    let woDir = freshCase("wo")
+    PracticeWindow.shared.enterReviewForTesting()
+    PracticeWindow.shared.reviewSpecifyFieldSetForTesting("我")
+    require(PracticeWindow.shared.reviewSpecifiedCapabilityLabelsForTesting == ["完整码", "一级", "三级"],
+            "我只提供实际存在的完整码、一级与三级槽：\(PracticeWindow.shared.reviewSpecifiedCapabilityLabelsForTesting)")
+    require(PracticeWindow.shared.specifyCharacterForTesting("我", capability: "code1"), "指定我一级槽")
+    require(PracticeWindow.shared.reviewExpectedAnswerForTesting == "q"
+        && PracticeWindow.shared.reviewCurrentCapabilityForTesting == "code1", "我一级简码 Q 不按 TRNT 猜")
+    PracticeWindow.shared.reviewTypeForTesting("q")
+    let woReviewURL = woDir.appendingPathComponent("practice-review.tsv")
+    require(PracticeReviewStore(url: woReviewURL).row(promptID: "我", capability: "code1")?.result == "solo",
+            "我 Q 按一级槽结算")
+    PracticeWindow.shared.exitReviewForTesting()
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.specifyCharacterForTesting("我", capability: "code"), "指定我完整码")
+    require(PracticeWindow.shared.reviewExpectedAnswerForTesting == "trnt", "我完整码 TRNT")
+    PracticeWindow.shared.reviewTypeForTesting("trnt")
+    require(PracticeReviewStore(url: woReviewURL).rows.count == 2
+        && PracticeReviewStore(url: woReviewURL).row(promptID: "我", capability: "code")?.result == "solo",
+        "我同字两能力分别记录")
+    PracticeWindow.shared.exitReviewForTesting()
+    require(!FileManager.default.fileExists(atPath: woDir.appendingPathComponent("weak-chars.tsv").path),
+            "关闭采集指定不产生 weak 文件")
+
+    // 2. 非空队列：可打开指定，取消返回原队列；指定不写成绩且不丢到期项。
+    let queueDir = freshCase("queue")
+    let queueReviewURL = queueDir.appendingPathComponent("practice-review.tsv")
+    let queueStore = PracticeReviewStore(url: queueReviewURL)
+    try! queueStore.record(PracticeReviewStore.Row(promptID: "明", capability: "code2",
+                                                   stage: 0, due: baseNow - 5, lastSettled: baseNow - 10,
+                                                   result: "wrong"))
+    try! queueStore.record(PracticeReviewStore.Row(promptID: "日", capability: "code",
+                                                   stage: 0, due: baseNow - 3, lastSettled: baseNow - 8,
+                                                   result: "wrong"))
+    PracticeWindow.shared.prepareForTesting(progressURL: queueDir.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    let originalPlan = PracticeWindow.shared.reviewPlanForTesting
+    require(originalPlan.count == 2, "非空队列进入复习：\(originalPlan)")
+    PracticeWindow.shared.reviewSpecifyPressedForTesting()
+    require(PracticeWindow.shared.reviewSpecifyingForTesting
+        && !PracticeWindow.shared.reviewSpecifyFieldHiddenForTesting, "非空队列可打开指定字段")
+    require(PracticeWindow.shared.reviewPlanForTesting == originalPlan, "打开指定不改变原队列")
+    PracticeWindow.shared.reviewSpecifyFieldTypeForTesting("明天")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("只接受")
+        && PracticeWindow.shared.reviewPlanForTesting == originalPlan
+        && PracticeWindow.shared.reviewSpecifyingForTesting, "非法指定保留原队列与指定态")
+    PracticeWindow.shared.reviewCancelSpecifyForTesting()
+    require(!PracticeWindow.shared.reviewSpecifyingForTesting
+        && PracticeWindow.shared.reviewPlanForTesting == originalPlan
+        && PracticeWindow.shared.reviewItemCountForTesting == 2, "取消指定返回原队列")
+    require(PracticeReviewStore(url: queueReviewURL).rows.count == 2, "取消不写成绩")
+    PracticeWindow.shared.reviewSpecifyPressedForTesting()
+    PracticeWindow.shared.reviewSpecifyFieldSetForTesting("你")
+    require(PracticeWindow.shared.reviewSelectSpecifiedCapabilityForTesting(1), "选择你二级槽")
+    PracticeWindow.shared.reviewSpecifyFieldTypeForTesting("你")
+    require(!PracticeWindow.shared.reviewSpecifyingForTesting, "有效指定退出指定态")
+    let mergedPlan = PracticeWindow.shared.reviewPlanForTesting
+    require(mergedPlan.count == 3 && mergedPlan.first == "你|code2", "指定字排首位且保留到期能力：\(mergedPlan)")
+    require(mergedPlan.contains("明|code2") && mergedPlan.contains("日|code"), "其余到期能力未丢失")
+    require(PracticeReviewStore(url: queueReviewURL).rows.count == 2, "作答前指定不写成绩")
+    PracticeWindow.shared.reviewTypeForTesting("wq")
+    require(PracticeReviewStore(url: queueReviewURL).rows.count == 3, "作答后才写入指定字")
+    PracticeWindow.shared.exitReviewForTesting()
+
+    // 3. 指定后仍保持最多五个目标与原调度。
+    let maxDir = freshCase("max")
+    let maxReviewURL = maxDir.appendingPathComponent("practice-review.tsv")
+    let maxStore = PracticeReviewStore(url: maxReviewURL)
+    let dueChars = ["明", "日", "月", "天", "你", "我"]
+    for (index, ch) in dueChars.enumerated() {
+        try! maxStore.record(PracticeReviewStore.Row(promptID: ch, capability: "code",
+                                                     stage: 0, due: baseNow - 10 + index,
+                                                     lastSettled: baseNow - 20 + index, result: "wrong"))
+    }
+    PracticeWindow.shared.prepareForTesting(progressURL: maxDir.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 5, "原队列最多五个目标")
+    PracticeWindow.shared.reviewSpecifyPressedForTesting()
+    PracticeWindow.shared.reviewSpecifyFieldSetForTesting("回")
+    require(PracticeWindow.shared.specifyCharacterForTesting("回", capability: "code"), "指定回完整码")
+    let cappedPlan = PracticeWindow.shared.reviewPlanForTesting
+    require(cappedPlan.count == 5 && cappedPlan.first == "回|code", "指定后仍最多五个且排首位")
+    require(PracticeReviewStore(url: maxReviewURL).rows.count == 6, "未进入本轮的到期项仍在摘要")
+    PracticeWindow.shared.exitReviewForTesting()
+
+    // 4. 到期重开先收起提示；同字多能力保留；到期独答只升一级；错误可重试且不改首答。
+    let dueDir = freshCase("due")
+    let dueReviewURL = dueDir.appendingPathComponent("practice-review.tsv")
+    let dueNow = 2_000_000
+    PracticeWindow.shared.setReviewNowForTesting(dueNow)
+    let dueSeed = PracticeReviewStore(url: dueReviewURL)
+    try! dueSeed.record(PracticeReviewStore.Row(promptID: "明", capability: "code2",
+                                                stage: 0, due: dueNow, lastSettled: dueNow - 5,
+                                                result: "wrong"))
+    try! dueSeed.record(PracticeReviewStore.Row(promptID: "明", capability: "code",
+                                                stage: 0, due: dueNow, lastSettled: dueNow - 5,
+                                                result: "wrong"))
+    PracticeWindow.shared.prepareForTesting(progressURL: dueDir.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1, "同字多能力本组只练一个")
+    require(PracticeWindow.shared.reviewCurrentCapabilityForTesting == "code",
+            "同字优先原调度能力：\(PracticeWindow.shared.reviewCurrentCapabilityForTesting ?? "nil")")
+    require(PracticeWindow.shared.reviewExpectedAnswerForTesting == "jeg", "明完整码 JEG")
+    let firstAnswer = PracticeWindow.shared.reviewExpectedAnswerForTesting
+    PracticeWindow.shared.reviewRevealForTesting()
+    require(PracticeWindow.shared.reviewExplanationAXForTesting.contains(firstAnswer.uppercased()),
+            "揭答显示答案")
+    PracticeWindow.shared.reviewTypeForTesting(firstAnswer)
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("看提示后完成"), "揭答后首答记 help")
+    let helpRow = PracticeReviewStore(url: dueReviewURL).row(promptID: "明", capability: "code")
+    require(helpRow?.result == "help" && helpRow?.stage == 0, "help 回阶段0")
+    PracticeWindow.shared.reviewAdvanceForTesting()
+    PracticeWindow.shared.exitReviewForTesting()
+
+    PracticeWindow.shared.setReviewNowForTesting(dueNow + 1)
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewCurrentCapabilityForTesting == "code", "到期重开仍在原能力")
+    require(!PracticeWindow.shared.reviewExplanationAXForTesting.contains(firstAnswer.uppercased())
+        && PracticeWindow.shared.reviewAnswerTextForTesting.isEmpty, "到期重开先收起提示")
+    PracticeWindow.shared.reviewTypeForTesting(firstAnswer)
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("独立答对"), "重开后独答")
+    let soloRow = PracticeReviewStore(url: dueReviewURL).row(promptID: "明", capability: "code")
+    require(soloRow?.stage == 1 && soloRow?.due == dueNow + 1 + 86_400
+        && soloRow?.lastSettled == dueNow + 1 && soloRow?.result == "solo", "到期独答只升一级")
+    PracticeWindow.shared.reviewAdvanceForTesting()
+    PracticeWindow.shared.exitReviewForTesting()
+
+    PracticeWindow.shared.setReviewNowForTesting(dueNow + 1 + 100)
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1
+        && PracticeWindow.shared.reviewCurrentCapabilityForTesting == "code2", "同字另一能力仍保留")
+    require(PracticeWindow.shared.reviewExpectedAnswerForTesting == "je", "原能力二级简码 JE")
+    require(PracticeWindow.shared.reviewAnswerTextForTesting.isEmpty
+        && !PracticeWindow.shared.reviewExplanationAXForTesting.contains("JE"), "进入原能力先独答")
+    PracticeWindow.shared.reviewTypeForTesting("jf")
+    require(PracticeWindow.shared.reviewAwaitingRetryForTesting
+        && PracticeWindow.shared.reviewFeedbackForTesting.contains("首错"), "错误后可重试且首错保留")
+    let wrongRow = PracticeReviewStore(url: dueReviewURL).row(promptID: "明", capability: "code2")
+    require(wrongRow?.result == "wrong" && wrongRow?.stage == 0, "错答立即锁定 wrong")
+    PracticeWindow.shared.reviewRevealForTesting()
+    require(PracticeWindow.shared.reviewExplanationAXForTesting.contains("JE"), "重试可看核验答案")
+    PracticeWindow.shared.reviewTypeForTesting("je")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("重试完成"), "重试完成")
+    let retriedRow = PracticeReviewStore(url: dueReviewURL).row(promptID: "明", capability: "code2")
+    require(retriedRow == wrongRow, "重试不改写首错")
+    PracticeWindow.shared.reviewAdvanceForTesting()
+    PracticeWindow.shared.exitReviewForTesting()
+
+    PracticeWindow.shared.setReviewNowForTesting(dueNow + 1 + 100 + 86_400)
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1
+        && PracticeWindow.shared.reviewCurrentCapabilityForTesting == "code2"
+        && PracticeWindow.shared.reviewExpectedAnswerForTesting == "je", "首错保留并可再次复习")
+    PracticeWindow.shared.exitReviewForTesting()
+
+    // 5. 注入时间跨到期并重开：未到期不出现，到期后先收提示，只升一级。
+    let crossDir = freshCase("cross")
+    let crossReviewURL = crossDir.appendingPathComponent("practice-review.tsv")
+    let crossNow = 3_000_000
+    PracticeWindow.shared.setReviewNowForTesting(crossNow)
+    let crossSeed = PracticeReviewStore(url: crossReviewURL)
+    try! crossSeed.record(PracticeReviewStore.Row(promptID: "明", capability: "code2",
+                                                  stage: 0, due: crossNow, lastSettled: crossNow - 1,
+                                                  result: "wrong"))
+    PracticeWindow.shared.prepareForTesting(progressURL: crossDir.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1
+        && PracticeWindow.shared.reviewExpectedAnswerForTesting == "je", "到期明二级简码进入复习")
+    PracticeWindow.shared.reviewTypeForTesting("je")
+    let crossSolo = PracticeReviewStore(url: crossReviewURL).row(promptID: "明", capability: "code2")
+    require(crossSolo?.stage == 1 && crossSolo?.due == crossNow + 86_400, "跨到期独答升阶段1")
+    PracticeWindow.shared.reviewAdvanceForTesting()
+    PracticeWindow.shared.exitReviewForTesting()
+
+    PracticeWindow.shared.setReviewNowForTesting(crossNow + 86_399)
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 0, "提前一秒不到期")
+    PracticeWindow.shared.exitReviewForTesting()
+
+    PracticeWindow.shared.setReviewNowForTesting(crossNow + 86_400)
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1
+        && PracticeWindow.shared.reviewCurrentCapabilityForTesting == "code2"
+        && PracticeWindow.shared.reviewExpectedAnswerForTesting == "je"
+        && PracticeWindow.shared.reviewAnswerTextForTesting.isEmpty
+        && !PracticeWindow.shared.reviewExplanationAXForTesting.contains("JE"),
+        "到期重开先收起提示并保持原能力")
+    PracticeWindow.shared.exitReviewForTesting()
+    PracticeWindow.shared.setReviewNowForTesting(nil)
+    try? FileManager.default.removeItem(at: root)
+}
+print("PASS practice-specify-review: actual slots, 你 WQ/WQI/WQIY, 我 Q not TRNT, non-empty specify/cancel, max five, due reopen without hint, same-char multi-capability, retry keeps first wrong")
+
 // T-LOOP-15 / ADR-485：拆根题、重复根、口/囗、错因反馈与拆根会话。
 do {
     let layout = KeyRootLayout.load()

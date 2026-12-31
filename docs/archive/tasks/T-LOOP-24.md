@@ -1,9 +1,9 @@
 # T-LOOP-24 · 无门槛指定一个字并完成原能力复习
 
-- 状态：待认领
+- 状态：完成（2026-12-31，归档）
 - 批次：F · #432
 - 前置：23
-- 范围：[ADR-495](../决策记录.md)、[执行约定](../M2执行交接.md)、[失败证据](../../benchmark/m2-acceptance.md)。
+- 范围：[ADR-495](../../决策记录.md)、[执行约定](../../M2执行交接.md)、[失败证据](../../../benchmark/m2-acceptance.md)。
 - 入口：PracticeWindow.swift 的 enterReview、acceptSpecifiedCharacter、renderReview，PracticeReviewPlanner。
 
 ## 步骤
