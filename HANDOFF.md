@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2026-12-31 / DeepSeek · dev · [M2 精简范围](docs/M2教学交互复审.md#整体复审结论)已按 ADR-495 冻结。修复 8/11，F 批已合入 main（PR #447，`8fb2c7e`），G 批下一张 [T-LOOP-29](docs/tasks/T-LOOP-29.md)。
+- 2026-12-31 / DeepSeek · dev · [M2 精简范围](docs/M2教学交互复审.md#整体复审结论)已按 ADR-495 冻结。修复 9/11，F 批已合入 main（PR #447，`8fb2c7e`），G 批下一张 [T-LOOP-30](docs/tasks/T-LOOP-30.md)。
 - 2026-12-31 / Codex · 固定 dev · M1 已结项，M2 工程验收未通过。T-LOOP-19 真人试点独立后续推进（ADR-489）。M3/M4 未启动。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - 证据见 [M2 工程验收](benchmark/m2-acceptance.md)。A–E 批记录与后续复验已合入 main 至 #446。自动化回归通过不代表用户可走完整课程。
@@ -21,7 +21,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 | M2 规划 | 本次结果 |
 |---|---|
 | [设计与验收](docs/M2学练用.md) | ADR-495 限定实施范围，四项验收失败保持开放 |
-| [任务卡](docs/tasks/README.md) | F 批 21–26，G 批 27–31，合入后回 18；[交接提示词](docs/M2执行交接.md)已切到修复阶段。T-LOOP-21–28 已完成归档（F 批 6/6 已合入 main；G 27 组目录、28 真实拆根/识别码控件完成），下一张 29 |
+| [任务卡](docs/tasks/README.md) | F 批 21–26，G 批 27–31，合入后回 18；[交接提示词](docs/M2执行交接.md)已切到修复阶段。T-LOOP-21–29 已完成归档（F 批 6/6 已合入 main；G 27–29 组目录、拆根识别码、L6/L7 词句完成），下一张 30 |
 
 | M1 项目 | 当前证据 |
 |---|---|
@@ -117,7 +117,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 4. 下一步
 
-- 继续读 [M2 执行交接](docs/M2执行交接.md)，继续 G 批，按索引从 [T-LOOP-29](docs/tasks/T-LOOP-29.md) 开始，跑 `python3 platforms/macos/tests/test-wubi-learning.py` 和 `make verify`。遇到设计变更提醒用户切换 GPT。
+- 继续读 [M2 执行交接](docs/M2执行交接.md)，继续 G 批，按索引从 [T-LOOP-30](docs/tasks/T-LOOP-30.md) 开始，跑 `python3 platforms/macos/tests/test-wubi-learning.py` 和 `make verify`。遇到设计变更提醒用户切换 GPT。
 - 仍安装 1.6.6，输入源 ABC，保持接手时实况。旧候选只作历史证据，18 需新包与相应实机授权。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
@@ -143,6 +143,8 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-31 / DeepSeek：完成 T-LOOP-29（ADR-495）：L6 词码按贡献诊断，L6 同码真实候选控件支持翻页/取消/逐字/拼音/换序按文字确认且首错保留；L7 整句/片段沿用隔离试打按原文与标点核对、错后重改、不写 phrase；隔离词库/候选与 benchmark/practice_session 回归通过，卡归档，下一张 30。
 
 - 2026-12-31 / DeepSeek：完成 T-LOOP-28（ADR-495）：拆根真实瓦片控件（延迟核对、撤销、跳过、满槽不自动进位、键盘方向/空格/删除/回车、重复根与口/囗 AX）；识别码复用末笔/结构控件与诊断，完整码合法简码不提前判，首错锁定；离屏窗口断言与内存测试通过，卡归档，下一张 29。
 

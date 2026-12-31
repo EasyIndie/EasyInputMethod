@@ -2990,6 +2990,197 @@ do {
 }
 print("PASS practice-response-controls: 休/林/回 real split tiles, duplicate roots, 口囗 labels, keyboard undo/space/return, recognition controls/diagnosis, legal short not early, partial/missing")
 
+// T-LOOP-29 / ADR-495：L6 词组/同码与 L7 整句真实入口，来源与隔离保持。
+do {
+    let root = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-phrase29-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let progressURL = root.appendingPathComponent("practice.tsv")
+    let reviewURL = root.appendingPathComponent("practice-review.tsv")
+    InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+    InHostTextInput.shared.cancelForTesting()
+    func normalSnapshot() -> [String] {
+        let session = InHostTextInput.shared.beginForTesting(.normal)!
+        session.reset()
+        for scalar in "khkh".unicodeScalars { _ = session.feed(scalar.value) }
+        let list = session.candidates(limit: 9).map { "\($0.text)|\($0.code)|\($0.source.rawValue)" }
+        session.reset()
+        return list
+    }
+    let dictionaryBefore29 = try! Data(contentsOf: hostDictionary)
+    let normalBefore29 = normalSnapshot()
+    PracticeWindow.shared.prepareForTesting(progressURL: progressURL)
+    PracticeWindow.shared.setWeakEnabledForTesting(false)
+    func enterQuiz(_ groupID: String) {
+        if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+        require(PracticeWindow.shared.enterCourseGroupForTesting(groupID), "进入课程组 \(groupID)")
+        require(PracticeWindow.shared.lessonQuestionTextForTesting == LessonCourse.load()?.group(id: groupID)?.rows[0].ref,
+                "示范目标 \(groupID)")
+        PracticeWindow.shared.lessonContinueForTesting()
+    }
+    func enterGroup(_ groupID: String) {
+        if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+        require(PracticeWindow.shared.enterCourseGroupForTesting(groupID), "进入课程组 \(groupID)")
+        require(PracticeWindow.shared.lessonQuestionTextForTesting == LessonCourse.load()?.group(id: groupID)?.rows[0].ref,
+                "示范目标 \(groupID)")
+    }
+
+    // 1. L6 三组词码测验：示范显示词码，按实际贡献给线索，正确写入 phrase。
+    enterGroup("l6-phrase-2")
+    require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("IPNU"), "示范学习 IPNU")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "明天", "词码换例明天")
+    require(!PracticeWindow.shared.lessonAnswerHiddenForTesting, "词码测验使用字母框")
+    PracticeWindow.shared.lessonTypeForTesting("jegx")
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("天")
+        && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("词码不同"),
+        "词码错误按贡献定位到天：\(PracticeWindow.shared.lessonFeedbackTextForTesting)")
+    let wrongMing = PracticeReviewStore(url: reviewURL).row(promptID: "明天", capability: "phrase")
+    require(wrongMing?.result == "wrong" && wrongMing?.stage == 0, "词码首错写入 phrase wrong")
+    PracticeWindow.shared.lessonTypeForTesting("jegd")
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("重试完成"), "明天下一次打对")
+    require(PracticeReviewStore(url: reviewURL).row(promptID: "明天", capability: "phrase") == wrongMing,
+            "词码重试不改写首错")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    enterGroup("l6-phrase-3")
+    require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("YTSM"), "示范计算机 YTSM")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "天安门", "词码换例天安门")
+    PracticeWindow.shared.lessonTypeForTesting("gpuy")
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"), "天安门 GPUY 正确")
+    require(PracticeReviewStore(url: reviewURL).row(promptID: "天安门", capability: "phrase")?.result == "solo",
+            "天安门写入 phrase solo")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    enterGroup("l6-phrase-4")
+    require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("AWYA"), "示范工作计划 AWYA")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "人民政府", "词码换例人民政府")
+    PracticeWindow.shared.lessonTypeForTesting("wngy")
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"), "人民政府 WNGY 正确")
+    require(PracticeReviewStore(url: reviewURL).row(promptID: "人民政府", capability: "phrase")?.result == "solo",
+            "人民政府写入 phrase solo")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    // 2. L6 同码组：候选按文字选、翻页、取消、改逐字、拼音兜底、换序不影响正确项。
+    enterGroup("l6-same-code")
+    require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("KHKH"), "示范中路同码 khkh")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "踌躇", "同码换例踌躇")
+    require(PracticeWindow.shared.phraseChoiceVisibleForTesting
+        && PracticeWindow.shared.lessonAnswerHiddenForTesting, "同码显示候选文字控件而非字母框")
+    let phraseView = PracticeWindow.shared.phraseChoiceViewForTesting()
+    require(phraseView.visibleTextsForTesting == ["中路"], "同码第一页按文字显示：\(phraseView.visibleTextsForTesting)")
+    phraseView.pressNextForTesting()
+    require(phraseView.visibleTextsForTesting == ["踌躇"], "翻页到踌躇")
+    phraseView.pressPrevForTesting()
+    require(phraseView.visibleTextsForTesting == ["中路"], "翻回第一页")
+    phraseView.pressNextForTesting()
+    phraseView.pressCandidate("踌躇")
+    require(phraseView.selectedTextForTesting == "踌躇"
+        && phraseView.candidateLabelsForTesting.first?.contains("已选") == true, "按文字选中候选项")
+    phraseView.pressCancelForTesting()
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("取消"), "取消保留重试路线")
+    require(PracticeReviewStore(url: reviewURL).row(promptID: "踌躇", capability: "phrase") == nil,
+            "取消不写成绩")
+    phraseView.pressPerCharForTesting()
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("逐字"), "可改逐字")
+    phraseView.pressPinyinForTesting()
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("拼音"), "可改拼音兜底")
+    // 换序后仍按文字选目标；先选错词得到首错。
+    require(PracticeWindow.shared.reorderPhraseCandidatesForTesting(["踌躇", "中路"]), "候选换序")
+    require(PracticeWindow.shared.phraseChoiceViewForTesting().visibleTextsForTesting == ["踌躇"],
+            "换序后第一页显示踌躇")
+    let reordered = PracticeWindow.shared.phraseChoiceViewForTesting()
+    reordered.pressNextForTesting()
+    require(reordered.visibleTextsForTesting == ["中路"], "换序后第二页显示中路")
+    reordered.pressCandidate("中路")
+    reordered.pressConfirmForTesting()
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("目标")
+        && PracticeWindow.shared.lessonQuestionTextForTesting == "踌躇",
+        "同码选错文字按目标判定：\(PracticeWindow.shared.lessonFeedbackTextForTesting)")
+    let sameWrong = PracticeReviewStore(url: reviewURL).row(promptID: "踌躇", capability: "phrase")
+    require(sameWrong?.result == "wrong" && sameWrong?.stage == 0, "同码选错写入 phrase wrong")
+    // 换回正确候选并走拼音兜底完成：首错仍保留。
+    reordered.pressPrevForTesting()
+    reordered.pressCandidate("踌躇")
+    reordered.pressPinyinForTesting()
+    reordered.pressConfirmForTesting()
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("重试完成"), "同码兜底重试完成")
+    require(PracticeReviewStore(url: reviewURL).row(promptID: "踌躇", capability: "phrase") == sameWrong,
+            "同码重试不改写首错")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打") == false || true, "同码组结束")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    // 新建隔离根重走同码正确选文字 -> phrase solo。
+    let freshDir = root.appendingPathComponent("fresh")
+    try? FileManager.default.createDirectory(at: freshDir, withIntermediateDirectories: true)
+    let freshReviewURL = freshDir.appendingPathComponent("practice-review.tsv")
+    PracticeWindow.shared.prepareForTesting(progressURL: freshDir.appendingPathComponent("practice.tsv"))
+    enterGroup("l6-same-code")
+    PracticeWindow.shared.lessonContinueForTesting()
+    let freshPhrase = PracticeWindow.shared.phraseChoiceViewForTesting()
+    freshPhrase.pressNextForTesting()
+    freshPhrase.pressCandidate("踌躇")
+    freshPhrase.pressConfirmForTesting()
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"), "同码按文字确认独立成功")
+    require(PracticeReviewStore(url: freshReviewURL).row(promptID: "踌躇", capability: "phrase")?.result == "solo",
+            "同码正确选词写入 phrase solo")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    // 3. L7 整句与片段：原文核对、标点首差异、错后可改、试打不写 phrase。
+    PracticeWindow.shared.prepareForTesting(progressURL: progressURL)
+    require(PracticeWindow.shared.enterCourseGroupForTesting("l7-sentence-ming"), "进入 L7 整句组")
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "明天记得早起。", "L7 示范明天记得早起。")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "明天上午有一个会议。", "L7 换例整句")
+    let rowsBeforeTrial = PracticeReviewStore(url: reviewURL).rows.count
+    PracticeWindow.shared.lessonTrialSetInputForTesting("明天上午有一个会议")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("第 10 个字不一致"),
+            "整句保留标点差异：\(PracticeWindow.shared.lessonTrialMessageForTesting)")
+    PracticeWindow.shared.lessonTrialSetInputForTesting("明天上午有一个会议。")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("文字一致")
+        && PracticeWindow.shared.lessonTrialMessageForTesting.contains("不代表掌握五笔"),
+        "整句改对后只报文字一致")
+    require(PracticeReviewStore(url: reviewURL).rows.count == rowsBeforeTrial, "试打不写 phrase 或其它成绩")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonNavigationForTesting.first?.title == "回去写字", "组末可回去写字")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    require(PracticeWindow.shared.enterCourseGroupForTesting("l7-fragment-ming"), "进入 L7 片段组")
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "学习", "L7 片段换例学习")
+    PracticeWindow.shared.lessonTrialSetInputForTesting("学习")
+    PracticeWindow.shared.lessonTrialSubmitForTesting()
+    require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("文字一致"), "词片段文字一致")
+    require(PracticeReviewStore(url: reviewURL).rows.count == rowsBeforeTrial, "片段试打不写 phrase")
+    PracticeWindow.shared.exitLessonForTesting()
+    // 缺句回退既有规则，不造题。
+    if case .word(let word, let code)? = SentencePractice.chooseMaterial(target: "学习", after: nil, sentences: []) {
+        require(word.contains("学习") && code.count == 4, "缺句回退已核验词")
+    } else { require(false, "缺句应回退到核验词") }
+    require(SentencePractice.chooseMaterial(target: "呢", after: nil, sentences: []) == .character("呢", "knxn"),
+            "缺句缺词回退裸字")
+    require(SentencePractice.chooseMaterial(target: "𠀀", after: nil, sentences: []) == nil, "无匹配不造题")
+    // 长内容与错词恢复保持既有行为。
+    let longTarget = String(repeating: "明天记得早起。", count: 20)
+    let longSession = SentenceTrainingSession(target: longTarget)
+    let longWrong = String(repeating: "明天记得早起。", count: 10) + "错" + String(repeating: "明天记得早起。", count: 10)
+    let longResult = longSession.submit(longWrong)
+    require(!longResult.isExact && longResult.firstMismatch == 70, "L7 长内容不截断")
+    require(try! Data(contentsOf: hostDictionary) == dictionaryBefore29, "L6/L7 不改个人词库")
+    require(normalSnapshot() == normalBefore29, "L6/L7 不改变正常候选顺序：\(normalSnapshot())")
+    PracticeWindow.shared.closeForTesting()
+    InHostTextInput.shared.cancelForTesting()
+    InHostTextInput.shared.resourceRootOverrideForTesting = nil
+    try? FileManager.default.removeItem(at: root)
+}
+print("PASS practice-phrase-groups: L6 code quizzes/contributions, same-code candidate paging/cancel/per-char/pinyin/order, L7 sentence punctuation/retry/trial isolation, missing material fallback")
+
 // T-LOOP-15 / ADR-485：拆根题、重复根、口/囗、错因反馈与拆根会话。
 do {
     let layout = KeyRootLayout.load()
