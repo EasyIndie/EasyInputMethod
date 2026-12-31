@@ -4364,6 +4364,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         if window == nil { build() }
         return enterLesson(courseGroupID: groupID)
     }
+    func performLessonForwardForTesting() { forwardButton.performClick(nil) }
+    func courseToolbarMenuForTesting() -> NSMenu? {
+        guard let toolbar = window?.toolbar else { return nil }
+        if let item = toolbar.items.first(where: { $0.itemIdentifier.rawValue == "practice.course" })
+            as? NSMenuToolbarItem {
+            return item.menu
+        }
+        return nil
+    }
     var lessonCourseGroupForTesting: String? { lessonCourseGroupID }
     var lessonCourseUnitForTesting: String? { lessonCourseUnit }
     var lessonCompletionTargetForTesting: String { lessonCompletionTarget() }

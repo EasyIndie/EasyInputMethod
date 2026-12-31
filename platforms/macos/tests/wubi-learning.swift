@@ -3415,6 +3415,156 @@ do {
 }
 print("PASS practice-review-capabilities: split/recognition/phrase due review, help/retry/skip, same-char multi-skill, time/restart/clear, unavailable distinction, specify switch")
 
+// T-LOOP-31 / ADR-495：从真实工具栏菜单遍历 146 组并实际作答，保留反例与完整路径。
+do {
+    guard let course = LessonCourse.load() else { fatalError("课程资料") }
+    let root = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-window31-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
+    InHostTextInput.shared.cancelForTesting()
+    PracticeWindow.shared.prepareForTesting(progressURL: root.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.setWeakEnabledForTesting(false)
+
+    // 反例先固定：错误示范或错误输入一定不能通过同一检查函数。
+    func demoPromptMatches(expected: String, observed: String) -> Bool { expected == observed }
+    require(!demoPromptMatches(expected: "示范对应文案", observed: "通用回退文案"),
+            "反例：错误示范会被检查发现")
+    require(demoPromptMatches(expected: "先看「王」在 G 键", observed: "先看「王」在 G 键"),
+            "反例恢复：正确示范通过")
+    require(PracticeWindow.shared.enterCourseGroupForTesting("l1-key-G"), "反例组进入")
+    PracticeWindow.shared.performLessonForwardForTesting()
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "戋", "反例组进入换例")
+    PracticeWindow.shared.lessonTypeForTesting("q")
+    require(PracticeWindow.shared.lessonQuestionTextForTesting == "戋"
+        && !PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"),
+        "反例：不可正确输入不能完成当前题")
+    PracticeWindow.shared.exitLessonForTesting()
+
+    // 从真实工具栏课程菜单读取单元/组。
+    guard let menu = PracticeWindow.shared.courseToolbarMenuForTesting() else {
+        require(false, "真实工具栏课程菜单可读取")
+        exit(1)
+    }
+    menu.delegate?.menuNeedsUpdate?(menu)
+    var menuItems: [(NSMenuItem, LessonCourse.Group, [FirstLessonSession.Step])] = []
+    var menuUnitCounts: [String: Int] = [:]
+    for unitItem in menu.items {
+        guard let submenu = unitItem.submenu else { continue }
+        let unitName = String(unitItem.title.prefix(2))
+        for item in submenu.items {
+            guard let groupID = item.representedObject as? String,
+                  let group = course.group(id: groupID),
+                  let steps = course.steps(for: group) else {
+                require(false, "菜单组可解析 \(item.title)")
+                exit(1)
+            }
+            var count = menuUnitCounts[unitName] ?? 0
+            count += 1
+            menuUnitCounts[unitName] = count
+            menuItems.append((item, group, steps))
+        }
+    }
+    require(menuUnitCounts == ["L1": 26, "L2": 25, "L3": 8, "L4": 16, "L5": 65, "L6": 4, "L7": 2],
+            "真实菜单组计数：\(menuUnitCounts)")
+    require(menuItems.count == 146 && Set(menuItems.map { $0.1.id }).count == 146,
+            "真实菜单共 146 个唯一教学组")
+    require(!menuItems.contains { $0.1.unit == "placement" || $0.1.id.hasPrefix("placement-") },
+            "定位夹具不在真实菜单")
+
+    var reachable = 0
+    var demoMatched = 0
+    var answered = 0
+    var exited = 0
+    for (item, group, steps) in menuItems {
+        if PracticeWindow.shared.isLessonModeForTesting { PracticeWindow.shared.exitLessonForTesting() }
+        guard let action = item.action else { require(false, "菜单项有动作 \(group.id)"); exit(1) }
+        require(NSApp.sendAction(action, to: item.target, from: item), "工具栏菜单动作执行 \(group.id)")
+        require(PracticeWindow.shared.isLessonModeForTesting
+            && PracticeWindow.shared.lessonCourseGroupForTesting == group.id, "可达 \(group.id)")
+        reachable += 1
+        require(demoPromptMatches(expected: group.rows[0].prompt,
+                                  observed: PracticeWindow.shared.lessonPromptTextForTesting)
+            && PracticeWindow.shared.lessonQuestionTextForTesting == group.rows[0].ref,
+            "示范对应 \(group.id): \(PracticeWindow.shared.lessonPromptTextForTesting)")
+        demoMatched += 1
+        PracticeWindow.shared.performLessonForwardForTesting() // 开始练习
+        let quiz = steps[1]
+        require(PracticeWindow.shared.lessonQuestionTextForTesting == group.rows[1].ref
+            && PracticeWindow.shared.lessonPromptTextForTesting == group.rows[1].prompt,
+            "换例题序对应 \(group.id)")
+        if quiz.kind == .trial {
+            PracticeWindow.shared.lessonTrialSetInputForTesting(quiz.target)
+            PracticeWindow.shared.lessonTrialSubmitForTesting()
+            require(PracticeWindow.shared.lessonTrialMessageForTesting.contains("文字一致"),
+                    "L7 试打按文字结果完成 \(group.id)")
+        } else if quiz.capability == "split" {
+            let split = PracticeWindow.shared.splitChoiceViewForTesting()
+            let labels = split.tileLabelsForTesting
+            var used = Set<Int>()
+            var indices: [Int] = []
+            for root in quiz.roots {
+                guard let idx = labels.indices.first(where: { idx in
+                    !used.contains(idx) && labels[idx].contains("字根 \(root.glyph)")
+                }) else { require(false, "拆根瓦片缺失 \(group.id) \(root.glyph)"); exit(1) }
+                used.insert(idx)
+                indices.append(idx)
+            }
+            for idx in indices { split.pressTileForTesting(idx) }
+            split.pressCheckForTesting()
+            require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"),
+                    "拆根实际作答完成 \(group.id): \(PracticeWindow.shared.lessonFeedbackTextForTesting)")
+        } else if quiz.capability == "recognition" {
+            guard let rec = LearningHints.hint(for: quiz.target)?.recognition,
+                  let strokeIndex = Practice.strokes.firstIndex(of: rec.stroke),
+                  let structureIndex = Practice.structures.firstIndex(of: rec.structure) else {
+                require(false, "识别码资料/控件索引 \(group.id)")
+                exit(1)
+            }
+            require(PracticeWindow.shared.lessonStrokeClickForTesting(strokeIndex)
+                && PracticeWindow.shared.lessonStructureClickForTesting(structureIndex),
+                "识别码点击实际控件 \(group.id)")
+            require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"),
+                    "识别码实际作答完成 \(group.id): \(PracticeWindow.shared.lessonFeedbackTextForTesting)")
+        } else if quiz.capability == "phrase" && quiz.id.contains("l6-same-code") {
+            let phraseChoice = PracticeWindow.shared.phraseChoiceViewForTesting()
+            for _ in 0..<4 where !phraseChoice.visibleTextsForTesting.contains(quiz.target) {
+                phraseChoice.pressNextForTesting()
+            }
+            require(phraseChoice.visibleTextsForTesting.contains(quiz.target), "同码候选含目标 \(group.id)")
+            phraseChoice.pressCandidate(quiz.target)
+            phraseChoice.pressConfirmForTesting()
+            require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"),
+                    "同码实际选词完成 \(group.id): \(PracticeWindow.shared.lessonFeedbackTextForTesting)")
+        } else {
+            require(!PracticeWindow.shared.lessonAnswerHiddenForTesting,
+                    "字母作答控件可用 \(group.id): \(quiz.capability)")
+            PracticeWindow.shared.lessonTypeForTesting(quiz.answer)
+            require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"),
+                    "字母实际作答完成 \(group.id) \(quiz.target) \(quiz.answer): \(PracticeWindow.shared.lessonFeedbackTextForTesting)")
+        }
+        answered += 1
+        PracticeWindow.shared.performLessonForwardForTesting() // 继续到组结束
+        require(PracticeWindow.shared.lessonCompletionTargetForTesting == group.rows[1].ref,
+                "组结束引用当前目标 \(group.id)")
+        let endTitle = PracticeWindow.shared.lessonNavigationForTesting.last?.title ?? ""
+        require(endTitle == (course.nextGroup(after: group.id) == nil ? "返回目录" : "下一组"),
+                "组结束后续动作 \(group.id): \(endTitle)")
+        require(PracticeWindow.shared.lessonNavigationForTesting.first?.title == "回去写字",
+                "组结束保留回去写字 \(group.id)")
+        PracticeWindow.shared.leaveCourseForTesting()
+        require(!PracticeWindow.shared.isLessonModeForTesting, "退出课程组 \(group.id)")
+        exited += 1
+    }
+    require(reachable == 146 && demoMatched == 146 && answered == 146 && exited == 146,
+            "窗口逐组计数：\(reachable)/\(demoMatched)/\(answered)/\(exited)")
+    PracticeWindow.shared.closeForTesting()
+    InHostTextInput.shared.cancelForTesting()
+    InHostTextInput.shared.resourceRootOverrideForTesting = nil
+    try? FileManager.default.removeItem(at: root)
+}
+print("PASS practice-window-audit: actual toolbar menu 146/146 reachable, demo matched, quiz answered via real controls, exited; counterexamples fail")
+
 // T-LOOP-15 / ADR-485：拆根题、重复根、口/囗、错因反馈与拆根会话。
 do {
     let layout = KeyRootLayout.load()
