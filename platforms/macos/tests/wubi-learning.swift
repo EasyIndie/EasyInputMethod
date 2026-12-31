@@ -982,7 +982,15 @@ require(FirstLessonScript.coreWordCode("明天") == "jegd", "「明天」从核�
 let lessonSteps = FirstLessonScript.load()
 require(lessonSteps != nil && !lessonSteps!.isEmpty, "首课编排可加载")
 require(lessonSteps!.allSatisfy { FirstLessonScript.allowedRefs.contains($0.target) }, "首课只引用明/日/月/天/明天")
+require(lessonSteps!.map(\.id) == ["demo_ming", "practice_ming_1", "key_month", "practice_ming_2",
+                                   "trial_ming", "trial_mingtian"], "首课顺序：示范→照打→找月→独答→试打")
 require(lessonSteps!.first(where: { $0.id == "practice_ming_1" })?.answer == "je", "明二级简码查 B0 为 JE")
+require(lessonSteps!.first(where: { $0.id == "practice_ming_1" })?.prompt.contains("JE") == true,
+        "照打题面给出 JE")
+require(lessonSteps!.first(where: { $0.id == "practice_ming_2" })?.prompt.contains("JE") != true,
+        "独答回忆题不提前给出 JE")
+require(lessonSteps!.map(\.role) == [.demo, .guided, .reinforcement, .quiz, .trial, .trial],
+        "按稳定 ID 和题型识别教学角色")
 require(lessonSteps!.first(where: { $0.capability == "root_key" })?.answer == "e", "月所在键查键位为 E")
 require(lessonSteps!.first(where: { $0.target == "明" && $0.kind == .demo })?.roots.map(\.key) == ["J", "E"], "明字根日J月E")
 var lessonEvents: [String] = []
@@ -1015,18 +1023,23 @@ let lesson = FirstLessonSession(receiver: { event in
 require(lesson != nil, "首课会话可创建")
 lesson!.start()
 require(lessonEvents.contains("demonstrated:demo_ming:明:JE:JEG"), "先展示明 JE/JEG 示范")
-require(lesson!.currentStep?.id == "practice_ming_1", "示范后进入第一次 JE")
-require(lesson!.submit("je"), "提交 JE")
-require(lesson!.currentStep?.id == "practice_ming_2", "JE 正确进入下一项")
+require(lesson!.currentStep?.id == "practice_ming_1", "示范后进入照打")
+require(lesson!.submit("je"), "照打 JE")
+require(lesson!.currentStep?.id == "key_month", "照打后插入月在哪个键")
+require(lesson!.outcomesInOrder.isEmpty, "照打不进独答结算")
+require(lesson!.submit("e"), "找到月为 E")
+require(lesson!.currentStep?.id == "practice_ming_2", "找月后进入独答回忆")
+require(lesson!.outcomesInOrder.isEmpty, "穿插找键不进独答结算")
 require(lesson!.submit("jf"), "先提交错的 JF")
+require(lesson!.currentStep?.id == "practice_ming_2", "首错停在原题")
+require(lesson!.outcomesInOrder.count == 1 && lesson!.outcomesInOrder[0].result == .wrong
+    && lesson!.outcomesInOrder[0].target == "明", "首错立即锁定 wrong")
 require(lessonEvents.contains("hinted:practice_ming_2:1:第一位对了。右边是月，找月所在的键。"),
         "JF 提示第一位对、月所在键")
 require(lesson!.submit("je"), "重试 JE")
 require(lessonEvents.contains("retried:practice_ming_2:je:true"), "重试事件")
-require(lesson!.currentStep?.id == "key_month", "进入月在哪个键")
-require(lesson!.reveal() == "e", "揭答月为 E")
-require(lessonEvents.contains("revealed:key_month:e"), "揭答事件")
-require(lesson!.submit("e"), "揭答后完成")
+require(lesson!.outcomesInOrder.count == 1 && lesson!.outcomesInOrder[0].result == .wrong,
+        "重试成功不改写首错")
 require(lesson!.currentStep?.id == "trial_ming", "进入试打明")
 require(lesson!.skip(), "跳过试打明")
 require(lessonEvents.contains("skipped:trial_ming"), "跳过事件")
@@ -1039,12 +1052,79 @@ require(lesson!.submit("x") == false, "回看不重新结算")
 require(lesson!.resume(), "回看后继续")
 let lessonSettlement = lesson!.finish()
 require(finishedEvents == 1, "结算事件只发一次")
-require(lessonSettlement.outcomes.count == 5, "5 个作答/试打项")
-require(lessonSettlement.soloCount == 2 && lessonSettlement.helpCount == 1
-    && lessonSettlement.wrongCount == 1 && lessonSettlement.skipCount == 1, "结算分类正确：\(lessonSettlement.summary)")
+require(lessonSettlement.outcomes.count == 1, "示范、照打、找键、试打不计入独答分母")
+require(lessonSettlement.soloCount == 0 && lessonSettlement.helpCount == 0
+    && lessonSettlement.wrongCount == 1 && lessonSettlement.skipCount == 0, "结算分类正确：\(lessonSettlement.summary)")
+require(lessonSettlement.outcomes[0].stepID == "practice_ming_2"
+    && lessonSettlement.outcomes[0].result == .wrong, "唯一有效测验为明 code2 wrong")
+require(lessonSettlement.outcomes[0].capability == "short2" && lessonSettlement.outcomes[0].role == .quiz,
+        "有效结果携带目标能力与角色")
+require(lessonSettlement.trials.count == 2
+    && lessonSettlement.trials[0].stepID == "trial_ming" && lessonSettlement.trials[0].skipped
+    && lessonSettlement.trials[1].stepID == "trial_mingtian" && lessonSettlement.trials[1].matches,
+        "试打保留单独结果")
 require(lessonSettlement.startedAt == 100 && lessonSettlement.finishedAt > lessonSettlement.startedAt, "注入时钟计时")
 let secondSettlement = lesson!.finish()
 require(secondSettlement.summary == lessonSettlement.summary && finishedEvents == 1, "第二次退出不重复结算")
+// 独答正确、看提示、跳过分别结算；同组同目标同能力只保留首个有效结果。
+func firstLessonToQuiz() -> FirstLessonSession {
+    let session = FirstLessonSession(receiver: { _ in }, now: { 100 })!
+    session.start()
+    _ = session.submit("je")
+    _ = session.submit("e")
+    return session
+}
+let soloLesson = firstLessonToQuiz()
+_ = soloLesson.submit("je")
+require(soloLesson.finish().outcomes.map(\.result) == [.solo], "无提示首对记 solo")
+let helpLesson = firstLessonToQuiz()
+_ = helpLesson.requestHint()
+_ = helpLesson.submit("je")
+require(helpLesson.finish().outcomes.map(\.result) == [.help], "有提示后首对记 help")
+let skipLesson = firstLessonToQuiz()
+_ = skipLesson.skip()
+require(skipLesson.finish().outcomes.map(\.result) == [.skip], "未答明确跳过记 skip")
+let duplicateQuiz = FirstLessonSession(steps: [
+    FirstLessonSession.Step(id: "q1", kind: .quiz, target: "明", capability: "short2",
+                            prompt: "p", answer: "je", fullCode: "jeg", shortCode: "je",
+                            roots: [("日", "J"), ("月", "E")]),
+    FirstLessonSession.Step(id: "q2", kind: .quiz, target: "明", capability: "short2",
+                            prompt: "p2", answer: "je", fullCode: "jeg", shortCode: "je",
+                            roots: [("日", "J"), ("月", "E")])
+], receiver: { _ in })!
+duplicateQuiz.start()
+_ = duplicateQuiz.submit("jf")
+_ = duplicateQuiz.submit("je")
+_ = duplicateQuiz.submit("je")
+let duplicateSettlement = duplicateQuiz.finish()
+require(duplicateSettlement.outcomes.count == 1
+    && duplicateSettlement.outcomes[0].stepID == "q1"
+    && duplicateSettlement.outcomes[0].result == .wrong, "同组同目标能力仅首个有效结果结算")
+// 错答关闭后已经写入摘要，且不被后续试打覆盖。
+let wrongCloseDir = URL(fileURLWithPath: NSTemporaryDirectory())
+    .appendingPathComponent("lampyris-close21-\(UUID().uuidString)")
+try? FileManager.default.createDirectory(at: wrongCloseDir, withIntermediateDirectories: true)
+let wrongCloseProgress = wrongCloseDir.appendingPathComponent("practice.tsv")
+let wrongCloseReview = wrongCloseDir.appendingPathComponent("practice-review.tsv")
+PracticeWindow.shared.prepareForTesting(progressURL: wrongCloseProgress)
+PracticeWindow.shared.enterLessonForTesting()
+PracticeWindow.shared.lessonContinueForTesting()
+PracticeWindow.shared.lessonTypeForTesting("je")
+PracticeWindow.shared.lessonContinueForTesting()
+PracticeWindow.shared.lessonTypeForTesting("e")
+PracticeWindow.shared.lessonContinueForTesting()
+PracticeWindow.shared.lessonTypeForTesting("jf")
+let wrongCloseStore = PracticeReviewStore(url: wrongCloseReview)
+require(wrongCloseStore.rows.count == 1
+    && wrongCloseStore.row(promptID: "明", capability: "code2")?.result == "wrong"
+    && wrongCloseStore.row(promptID: "明", capability: "code2")?.stage == 0,
+        "有效首错立即写入且只写明 code2 wrong")
+PracticeWindow.shared.closeForTesting()
+let wrongCloseReloaded = PracticeReviewStore(url: wrongCloseReview)
+require(wrongCloseReloaded.rows.count == 1
+    && wrongCloseReloaded.row(promptID: "明", capability: "code2")?.result == "wrong",
+        "错答后关闭仍保留已写首错")
+try? FileManager.default.removeItem(at: wrongCloseDir)
 let lessonProgressURL = privateRoot.appendingPathComponent("practice.tsv")
 require(!FileManager.default.fileExists(atPath: lessonProgressURL.path), "首课不写专项进度文件")
 // 允许注入自定义题目与时钟。
@@ -1075,18 +1155,30 @@ require(PracticeWindow.shared.lessonAnswerHiddenForTesting, "示范不显示作�
 require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("示范"), "示范不计成绩")
 require(PracticeWindow.shared.lessonLayoutToWindowForTesting, "示范版式不越界")
 PracticeWindow.shared.lessonContinueForTesting()
-require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "进入明简码试答")
-require(!PracticeWindow.shared.lessonAnswerHiddenForTesting, "试答显示作答框")
+require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "进入跟练明")
+require(!PracticeWindow.shared.lessonAnswerHiddenForTesting, "跟练显示作答框")
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("JE"), "跟练题面给出 JE")
+require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty, "跟练前作答框为空")
+PracticeWindow.shared.lessonTypeForTesting("je")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("跟上了")
+    && !PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"), "照打只记跟上了")
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("JE"), "照打后讲解显示 JE")
+require(PracticeWindow.shared.lessonAnswerTextForTesting == "je", "照打停住保留答案等继续")
+PracticeWindow.shared.lessonContinueForTesting()
+// 穿插找键：月所在键，不计独答
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("月"), "进入月所在键")
+PracticeWindow.shared.lessonRevealForTesting()
+require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("键位 E"), "揭答显示月为 E")
+PracticeWindow.shared.lessonTypeForTesting("e")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("找到了"), "找键完成不称独立答对")
+PracticeWindow.shared.lessonContinueForTesting()
+// 撤提示独答：先 JF 失败，再 JE 重试
+require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "进入明独答回忆")
+require(!PracticeWindow.shared.lessonPromptTextForTesting.contains("JE"), "独答题面不泄露 JE")
 let unansweredAX = PracticeWindow.shared.lessonExplanationAXForTesting
 require(!unansweredAX.contains("JE") && !unansweredAX.contains("JEG") && !unansweredAX.contains("二级 JE"),
         "未作答时 AX 树不含答案（实际：\(unansweredAX)）")
-require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty, "未作答作答框为空")
-PracticeWindow.shared.lessonTypeForTesting("je")
-require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对"), "JE 独立答对")
-require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("JE"), "答对后讲解显示 JE")
-require(PracticeWindow.shared.lessonAnswerTextForTesting == "je", "答对停住保留答案等继续")
-PracticeWindow.shared.lessonContinueForTesting()
-// 第二项：先 JF 失败，再 JE 重试
+require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty, "独答前作答框为空")
 PracticeWindow.shared.lessonTypeForTesting("jf")
 require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("第一位对了"), "JF 给具体位置提示")
 require(PracticeWindow.shared.lessonAnswerTextForTesting.isEmpty, "错答清空作答框重试")
@@ -1094,36 +1186,15 @@ require(PracticeWindow.shared.lessonQuestionTextForTesting == "明", "错答停�
 PracticeWindow.shared.lessonTypeForTesting("je")
 require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("重试完成"), "重试完成标记")
 PracticeWindow.shared.lessonContinueForTesting()
-// 揭答后完成：月所在键
-require(PracticeWindow.shared.lessonPromptTextForTesting.contains("月"), "进入月所在键")
-PracticeWindow.shared.lessonRevealForTesting()
-require(PracticeWindow.shared.lessonExplanationAXForTesting.contains("键位 E"), "揭答显示月为 E")
-PracticeWindow.shared.lessonTypeForTesting("e")
-require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("看提示后完成"), "揭答后完成标记帮助")
+// 试打可跳过直到结束
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明」"), "进入试打明")
 PracticeWindow.shared.lessonContinueForTesting()
-// 试打占位可跳过，直到结束
-while PracticeWindow.shared.isLessonModeForTesting
-    && PracticeWindow.shared.lessonQuestionTextForTesting != "明"
-    || PracticeWindow.shared.lessonPromptTextForTesting.contains("试打") {
-    PracticeWindow.shared.lessonContinueForTesting()
-    if PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对") { break }
-    break
-}
-// 直接走完脚本中剩余试打步骤与结束
-for _ in 0..<4 where PracticeWindow.shared.isLessonModeForTesting {
-    if PracticeWindow.shared.lessonNavigationForTesting.last?.title == "跳过" {
-        PracticeWindow.shared.lessonContinueForTesting()
-    } else if PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项" {
-        break
-    } else {
-        break
-    }
-}
-if PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项" {
-    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对")
-        && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("有提示")
-        && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("跳过"), "结束结算文案")
-}
+require(PracticeWindow.shared.lessonPromptTextForTesting.contains("试打框输入「明天」"), "进入试打明天")
+PracticeWindow.shared.lessonContinueForTesting()
+require(PracticeWindow.shared.lessonNavigationForTesting.last?.title == "完成并回专项", "试打后结束")
+require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("独立答对")
+    && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("有提示")
+    && PracticeWindow.shared.lessonFeedbackTextForTesting.contains("跳过"), "结束结算文案")
 PracticeWindow.shared.exitLessonForTesting()
 require(!PracticeWindow.shared.isLessonModeForTesting, "返回专项")
 require(PracticeWindow.shared.questionForTesting == specialtyQuestionBefore, "短课返回恢复原题")
@@ -1177,11 +1248,10 @@ func walkToTrialMing() {
     PracticeWindow.shared.lessonContinueForTesting()
     PracticeWindow.shared.lessonTypeForTesting("je")
     PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
     PracticeWindow.shared.lessonTypeForTesting("jf")
     PracticeWindow.shared.lessonTypeForTesting("je")
-    PracticeWindow.shared.lessonContinueForTesting()
-    PracticeWindow.shared.lessonRevealForTesting()
-    PracticeWindow.shared.lessonTypeForTesting("e")
     PracticeWindow.shared.lessonContinueForTesting()
 }
 InHostTextInput.shared.resourceRootOverrideForTesting = hostResources
@@ -1486,9 +1556,14 @@ do {
     PracticeWindow.shared.enterLessonForTesting()
     PracticeWindow.shared.lessonContinueForTesting()
     PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("je")
     let lessonStore = PracticeReviewStore(url: lessonDir.appendingPathComponent("practice-review.tsv"))
     let lessonRow = lessonStore.row(promptID: "明", capability: "code2")
-    require(lessonRow?.result == "solo" && lessonRow?.stage == 1, "短课首答接入摘要")
+    require(lessonRow?.result == "solo" && lessonRow?.stage == 1, "短课独答首答接入摘要")
+    require(lessonStore.rows.count == 1, "跟练与找键不写摘要")
     PracticeWindow.shared.exitLessonForTesting()
     // 复习空态 + 恢复专项原题。
     let emptyDir = reviewRoot.appendingPathComponent("empty")
@@ -1961,10 +2036,14 @@ do {
     })
     l7Session?.start()
     require(l7Session?.currentStep?.kind == .trial, "L7 示范后进入整句试打")
-    if let target = l7Session?.currentStep?.target {
-        require(l7Session?.submit(target) == true, "L7 整句文字一致提交")
-    }
-    require(l7Session?.finish().soloCount == 1 && l7Finished == 1, "L7 整句结算一次")
+    let l7Target = l7Session?.currentStep?.target ?? ""
+    require(l7Session?.submit("明天上午有一个会议") == true
+        && l7Session?.currentStep?.kind == .trial, "L7 缺标点停在原题")
+    require(l7Session?.submit(l7Target) == true, "L7 整句文字一致提交")
+    let l7Settlement = l7Session?.finish()
+    require(l7Settlement?.outcomes.isEmpty == true && l7Settlement?.trials.count == 1
+        && l7Settlement?.trials[0].matches == true && l7Settlement?.trials[0].target == l7Target
+        && l7Finished == 1, "L7 整句试打按文字结果单独结算")
     // 选目标看文字；翻页、取消、改逐字、拼音兜底均有重试路线。
     let candidates = [
         PhraseTarget(text: "学习", code: "ipnu"),
@@ -2064,6 +2143,12 @@ do {
     for steps in lessons {
         let questions = steps.filter { $0.kind != .demo }
         require(!questions.isEmpty, "课程必须有作答步骤")
+        let quizSteps = questions.filter { $0.role == .quiz }
+        var quizKeys = Set<String>()
+        let expectedQuizzes = quizSteps.filter {
+            quizKeys.insert("\($0.target)\t\($0.capability)").inserted
+        }
+        let trialSteps = questions.filter { $0.kind == .trial || $0.role == .trial }
         for path in [FirstLessonSession.ItemResult.help, .wrong, .solo] {
             let session = FirstLessonSession(steps: steps, receiver: { _ in })!
             session.start()
@@ -2075,12 +2160,17 @@ do {
                     require(session.submit("!") && session.currentStep?.id == step.id,
                             "错答提前进位 \(step.id)")
                 }
-                require(session.submit(step.kind == .trial ? step.target : step.answer), "正确答案被拒 \(step.id)")
+                let isTrial = step.kind == .trial || step.role == .trial
+                require(session.submit(isTrial ? step.target : step.answer), "正确答案被拒 \(step.id)")
             }
             require(session.currentStep == nil, "无法结束课程")
-            let outcomes = session.finish().outcomes
-            require(outcomes.map(\.stepID) == questions.map(\.id) && outcomes.allSatisfy { $0.result == path },
+            let settlement = session.finish()
+            require(settlement.outcomes.map(\.stepID) == expectedQuizzes.map(\.id)
+                && settlement.outcomes.allSatisfy { $0.result == path },
                     "首答结算异常 \(questions[0].id)")
+            require(settlement.trials.map(\.stepID) == trialSteps.map(\.id)
+                && settlement.trials.allSatisfy { $0.matches && !$0.skipped },
+                    "试打文字结果异常 \(questions[0].id)")
         }
     }
 }

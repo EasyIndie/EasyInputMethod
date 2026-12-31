@@ -1068,6 +1068,11 @@ final class FirstLessonSession {
         case demo, quiz, choice, trial
     }
 
+    /// Stable teaching role: flow progress and quiz results are kept separate.
+    enum TeachingRole: String {
+        case demo, guided, reinforcement, quiz, trial
+    }
+
     struct Step {
         let id: String
         let kind: StepKind
@@ -1078,6 +1083,20 @@ final class FirstLessonSession {
         let fullCode: String?
         let shortCode: String?
         let roots: [(glyph: String, key: String)]
+
+        var role: TeachingRole {
+            switch (id, kind) {
+            case ("practice_ming_1", .quiz): return .guided
+            case ("key_month", .choice): return .reinforcement
+            default:
+                switch kind {
+                case .demo: return .demo
+                case .trial: return .trial
+                case .choice: return .reinforcement
+                case .quiz: return .quiz
+                }
+            }
+        }
     }
 
     enum ItemResult: String {
@@ -1087,13 +1106,34 @@ final class FirstLessonSession {
     struct ItemOutcome {
         let stepID: String
         let target: String
+        let capability: String
+        let role: TeachingRole
         let result: ItemResult
         let firstAttempt: String?
         let answer: String
     }
 
+    struct TrialOutcome {
+        let stepID: String
+        let target: String
+        let input: String
+        let matches: Bool
+        let firstMismatch: Int?
+        let skipped: Bool
+        let usedHelp: Bool
+    }
+
+    struct StepCompletion {
+        let stepID: String
+        let target: String
+        let capability: String
+        let role: TeachingRole
+        let skipped: Bool
+    }
+
     struct Settlement {
         let outcomes: [ItemOutcome]
+        let trials: [TrialOutcome]
         let startedAt: Int
         let finishedAt: Int
 
@@ -1103,7 +1143,11 @@ final class FirstLessonSession {
         var skipCount: Int { outcomes.filter { $0.result == .skip }.count }
 
         var summary: String {
-            "独立答对 \(soloCount)/\(outcomes.count) · 有提示 \(helpCount) · 重试/错题 \(wrongCount) · 跳过 \(skipCount)"
+            if outcomes.isEmpty, !trials.isEmpty {
+                let matched = trials.filter { $0.matches && !$0.skipped }.count
+                return "试打一致 \(matched)/\(trials.count) · 独立答对 0/0 · 有提示 0 · 重试/错题 0 · 跳过 0"
+            }
+            return "独立答对 \(soloCount)/\(outcomes.count) · 有提示 \(helpCount) · 重试/错题 \(wrongCount) · 跳过 \(skipCount)"
         }
     }
 
@@ -1130,8 +1174,11 @@ final class FirstLessonSession {
     private var index = 0
     private var reviewIndex: Int?
     private var finishedSettlement: Settlement?
-    private var outcomes: [String: ItemOutcome] = [:]
-    private var outcomeOrder: [String] = []
+    private var quizOutcomes: [String: ItemOutcome] = [:]
+    private var quizOutcomeOrder: [String] = []
+    private var completions: [String: StepCompletion] = [:]
+    private var completionOrder: [String] = []
+    private var trials: [TrialOutcome] = []
     private var firstAttempt: String?
     private var retrying = false
     private var wrongFirst = false
@@ -1161,7 +1208,16 @@ final class FirstLessonSession {
 
     var isReviewing: Bool { reviewIndex != nil }
     var isFinished: Bool { finishedSettlement != nil }
-    var outcomesInOrder: [ItemOutcome] { outcomeOrder.compactMap { outcomes[$0] } }
+    var outcomesInOrder: [ItemOutcome] { quizOutcomeOrder.compactMap { quizOutcomes[$0] } }
+    var trialsInOrder: [TrialOutcome] { trials }
+    var completedCount: Int { completionOrder.count }
+
+    func completion(for stepID: String) -> StepCompletion? { completions[stepID] }
+
+    func outcome(for stepID: String) -> ItemOutcome? {
+        guard let step = steps.first(where: { $0.id == stepID }) else { return nil }
+        return quizOutcomes[quizKey(target: step.target, capability: step.capability)]
+    }
 
     /// 开始课程：记录起始时钟，展示开头示范步（若存在）。
     func start() {
@@ -1204,16 +1260,16 @@ final class FirstLessonSession {
     @discardableResult
     func submit(_ input: String) -> Bool {
         guard let step = currentStep, step.kind != .demo else { return false }
-        if step.kind == .trial {
+        if step.kind == .trial || step.role == .trial {
             let judged = PassageBank.judge(target: step.target, typed: input)
             let matches = judged.isExact && judged.total > 0
             receiver(.trial(stepID: step.id, target: step.target, input: input,
                             matches: matches, firstMismatch: matches ? nil : judged.firstMismatch))
             if matches {
-                let result: ItemResult = wrongFirst || trialMismatch
-                    ? .wrong
-                    : ((hintLevel > 0 || revealed) ? .help : .solo)
-                complete(step, result: result)
+                trials.append(TrialOutcome(stepID: step.id, target: step.target, input: input,
+                                           matches: true, firstMismatch: nil, skipped: false,
+                                           usedHelp: hintLevel > 0 || revealed))
+                complete(step, skipped: false)
             } else {
                 if firstAttempt == nil { firstAttempt = input }
                 trialMismatch = true
@@ -1225,9 +1281,17 @@ final class FirstLessonSession {
         let correct = normalized == step.answer.lowercased()
         if !retrying {
             firstAttempt = input
+            if step.role == .quiz {
+                if correct {
+                    settleQuiz(step, result: (hintLevel > 0 || revealed) ? .help : .solo,
+                               firstAttempt: input)
+                } else {
+                    settleQuiz(step, result: .wrong, firstAttempt: input)
+                }
+            }
             receiver(.firstAttempt(stepID: step.id, input: input, correct: correct))
             if correct {
-                complete(step, result: (hintLevel > 0 || revealed) ? .help : .solo)
+                complete(step, skipped: false)
             } else {
                 wrongFirst = true
                 retrying = true
@@ -1238,10 +1302,7 @@ final class FirstLessonSession {
         } else {
             receiver(.retried(stepID: step.id, input: input, correct: correct))
             if correct {
-                let result: ItemResult = wrongFirst
-                    ? .wrong
-                    : ((hintLevel > 0 || revealed) ? .help : .solo)
-                complete(step, result: result)
+                complete(step, skipped: false)
             } else {
                 hintLevel += 1
                 receiver(.hinted(stepID: step.id, level: hintLevel,
@@ -1251,11 +1312,18 @@ final class FirstLessonSession {
         return true
     }
 
-    /// 跳过当前项（标记 skip，稍后可复习，不写专项进度）。
+    /// 跳过当前项（未答测验记 skip；已有首错保留 wrong；不写专项进度）。
     @discardableResult
     func skip() -> Bool {
         guard let step = currentStep, step.kind != .demo else { return false }
-        complete(step, result: .skip, firstAttempt: nil)
+        if step.kind == .trial || step.role == .trial {
+            trials.append(TrialOutcome(stepID: step.id, target: step.target, input: "",
+                                       matches: false, firstMismatch: nil, skipped: true,
+                                       usedHelp: hintLevel > 0 || revealed))
+        } else if step.role == .quiz {
+            settleQuiz(step, result: .skip, firstAttempt: nil)
+        }
+        complete(step, skipped: true)
         receiver(.skipped(stepID: step.id))
         return true
     }
@@ -1268,9 +1336,10 @@ final class FirstLessonSession {
         if finishedSettlement != nil { candidate = index - 1 }
         while candidate >= 0 {
             let id = steps[candidate].id
-            if let outcome = outcomes[id] {
+            if let completion = completions[id] {
                 reviewIndex = candidate
-                receiver(.reviewed(stepID: id, result: outcome.result))
+                let result = outcome(for: id)?.result ?? (completion.skipped ? .skip : nil)
+                receiver(.reviewed(stepID: id, result: result))
                 return true
             }
             candidate -= 1
@@ -1295,20 +1364,37 @@ final class FirstLessonSession {
             startedAt = now()
         }
         reviewIndex = nil
-        let settlement = Settlement(outcomes: outcomesInOrder,
+        let settlement = Settlement(outcomes: outcomesInOrder, trials: trials,
                                     startedAt: startedAt, finishedAt: now())
         finishedSettlement = settlement
         receiver(.finished(settlement))
         return settlement
     }
 
-    private func complete(_ step: Step, result: ItemResult,
-                          firstAttempt explicitAttempt: String? = nil) {
-        let outcome = ItemOutcome(stepID: step.id, target: step.target, result: result,
+    private func quizKey(target: String, capability: String) -> String {
+        "\(target)\t\(capability)"
+    }
+
+    /// Only a quiz step can settle once per target and capability in the same group.
+    private func settleQuiz(_ step: Step, result: ItemResult, firstAttempt explicitAttempt: String?) {
+        guard step.role == .quiz else { return }
+        let key = quizKey(target: step.target, capability: step.capability)
+        guard quizOutcomes[key] == nil else { return }
+        let outcome = ItemOutcome(stepID: step.id, target: step.target,
+                                  capability: step.capability, role: step.role,
+                                  result: result,
                                   firstAttempt: explicitAttempt ?? firstAttempt,
                                   answer: step.answer)
-        outcomes[step.id] = outcome
-        outcomeOrder.append(step.id)
+        quizOutcomes[key] = outcome
+        quizOutcomeOrder.append(key)
+    }
+
+    private func complete(_ step: Step, skipped: Bool) {
+        let completion = StepCompletion(stepID: step.id, target: step.target,
+                                        capability: step.capability, role: step.role,
+                                        skipped: skipped)
+        completions[step.id] = completion
+        completionOrder.append(step.id)
         index += 1
         self.firstAttempt = nil
         retrying = false

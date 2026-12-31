@@ -539,10 +539,10 @@ url = "https://github.com/EasyIndie/EasyInputMethod/blob/main/data/lessons/first
 upstream = "EasyIndie/EasyInputMethod contributors"
 license = "CC-BY-SA-4.0"
 risk = "low"
-sha256 = "662ed43051e90290be05f60e1a908329529d64b31ded64f35aacefebea7da1e8"
+sha256 = "0036c12a6a641fe03a8b2171c8a824020ef74ad6621779a6191a581e3effa40e"
 used_for = ["m2-first-lesson-orchestration"]
 added_at = "2026-12-30"
-notes = "T-LOOP-08/ADR-478：只引用明/日/月/天/明天，id/kind/ref/capability/prompt；答案由 B0、键位布局与核心词表现场解析，不在数据中硬编码；原专项题库与进度不受影响"
+notes = "T-LOOP-08/21/ADR-478/495：只引用明/日/月/天/明天，id/kind/ref/capability/prompt；顺序为示范→照打→找月→独答→试打，照打题面给出 JE、独答题面不给出；答案由 B0、键位布局与核心词表现场解析，不在数据中硬编码；原专项题库与进度不受影响"
 
 [[source]]
 id = "D30"

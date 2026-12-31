@@ -1835,11 +1835,10 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func syncLessonOutcomesToReview() {
         guard let session = lessonSession else { return }
-        for outcome in session.outcomesInOrder where !lessonReviewSettled.contains(outcome.stepID) {
-            guard let step = lessonStepsByID[outcome.stepID] else { continue }
-            lessonReviewSettled.insert(outcome.stepID)
+        for outcome in session.outcomesInOrder where outcome.role == .quiz
+            && !lessonReviewSettled.contains(outcome.stepID) {
             let capability: String
-            switch step.capability {
+            switch outcome.capability {
             case "short1", "code1": capability = "code1"
             case "short2", "code2": capability = "code2"
             case "short3", "code3": capability = "code3"
@@ -1851,9 +1850,10 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             case "roots": continue
             default: continue
             }
-            let existing = reviewStore.row(promptID: step.target, capability: capability)
+            lessonReviewSettled.insert(outcome.stepID)
+            let existing = reviewStore.row(promptID: outcome.target, capability: capability)
             let row = PracticeReviewPlanner.settle(
-                existing: existing, promptID: step.target, capability: capability,
+                existing: existing, promptID: outcome.target, capability: capability,
                 outcome: outcome.result.rawValue, now: Int(Date().timeIntervalSince1970))
             do { try reviewStore.record(row) } catch {
                 lessonFeedback = "这次进度未保存；请检查练习数据目录后重试。"
@@ -1932,21 +1932,33 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                  code: hint?.code ?? step.fullCode ?? "",
                                  short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
                                  target: lessonAnswerTarget(step), revealsAnswer: true)
-                let outcome = session.outcomesInOrder.last(where: { $0.stepID == step.id })
+                let outcome = session.outcome(for: step.id)
+                let completion = session.completion(for: step.id)
                 let resultText: String
-                switch outcome?.result {
-                case .solo: resultText = "独立答对"
-                case .help: resultText = "看提示后完成"
-                case .wrong: resultText = "重试完成"
-                case .skip: resultText = "已跳过"
-                case nil: resultText = "完成"
+                switch step.role {
+                case .guided:
+                    resultText = completion?.skipped == true ? "已跳过" : "跟上了"
+                case .reinforcement:
+                    resultText = completion?.skipped == true ? "已跳过" : "找到了"
+                case .quiz:
+                    switch outcome?.result {
+                    case .solo: resultText = "独立答对"
+                    case .help: resultText = "看提示后完成"
+                    case .wrong: resultText = "重试完成"
+                    case .skip: resultText = "已跳过"
+                    case nil: resultText = "完成"
+                    }
+                case .trial:
+                    resultText = lessonTrialMessage.isEmpty ? "完成" : lessonTrialMessage
+                case .demo:
+                    resultText = "完成"
                 }
                 feedbackLabel.stringValue = "\(resultText)。空格或继续下一项。"
             }
             revealButton.isHidden = true
             forwardButton.title = "继续"
             forwardButton.isEnabled = true
-            goalLabel.stringValue = "短课 · 已答 \(session.outcomesInOrder.count)/\(max(lessonTotalSteps, 1))"
+            goalLabel.stringValue = "短课 · 已答 \(session.completedCount)/\(max(lessonTotalSteps, 1))"
             progressLabel.stringValue = "不记入专项进度，可随时回专项"
             relayout()
             return
@@ -2007,7 +2019,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             }
             feedbackLabel.stringValue = lessonFeedback.isEmpty ? "看题面作答；答对会停住等你继续。" : lessonFeedback
             backButton.isEnabled = true
-            goalLabel.stringValue = "短课 · 第 \(session.outcomesInOrder.count + 1) 项 / \(max(lessonTotalSteps, 1))"
+            goalLabel.stringValue = "短课 · 第 \(session.completedCount + 1) 项 / \(max(lessonTotalSteps, 1))"
             progressLabel.stringValue = "专项进度与解锁保持不变"
             relayout()
             return

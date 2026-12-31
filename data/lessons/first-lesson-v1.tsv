@@ -1,9 +1,10 @@
 # 萤火虫 M2 首课「明天」编排 v1（项目自编，CC-BY-SA-4.0，ADR-478）
 # 只引用 明 / 日 / 月 / 天 / 明天；答案从随包 B0、键位布局和核心词表现场解析，不在这里硬编码。
+# 顺序：示范 → 照打 → 穿插找键 → 撤提示独答 → 试打。只有独答（practice_ming_2）进入测验结算。
 # id	kind	ref	capability	prompt
 demo_ming	demo	明	roots	先看「明」的左边和右边：日在 J，月在 E；按一个亮一个，初次照打不计成绩。
-practice_ming_1	quiz	明	short2	现在练二级简码：先带着打 JE，再盖住键位自己打。
-practice_ming_2	quiz	明	short2	只留「明」，打出它的二级简码；打错会告诉你缺在哪一位。
+practice_ming_1	quiz	明	short2	跟着打「明」的二级简码 JE：先按 J，再按 E；照打不计成绩。
 key_month	choice	月	root_key	月在哪个键？
+practice_ming_2	quiz	明	short2	盖住键位，打出「明」的二级简码；打错会告诉你缺在哪一位。
 trial_ming	trial	明	short2	在试打框输入「明」，看清候选再确认。
 trial_mingtian	trial	明天	word	在试打框输入「明天」，可以分开打，想不起「天」可用拼音兜底。
