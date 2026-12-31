@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>萤火虫 · 教学交互复审</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f4f6;--panel:#fff;--ink:#1a2028;--muted:#505963;--line:#b6bec6;--action:#165b9d;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#17191d;--panel:#24272e;--ink:#f5f6fa;--muted:#c0c7d3;--line:#747e89;--action:#a3ceff;--on:#122339}}
+*{box-sizing:border-box}body{margin:auto;padding:clamp(12px,4vw,44px);max-width:850px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui}nav,footer,.row{display:flex;gap:10px;flex-wrap:wrap}main{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,4vw,40px)}h1{font-size:23px;margin:8px 0}p,small{color:var(--muted)}button,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);padding:7px 15px;border-radius:9px;max-width:100%}button{cursor:pointer}button:hover{border-color:var(--action)}button:focus-visible,input:focus-visible{outline:3px solid var(--action);outline-offset:3px}.primary,[aria-current=true]{color:var(--on);background:var(--action);border-color:var(--action)}.glyph{text-align:center;font:bold 78px/1.5 system-ui}.row{justify-content:center;margin:20px auto}.row button{font-size:29px;min-width:56px}#msg{min-height:3em;color:var(--action);font-weight:600}footer{border-top:1px solid var(--line);padding-top:18px}input{width:10em;text-align:center;letter-spacing:4px}button:disabled{cursor:default;opacity:.55}@media(prefers-contrast:more){*{--muted:var(--ink);--line:var(--ink)}}
+</style>
+<header><strong>萤火虫　/　教学交互复审</strong><p>离线内容稿 · 任选一段体验。切换会重置本轮，不保存输入。</p></header>
+<nav aria-label="场景"><button onclick="go(0)">首课 · 明</button><button onclick="go(1)">课程 · 拆根</button><button onclick="go(2)">复习 · 休</button><button onclick="go(3)">试打 · 明天</button></nav>
+<main><small id="stage"></small><h1 id="title" tabindex="-1"></h1><div id="body"></div><div id="msg" role="status"></div><footer id="actions"></footer></main>
+<small>仅演示选定路径。复习时间和试打来源为模拟值，未接入输入引擎、进度文件或系统旁白。</small>
+<script>
+const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t
+let route,roots=[],bad=false,help=false
+function btn(label,fn,primary=false,parent='actions'){
+ const b=document.createElement('button');b.textContent=label;b.onclick=fn;if(primary)b.className='primary';$(parent).append(b);return b
+}
+function page(stage,title,html){
+ $('stage').closest('main').onkeydown=null;$('stage').textContent=stage;$('title').textContent=title;$('body').innerHTML=html;$('actions').replaceChildren();say('');$('title').focus()
+}
+function go(n){
+ route=n;bad=help=false;document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-current',String(i===n)))
+ if(!n){page('首课　·　示范','明，左边是日，右边是月','<div class="glyph">明</div><div class="row">日　J　　 月　E</div><p>把两个键连起来，JE 就能打出明。</p>');btn('跟着打',()=>code(0),true)}
+ if(n===1){page('课程　/　L3 自己拆　·　目录节选','先看顺序，再找键','<p>任选一组。每组都能单独练习。</p>');btn('第 1 组　休 · 左右',()=>demo(0),true);btn('第 2 组　林 · 重复根',()=>demo(1))}
+ if(n===2)split(0)
+ if(n===3)trial()
+}
+function code(i){
+ page(['跟练 · 不计分','找键 · 巩固','独立尝试 · 两键'][i],['照着按 J、E','月在哪个键？','明的二级简码是什么？'][i],'<div class="glyph">'+(i===1?'月':'明')+'</div><div class="row"><input aria-labelledby="title" autocomplete="off" spellcheck="false" id="entry"></div>')
+ const e=$('entry'),ans=i===1?'E':'JE';e.maxLength=ans.length;e.focus()
+ e.oninput=()=>{let v=e.value.toUpperCase();if(v.length!==ans.length)return
+ if(v!==ans){if(i===2)bad=true;e.value='';say(i===1?'再想想月在哪个键。':v[0]==='J'?'第一位对了。右边是月，再输两键。':'左边是日，先找日所在的键。');return}
+ e.readOnly=true;$('actions').replaceChildren();say(i<2?'跟上了，这一步只做巩固。':bad?'重试完成。下组再练明。':help?'看提示后完成。':'这次自己打出了明。')
+ btn(i===2?'试打明天':'继续',()=>i===2?go(3):code(i+1),true).focus()}
+ if(i)btn('看键位',()=>{help=true;say(i===1?'月在 E 键。':'日在 J，月在 E。');e.focus()})
+ btn('跳过',()=>i===2?go(3):code(i+1))
+}
+function demo(i){
+ page('L3　·　示范',i?'章，先看上部，再往下拆':'明，从左向右拆','<div class="glyph">'+(i?'章':'明')+'</div><p>'+(i?'先选立，再选早。下一题换成左右结构。':'先选日，再选月。下一题也从左边开始。')+'</p>')
+ btn('自己拆',()=>split(i),true);btn('回目录',()=>go(1))
+}
+function split(i){
+ roots=[];bad=help=false;const glyph=i?'林':'休',pool=i?['木','日','木','口']:['木','日','亻','口'],answer=i?'木木':'亻木'
+ page(route===2?'复习　·　上次拆错了，先不看提示':'L3 自己拆　·　第 '+(i+1)+' 组','按书写顺序选两个字根','<div class="glyph">'+glyph+'</div><div class="row" id="slots" aria-live="polite"></div><div class="row" id="pool"></div><small>方向键移动，空格选择，删除键撤销。填满后按回车核对。</small>')
+ const list=pool.map((r,j)=>{let b=btn(r,()=>{if(roots.length<2){roots.push(j);paint();if(roots.length===2)check.focus();else move(j,1)}},false,'pool');b.setAttribute('aria-label',r+'，选项'+(j+1));b.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();move(j,e.key==='ArrowRight'?1:-1)}};return b})
+ function move(j,d){for(let k=1;k<=4;k++){const b=list[(j+d*k+4)%4];if(!b.disabled){b.focus();break}}}
+ function paint(){list.forEach((b,j)=>b.disabled=roots.includes(j)||roots.length===2);$('slots').textContent=[0,1].map(k=>pool[roots[k]]||'＿').join('　');check.disabled=roots.length!==2;undo.disabled=!roots.length}
+ const check=btn('核对',()=>{let v=roots.map(j=>pool[j]).join('')
+ if(v!==answer){bad=true;say((v[0]===answer[0]?'第二个根再想想。':'先看左边。')+(i?'两边的根相同。':'左边表示人，右边是一棵树。')+' 请重新选择。');roots=[];paint();list[0].focus();return}
+ page('本组结束',bad?'重试完成':help?'有提示完成':'独立答对','<div class="glyph">'+glyph+'</div><p>'+answer.split('').join(' → ')+'。'+(bad||help?'下一组再练这个拆法。':route===2?'明天再练这个拆法。':'回去写字时试试这个字。')+'</p>')
+ if(!i&&route===1)btn('下一组 · 林',()=>demo(1),true)
+ btn('回目录',()=>go(1));btn('回去写字',done)
+ },true)
+ const undo=btn('撤销',()=>{const j=roots.pop();paint();list[j].focus()})
+ $('pool').closest('main').onkeydown=e=>{if($('pool')&&e.key==='Backspace'){e.preventDefault();undo.click()}}
+ btn('看提示',()=>{help=true;say(i?'左右两个根相同。':'先看左边的单人旁。')});btn('跳过',()=>route===2?done():go(1));paint();list[0].focus()
+}
+function trial(){
+ page('试打　·　只核对文字','把「明天」打出来','<p>以下按钮模拟不同输入过程。想不起码时可以先写完。</p>')
+ for(const [label,result] of [['逐字五笔','文字一致。'],['拼音明 + 五笔天','文字一致。用过拼音兜底。'],['粘贴明 + 五笔天','文字一致。含粘贴内容。'],['输入明大','第二个字不一致。再试一次。']])btn(label,()=>say(result+' 编码测验结果不变。'))
+ btn('回去写字',done,true)
+}
+function done(){page('演示结束','回到原来的文稿','<p>实际产品应归还焦点，不自动写入文字。</p>');btn('再看一次',()=>go(route))}
+go(0)
+</script></html>

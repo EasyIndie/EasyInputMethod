@@ -1,5 +1,6 @@
 ## 0. 元信息
 
+- 2026-12-31 / Codex · [教学交互复审](docs/M2教学交互复审.md)完成，ADR-490 待确认，未改产品。
 - 2026-12-31 / Codex · 固定 dev · M1 已结项，M2 工程验收未通过。T-LOOP-19 真人试点独立后续推进（ADR-489）。M3/M4 未启动。
 - **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，新版站点回读 v1.6.6，构建 63，DMG 18.2 MB。
 - 证据见 [M2 工程验收](benchmark/m2-acceptance.md)。A–E 批记录已合入 main 至 #445。自动化回归通过不代表用户可走完整课程。
@@ -9,7 +10,7 @@
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2026-12-31） | 1.6.6 / 63，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f` | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11，词库 1126 行 `a1a95bdb8d40`，practice `620d25a0adb0`，输入源 `cn.jokerhub.inputmethod.Lampyris.default` | 本轮已还原，见 `benchmark/out/m1.sfnnXo` 的 before/after |
+| **air**（arm64 / macOS 27.2.1，2026-12-31） | 1.6.6 / 63，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f` | config `58083b8620c4`，mixed / chinese / half / simplified，显式 hotkey 11，词库 1126 行 `11828658a7a4`（本次只读快照），practice `620d25a0adb0`，输入源 `cn.jokerhub.inputmethod.Lampyris.default` | 本轮已还原，见 `benchmark/out/m1.sfnnXo` 的 before/after |
 | 第三候选 `029e05b` | Acceptance `52754907130`，ZIP `1b884d487e89b2731af46f6cba1069ddb1781071f61a8e1e159b05587977db67`，执行 `55c93b3b89d9c956d39071236bd10dbfed220b2c40f6f00424045d5b85cb89de`，包在 `benchmark/out/acceptance-52754907130/extracted/Lampyris-1.6.6-universal/Lampyris.app`；每轮结束已恢复 1.6.6 | 未安装 | |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
 
@@ -116,7 +117,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 4. 下一步
 
-- 先按 [T-LOOP-18](docs/tasks/T-LOOP-18.md) 与验收报告逐项修复，涉及交互设计需按用户约定提示切换 GPT，重跑窗口证据和新签名包。真人试点另行安排。
+- 确认 ADR-490 后按复审 §5 顺序实施。先按 [T-LOOP-18](docs/tasks/T-LOOP-18.md) 与验收报告逐项修复，涉及交互设计需按用户约定提示切换 GPT，重跑窗口证据和新签名包。真人试点另行安排。
 - 已装 1.6.6，规划时输入源 ABC，保持接手时实况；候选包只保留在 `benchmark/out/acceptance-52754907130/`，未安装。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
@@ -142,6 +143,8 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 - 只用自建文档与自有会话；失败即停并保留证据。
 
 ## 9. 会话日志（最近）
+
+- 2026-12-31 / Codex：以 4611cca 复审 M2，新增 ADR-490 提案与离线交互稿。发现复习过滤三类能力和跟练误计风险。未换包、未做真人试点，T-LOOP-18 仍未通过。
 
 - 2026-12-31 / Codex：ADR-489。修复 TextEdit 窗口保护，签名候选 33/33，441 次合成会话通过。窗口与旁白实测发现四项失败，已同步证据，恢复原包及数据，真人试点独立保留。
 
