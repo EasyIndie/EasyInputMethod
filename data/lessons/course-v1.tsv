@@ -4,55 +4,55 @@
 # 覆盖：L1 键 25/25；L2 一级简码 25/25；L4 识别码格 15/15；L5 键名字 25/25；成字字根 74；L6 词 4 组；L7 句/片段 2 组；组数 151
 # gap L5 multi-roots B0 仅存至多 4 根实例，超过四根取码无已核验例字；保留缺口不猜
 L1	l1-key-G	demo	demo	王	root_key	先看键名「王」在 G 键；记住键名字形。
-L1	l1-key-G	quiz	quiz	戋	root_key	换一个同键字根「戋」，它在哪个键？
+L1	l1-key-G	quiz	quiz	戋	root_key	「戋」在哪个键？
 L1	l1-key-F	demo	demo	土	root_key	先看键名「土」在 F 键；记住键名字形。
-L1	l1-key-F	quiz	quiz	士	root_key	换一个同键字根「士」，它在哪个键？
+L1	l1-key-F	quiz	quiz	士	root_key	「士」在哪个键？
 L1	l1-key-D	demo	demo	大	root_key	先看键名「大」在 D 键；记住键名字形。
-L1	l1-key-D	quiz	quiz	犬	root_key	换一个同键字根「犬」，它在哪个键？
+L1	l1-key-D	quiz	quiz	犬	root_key	「犬」在哪个键？
 L1	l1-key-S	demo	demo	木	root_key	先看键名「木」在 S 键；记住键名字形。
-L1	l1-key-S	quiz	quiz	丁	root_key	换一个同键字根「丁」，它在哪个键？
+L1	l1-key-S	quiz	quiz	丁	root_key	「丁」在哪个键？
 L1	l1-key-A	demo	demo	工	root_key	先看键名「工」在 A 键；记住键名字形。
-L1	l1-key-A	quiz	quiz	戈	root_key	换一个同键字根「戈」，它在哪个键？
+L1	l1-key-A	quiz	quiz	戈	root_key	「戈」在哪个键？
 L1	l1-key-H	demo	demo	目	root_key	先看键名「目」在 H 键；记住键名字形。
-L1	l1-key-H	quiz	quiz	具	root_key	换一个同键字根「具」，它在哪个键？
+L1	l1-key-H	quiz	quiz	具	root_key	「具」在哪个键？
 L1	l1-key-J	demo	demo	日	root_key	先看键名「日」在 J 键；记住键名字形。
-L1	l1-key-J	quiz	quiz	早	root_key	换一个同键字根「早」，它在哪个键？
+L1	l1-key-J	quiz	quiz	早	root_key	「早」在哪个键？
 L1	l1-key-K	demo	demo	口	root_key	先看键名「口」在 K 键；记住键名字形。
-L1	l1-key-K	quiz	quiz	川	root_key	换一个同键字根「川」，它在哪个键？
+L1	l1-key-K	quiz	quiz	川	root_key	「川」在哪个键？
 L1	l1-key-L	demo	demo	田	root_key	先看键名「田」在 L 键；记住键名字形。
-L1	l1-key-L	quiz	quiz	甲	root_key	换一个同键字根「甲」，它在哪个键？
+L1	l1-key-L	quiz	quiz	甲	root_key	「甲」在哪个键？
 L1	l1-key-M	demo	demo	山	root_key	先看键名「山」在 M 键；记住键名字形。
-L1	l1-key-M	quiz	quiz	由	root_key	换一个同键字根「由」，它在哪个键？
+L1	l1-key-M	quiz	quiz	由	root_key	「由」在哪个键？
 L1	l1-key-T	demo	demo	禾	root_key	先看键名「禾」在 T 键；记住键名字形。
-L1	l1-key-T	quiz	quiz	竹	root_key	换一个同键字根「竹」，它在哪个键？
+L1	l1-key-T	quiz	quiz	竹	root_key	「竹」在哪个键？
 L1	l1-key-R	demo	demo	白	root_key	先看键名「白」在 R 键；记住键名字形。
-L1	l1-key-R	quiz	quiz	手	root_key	换一个同键字根「手」，它在哪个键？
+L1	l1-key-R	quiz	quiz	手	root_key	「手」在哪个键？
 L1	l1-key-E	demo	demo	月	root_key	先看键名「月」在 E 键；记住键名字形。
-L1	l1-key-E	quiz	quiz	彡	root_key	换一个同键字根「彡」，它在哪个键？
+L1	l1-key-E	quiz	quiz	彡	root_key	「彡」在哪个键？
 L1	l1-key-W	demo	demo	人	root_key	先看键名「人」在 W 键；记住键名字形。
-L1	l1-key-W	quiz	quiz	八	root_key	换一个同键字根「八」，它在哪个键？
+L1	l1-key-W	quiz	quiz	八	root_key	「八」在哪个键？
 L1	l1-key-Q	demo	demo	金	root_key	先看键名「金」在 Q 键；记住键名字形。
-L1	l1-key-Q	quiz	quiz	儿	root_key	换一个同键字根「儿」，它在哪个键？
+L1	l1-key-Q	quiz	quiz	儿	root_key	「儿」在哪个键？
 L1	l1-key-Y	demo	demo	言	root_key	先看键名「言」在 Y 键；记住键名字形。
-L1	l1-key-Y	quiz	quiz	文	root_key	换一个同键字根「文」，它在哪个键？
+L1	l1-key-Y	quiz	quiz	文	root_key	「文」在哪个键？
 L1	l1-key-U	demo	demo	立	root_key	先看键名「立」在 U 键；记住键名字形。
-L1	l1-key-U	quiz	quiz	辛	root_key	换一个同键字根「辛」，它在哪个键？
+L1	l1-key-U	quiz	quiz	辛	root_key	「辛」在哪个键？
 L1	l1-key-I	demo	demo	水	root_key	先看键名「水」在 I 键；记住键名字形。
-L1	l1-key-I	quiz	quiz	小	root_key	换一个同键字根「小」，它在哪个键？
+L1	l1-key-I	quiz	quiz	小	root_key	「小」在哪个键？
 L1	l1-key-O	demo	demo	火	root_key	先看键名「火」在 O 键；记住键名字形。
-L1	l1-key-O	quiz	quiz	业	root_key	换一个同键字根「业」，它在哪个键？
+L1	l1-key-O	quiz	quiz	业	root_key	「业」在哪个键？
 L1	l1-key-P	demo	demo	之	root_key	先看键名「之」在 P 键；记住键名字形。
-L1	l1-key-P	quiz	quiz	礻	root_key	换一个同键字根「礻」，它在哪个键？
+L1	l1-key-P	quiz	quiz	礻	root_key	「礻」在哪个键？
 L1	l1-key-N	demo	demo	已	root_key	先看键名「已」在 N 键；记住键名字形。
-L1	l1-key-N	quiz	quiz	巳	root_key	换一个同键字根「巳」，它在哪个键？
+L1	l1-key-N	quiz	quiz	巳	root_key	「巳」在哪个键？
 L1	l1-key-B	demo	demo	子	root_key	先看键名「子」在 B 键；记住键名字形。
-L1	l1-key-B	quiz	quiz	耳	root_key	换一个同键字根「耳」，它在哪个键？
+L1	l1-key-B	quiz	quiz	耳	root_key	「耳」在哪个键？
 L1	l1-key-V	demo	demo	女	root_key	先看键名「女」在 V 键；记住键名字形。
-L1	l1-key-V	quiz	quiz	刀	root_key	换一个同键字根「刀」，它在哪个键？
+L1	l1-key-V	quiz	quiz	刀	root_key	「刀」在哪个键？
 L1	l1-key-C	demo	demo	又	root_key	先看键名「又」在 C 键；记住键名字形。
-L1	l1-key-C	quiz	quiz	巴	root_key	换一个同键字根「巴」，它在哪个键？
+L1	l1-key-C	quiz	quiz	巴	root_key	「巴」在哪个键？
 L1	l1-key-X	demo	demo	纟	root_key	先看键名「纟」在 X 键；记住键名字形。
-L1	l1-key-X	quiz	quiz	母	root_key	换一个同键字根「母」，它在哪个键？
+L1	l1-key-X	quiz	quiz	母	root_key	「母」在哪个键？
 L1	l1-contrast	demo	demo	口	root_key	口在 K 键：嘴巴的字根。
 L1	l1-contrast	quiz	quiz	囗	root_key	囗是包围外框，它在哪个键？
 L2	l2-short1-G	demo	demo	一	code1	看「一」，一级简码在 G 键。
@@ -122,37 +122,37 @@ L3	l3-split-7	quiz	quiz	中	split	换成「中」，先自己拆根再核对。
 L3	l3-split-8	demo	demo	你	split	先看「你」的有序根实例；按书写顺序拆根。
 L3	l3-split-8	quiz	quiz	说	split	换成「说」，先自己拆根再核对。
 L4	l4-rec-横-左右	demo	demo	但	recognition	看「但」，末笔横、左右结构，识别码是什么字母？
-L4	l4-rec-横-左右	quiz	quiz	好	recognition	换一个同格字「好」，判断末笔与结构。
+L4	l4-rec-横-左右	quiz	quiz	好	recognition	「好」，判断末笔与结构。
 L4	l4-rec-横-上下	demo	demo	看	recognition	看「看」，末笔横、上下结构，识别码是什么字母？
-L4	l4-rec-横-上下	quiz	quiz	高	recognition	换一个同格字「高」，判断末笔与结构。
+L4	l4-rec-横-上下	quiz	quiz	高	recognition	「高」，判断末笔与结构。
 L4	l4-rec-横-杂合	demo	demo	在	recognition	看「在」，末笔横、杂合结构，识别码是什么字母？
-L4	l4-rec-横-杂合	quiz	quiz	后	recognition	换一个同格字「后」，判断末笔与结构。
+L4	l4-rec-横-杂合	quiz	quiz	后	recognition	「后」，判断末笔与结构。
 L4	l4-rec-竖-左右	demo	demo	所	recognition	看「所」，末笔竖、左右结构，识别码是什么字母？
-L4	l4-rec-竖-左右	quiz	quiz	却	recognition	换一个同格字「却」，判断末笔与结构。
+L4	l4-rec-竖-左右	quiz	quiz	却	recognition	「却」，判断末笔与结构。
 L4	l4-rec-竖-上下	demo	demo	而	recognition	看「而」，末笔竖、上下结构，识别码是什么字母？
-L4	l4-rec-竖-上下	quiz	quiz	个	recognition	换一个同格字「个」，判断末笔与结构。
+L4	l4-rec-竖-上下	quiz	quiz	个	recognition	「个」，判断末笔与结构。
 L4	l4-rec-竖-杂合	demo	demo	年	recognition	看「年」，末笔竖、杂合结构，识别码是什么字母？
-L4	l4-rec-竖-杂合	quiz	quiz	中	recognition	换一个同格字「中」，判断末笔与结构。
+L4	l4-rec-竖-杂合	quiz	quiz	中	recognition	「中」，判断末笔与结构。
 L4	l4-rec-撇-左右	demo	demo	我	recognition	看「我」，末笔撇、左右结构，识别码是什么字母？
-L4	l4-rec-撇-左右	quiz	quiz	成	recognition	换一个同格字「成」，判断末笔与结构。
+L4	l4-rec-撇-左右	quiz	quiz	成	recognition	「成」，判断末笔与结构。
 L4	l4-rec-撇-上下	demo	demo	少	recognition	看「少」，末笔撇、上下结构，识别码是什么字母？
-L4	l4-rec-撇-上下	quiz	quiz	声	recognition	换一个同格字「声」，判断末笔与结构。
+L4	l4-rec-撇-上下	quiz	quiz	声	recognition	「声」，判断末笔与结构。
 L4	l4-rec-撇-杂合	demo	demo	才	recognition	看「才」，末笔撇、杂合结构，识别码是什么字母？
-L4	l4-rec-撇-杂合	quiz	quiz	跟	recognition	换一个同格字「跟」，判断末笔与结构。
+L4	l4-rec-撇-杂合	quiz	quiz	跟	recognition	「跟」，判断末笔与结构。
 L4	l4-rec-捺-左右	demo	demo	的	recognition	看「的」，末笔捺、左右结构，识别码是什么字母？
-L4	l4-rec-捺-左右	quiz	quiz	你	recognition	换一个同格字「你」，判断末笔与结构。
+L4	l4-rec-捺-左右	quiz	quiz	你	recognition	「你」，判断末笔与结构。
 L4	l4-rec-捺-上下	demo	demo	是	recognition	看「是」，末笔捺、上下结构，识别码是什么字母？
-L4	l4-rec-捺-上下	quiz	quiz	去	recognition	换一个同格字「去」，判断末笔与结构。
+L4	l4-rec-捺-上下	quiz	quiz	去	recognition	「去」，判断末笔与结构。
 L4	l4-rec-捺-杂合	demo	demo	来	recognition	看「来」，末笔捺、杂合结构，识别码是什么字母？
-L4	l4-rec-捺-杂合	quiz	quiz	还	recognition	换一个同格字「还」，判断末笔与结构。
+L4	l4-rec-捺-杂合	quiz	quiz	还	recognition	「还」，判断末笔与结构。
 L4	l4-rec-折-左右	demo	demo	他	recognition	看「他」，末笔折、左右结构，识别码是什么字母？
-L4	l4-rec-折-左右	quiz	quiz	她	recognition	换一个同格字「她」，判断末笔与结构。
+L4	l4-rec-折-左右	quiz	quiz	她	recognition	「她」，判断末笔与结构。
 L4	l4-rec-折-上下	demo	demo	见	recognition	看「见」，末笔折、上下结构，识别码是什么字母？
-L4	l4-rec-折-上下	quiz	quiz	号	recognition	换一个同格字「号」，判断末笔与结构。
+L4	l4-rec-折-上下	quiz	quiz	号	recognition	「号」，判断末笔与结构。
 L4	l4-rec-折-杂合	demo	demo	起	recognition	看「起」，末笔折、杂合结构，识别码是什么字母？
-L4	l4-rec-折-杂合	quiz	quiz	万	recognition	换一个同格字「万」，判断末笔与结构。
+L4	l4-rec-折-杂合	quiz	quiz	万	recognition	「万」，判断末笔与结构。
 L4	l4-legal-short	demo	demo	明	code	「明」的完整码 JEG；JE 是合法二级简码，本题要求完整码。
-L4	l4-legal-short	quiz	quiz	安	code	打「安」的完整码；注意 PV 是合法简码。
+L4	l4-legal-short	quiz	quiz	安	code	打「安」的完整码；合法简码不能代替完整码。
 L5	l5-keyname-01	demo	demo	王	code	键名字「王」：连续按所在键四下，看完整码。
 L5	l5-keyname-01	quiz	quiz	土	code	换一个键名字「土」，打出完整码。
 L5	l5-keyname-02	demo	demo	土	code	键名字「土」：连续按所在键四下，看完整码。
@@ -283,13 +283,13 @@ L5	l5-four-roots	demo	demo	照	code	四根取齐「照」JVKO：按第一、二�
 L5	l5-four-roots	quiz	quiz	就	code	换一个四根字，打出完整码。
 L5	l5-key-vs-code	demo	demo	木	root_key	木在 S 键：先分清字根键位。
 L5	l5-key-vs-code	quiz	quiz	书	code	换成「书」：这次问的是完整码，不是只找键。
-L6	l6-phrase-2	demo	demo	学习	phrase	两字 2+2：学习 IPNU；明天 JE+GD。
+L6	l6-phrase-2	demo	demo	学习	phrase	两字 2+2 取码：学习 IPNU。
 L6	l6-phrase-2	quiz	quiz	明天	phrase	换一个词「明天」，先试整词再确认文字。
 L6	l6-phrase-3	demo	demo	计算机	phrase	三字 1+1+2：计算机 Y+T+SM。
 L6	l6-phrase-3	quiz	quiz	天安门	phrase	换一个三字词「天安门」，前两字首码、末字前两码。
 L6	l6-phrase-4	demo	demo	工作计划	phrase	四字各取首码：工作计划 A+W+Y+A。
 L6	l6-phrase-4	quiz	quiz	人民政府	phrase	换一个四字词「人民政府」，各取首码。
-L6	l6-same-code	demo	demo	中路	phrase	同码 khkh：看候选文字选「中路」，不背数字位。
+L6	l6-same-code	demo	demo	中路	phrase	同码词：看候选文字选「中路」，不背数字位。
 L6	l6-same-code	quiz	quiz	踌躇	phrase	再看同码另一个词「踌躇」，按文字确认。
 L7	l7-sentence-ming	demo	demo	明天记得早起。	trial	整句跟打：保留标点，只看文字是否一致。
 L7	l7-sentence-ming	quiz	trial	明天上午有一个会议。	trial	换一个含「明天」的整句，先看文字再核对。

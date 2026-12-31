@@ -157,7 +157,7 @@ def build_rows():
             continue
         add_group("L1", f"l1-key-{entry['letter']}", [
             ("demo", "demo", key_name, "root_key", f"先看键名「{key_name}」在 {entry['letter']} 键；记住键名字形。"),
-            ("quiz", "quiz", quiz, "root_key", f"换一个同键字根「{quiz}」，它在哪个键？"),
+            ("quiz", "quiz", quiz, "root_key", f"「{quiz}」在哪个键？"),
         ])
     add_group("L1", "l1-contrast", [
         ("demo", "demo", "口", "root_key", "口在 K 键：嘴巴的字根。"),
@@ -215,12 +215,12 @@ def build_rows():
             demo, quiz = pool[0], pool[1]
             add_group("L4", f"l4-rec-{stroke}-{structure}", [
                 ("demo", "demo", demo, "recognition", f"看「{demo}」，末笔{stroke}、{structure}结构，识别码是什么字母？"),
-                ("quiz", "quiz", quiz, "recognition", f"换一个同格字「{quiz}」，判断末笔与结构。"),
+                ("quiz", "quiz", quiz, "recognition", f"「{quiz}」，判断末笔与结构。"),
             ])
     if usable("明") and usable("安"):
         add_group("L4", "l4-legal-short", [
             ("demo", "demo", "明", "code", "「明」的完整码 JEG；JE 是合法二级简码，本题要求完整码。"),
-            ("quiz", "quiz", "安", "code", "打「安」的完整码；注意 PV 是合法简码。"),
+            ("quiz", "quiz", "安", "code", "打「安」的完整码；合法简码不能代替完整码。"),
         ])
 
     # L5：键名字、成字字根、特例、四根与多根缺口。
@@ -295,7 +295,7 @@ def build_rows():
 
     if verified_phrase_word("学习", allow_held=True) and verified_phrase_word("明天", allow_held=True):
         add_group("L6", "l6-phrase-2", [
-            ("demo", "demo", "学习", "phrase", "两字 2+2：学习 IPNU；明天 JE+GD。"),
+            ("demo", "demo", "学习", "phrase", "两字 2+2 取码：学习 IPNU。"),
             ("quiz", "quiz", "明天", "phrase", "换一个词「明天」，先试整词再确认文字。"),
         ])
     else:
@@ -321,7 +321,7 @@ def build_rows():
         gaps.append(("L6", "l6-phrase-4", "四字词缺少不同换例"))
     if verified_phrase_word("中路") and verified_phrase_word("踌躇")             and core_by_word.get("中路") == core_by_word.get("踌躇") == "khkh":
         add_group("L6", "l6-same-code", [
-            ("demo", "demo", "中路", "phrase", "同码 khkh：看候选文字选「中路」，不背数字位。"),
+            ("demo", "demo", "中路", "phrase", "同码词：看候选文字选「中路」，不背数字位。"),
             ("quiz", "quiz", "踌躇", "phrase", "再看同码另一个词「踌躇」，按文字确认。"),
         ])
     else:
