@@ -16,7 +16,7 @@
 <header><b>萤火虫　/　键位入门</b><nav><button id="hands" onclick="hands()">双手怎么放</button><button id="lesson" onclick="begin()">学打明</button><button id="atlas" onclick="study(0)">五区口诀</button></nav></header>
 <main><small id="step"></small><h1 id="title"></h1><div id="face"></div><nav id="zones"></nav><div id="map"></div><div id="info"></div><div role="status" id="feedback"></div><footer id="actions"></footer></main>
 <p><small>离线交互提案 · 支持实体字母键，手机可点键帽跟练。无图测验请用实体键盘。仅在当前页面响应，不记录输入。</small></p>
-<a href="m2-review.html">返回教学复审演示</a>
+<a href="m2-paths.html">自选学习路径</a>　<a href="m2-review.html">返回教学复审演示</a>
 <script>
 const $=id=>document.getElementById(id),set=(id,t)=>$(id).textContent=t
 const rows=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'],groups=['GFDSA','HJKLM','TREWQ','YUIOP','NBVCX'],names=['横','竖','撇','点捺','折'],roots='王土大木工目日口田山禾白月人金言立水火之已子女又纟',letters=groups.join('')
@@ -156,5 +156,5 @@ function press(k,click=false){
 document.addEventListener('keydown',e=>{if(e.shiftKey||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing)return
  if(e.key==='Backspace'&&mode==='lesson'&&n===6){e.preventDefault();typed='';draw()}
  if(/^[a-z]$/i.test(e.key))press(e.key.toUpperCase())})
-hands()
+if(location.hash==="#atlas")study(0);else hands()
 </script></html>

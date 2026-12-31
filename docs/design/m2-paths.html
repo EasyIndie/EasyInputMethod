@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>萤火虫 · 这次想练什么</title>
+<style>
+:root{color-scheme:light dark;--bg:#eff4f3;--card:#fff;--ink:#172f32;--muted:#506165;--accent:#006558;--on:white;--line:#b1c2c2;--tint:#e1f2ec}
+@media(prefers-color-scheme:dark){:root{--bg:#131c20;--card:#1d2a2e;--ink:#f1f6f6;--muted:#bfced0;--accent:#89e5cf;--on:#142624;--line:#637779;--tint:#263c3e}}
+*{box-sizing:border-box}body{max-width:900px;margin:auto;padding:clamp(12px,4vw,40px);background:var(--bg);color:var(--ink);font:16px/1.55 system-ui}header,footer,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between;margin-bottom:20px}main{border-radius:18px;background:var(--card);border:1px solid var(--line);padding:clamp(15px,3vw,32px)}h1{font-size:clamp(24px,4vw,32px);line-height:1.3;margin:6px 0}p,small{color:var(--muted)}h2{font-size:17px;margin:24px 0 10px}button,a{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);padding:9px 14px;border-radius:10px;cursor:pointer;text-decoration:none;text-align:left}button:hover,a:hover{background:var(--tint);color:var(--accent)}button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.primary{background:var(--accent);color:var(--on)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:10px}.grid button,.grid a{padding:14px 16px}.grid small{display:block;margin-top:3px}b,#tag{color:var(--accent)}footer{margin-top:24px;border-top:1px solid var(--line);padding-top:18px}footer:empty{display:none}.callout{padding:15px;border-radius:10px;background:var(--tint);margin:16px 0}.row button{min-width:80px;text-align:center}#status:empty{display:none}
+</style>
+<header><strong>萤火虫　/　课程</strong><button onclick="home()">改练别的</button></header>
+<main><small id="tag"></small><h1 id="heading" tabindex="-1"></h1><p id="intro"></p><section id="content"></section><div class="callout" role="status" id="status"></div><footer id="actions"></footer></main>
+<p><small>交互提案 · 只演示分流和少量样题。选择题不代表真实打字水平。结果只在当前页使用，刷新清空。</small></p>
+<script>
+const $=id=>document.getElementById(id)
+function el(parent,type,text='',cls=''){let a=document.createElement(type);a.textContent=text;a.className=cls;parent.append(a);return a}
+function action(text,fn,parent=$('actions'),cls=''){let a=el(parent,typeof fn==='string'?'a':'button',text,cls);if(typeof fn==='string')a.href=fn;else a.onclick=fn;return a}
+function page(tag,title,intro){$('tag').textContent=tag;$('heading').textContent=title;$('intro').textContent=intro;for(let k of ['content','status','actions'])$(k).replaceChildren();$('heading').focus()}
+const topics=[
+ ['会拆字，常忘键','键位 · 先找月，再练五区','月在哪个键？','E','F','左手上排，从 D 往左上方找 E。','m2-keys.html#atlas'],
+ ['会全码，简码不熟','简码 · 一、二、三级任选','「我」的一级简码是？','Q','T','一级简码要单独记。我用 Q，全码是 TRNT。'],
+ ['背了口诀，不会拆字','拆根 · 先认结构再排顺序','「休」先选哪个根？','亻','木','左右结构，先左边的单人旁，再选木。','m2-review.html#split'],
+ ['总差最后一码','识别码 · 分清末笔和结构','「安」末笔横、上下结构，补哪一键？','F','G','横对应横区，上下取第二位 F，安的完整码是 PVF。'],
+ ['遇到特殊字就卡住','复杂字 · 键名字和特殊取码','键名字「木」的完整码是？','SSSS','S','木在 S 键。题目问完整码，键名字要连按四次。'],
+ ['单字熟，组词慢','词组 · 看每个字贡献哪几码','「明天」的两字词码是？','JEGD','JEGG','明取 JE，天取 GD。两字词各取前两码。'],
+ ['写句子时常出错','短句 · 先核对，再实际试打','原句「明天记得早起。」中，哪句只错了标点？','明天记得早起！','明天记得早走。','先检查字，再检查结尾的句号。','m2-review.html#trial'],
+ ['口和外框分不清','辨形 · 比一比口和囗','「回」的外框是哪一个？','囗（大口框）','口（口字旁）','先看包住里面的外框，再看中间的小口。']]
+const tests=[
+ [7,'「回」的根序是？','囗 → 口','口 → 囗','回的内外框'],
+ [2,'「好」先拆出什么？','女','子','好的拆分顺序'],
+ [3,'「明」的识别码是？','G','F','明的识别码'],
+ [5,'「学习」的词组码是？','IPNU','IPNG','学习的取码'],
+ [6,'原文「明天记得早起。」哪一句完全相同？','明天记得早起。','明天记得早走。','短句校对']]
+let answers=[],pos=0,selected=0
+const grid=()=>el($('content'),'div','','grid')
+function card(g,label,why,fn){let a=action('',fn,g);el(a,'strong',label);el(a,'small',why)}
+function home(){
+ page('随时可换方向','这次想练什么？','知道哪里卡住，直接选一项。不确定，可以先试几道题。')
+ let row=el($('content'),'div','','row')
+ action('从头学 · 双手怎么放','m2-keys.html',row)
+ action('会用键盘 · 学打明','m2-review.html',row)
+ action('帮我找起点',start,row,'primary')
+ el($('content'),'h2','直接练一个动作')
+ let g=grid();topics.forEach(([label,why],i)=>card(g,label,why,()=>practice(i)))
+ action('练一个字 · 以休为例','m2-review.html#review')
+ if(pos)action('回看本轮建议',results)
+}
+function choices(values,select){
+ let row=el($('content'),'div','','row')
+ if(Math.random()<.5)values.reverse()
+ values.forEach(v=>action(v,()=>select(v),row))
+}
+function start(){answers=[];pos=0;question()}
+function question(){
+ if(pos===tests.length)return results()
+ let [,title,right,other]=tests[pos]
+ page('找起点　'+(pos+1)+' / '+tests.length,title,'任选一项。跳过的题不会算错，随时可以结束。')
+ function answer(state){answers.push(state);pos++;question()}
+ choices([right,other],v=>answer(v===right?'ok':'wrong'))
+ action('我想先学这个',()=>answer('help'))
+ action('跳过',()=>answer('skip'))
+ action('现在看建议',results)
+}
+function results(){
+ let items=tests.filter((q,i)=>['wrong','help'].includes(answers[i]))
+ let count=answers.filter(v=>v==='wrong'||v==='ok').length
+ page('本轮建议',items.length?'挑一个最想解决的地方':count?'已答题中没有发现错误':'还没有可判断的答案',
+ '已作答 '+count+' 题，主动想学 '+answers.filter(v=>v==='help').length+' 项。未测的能力不作判断。')
+ function show(all){
+ $('content').replaceChildren();let g=grid()
+ for(let q of items.slice(0,all?items.length:2))card(g,topics[q[0]][0],q[4]+(answers[tests.indexOf(q)]==='help'?' · 你想先学':' · 这次没选对'),()=>practice(q[0]))
+ if(!all&&items.length>2)action('其余 '+(items.length-2)+' 项',()=>show(true),$('content'))
+ }
+ show(false)
+ action('自己选方向',home);action('试着写一句','m2-review.html#trial');action('重新定位',start)
+}
+const shorts=[topics[1],['二级简码','换个长度','「你」的二级简码是？','WQ','WQI','你用 WQ，三级才补 I。'],['三级简码','换个长度','「你」的三级简码是？','WQI','WQY','你用 WQI，全码才是 WQIY。']]
+function practice(i,variant=0){
+ selected=i;let [title,group,prompt,right,other,tip,link]=i===1?shorts[variant]:topics[i]
+ page(group,prompt,'可以直接答，也可以先看示范。')
+ let helped=false
+ if(i===1){let row=el($('content'),'div','','row');['一级','二级','三级'].forEach((t,j)=>action(t,()=>practice(1,j),row,j===variant?'primary':''));el($('content'),'h2','选出简码')}
+ choices([right,other],v=>{
+ page(title,v===right?(helped?'跟练完成':'这题选对了'):'再看一下这一步',tip)
+ if(link)action('继续体验',link,$('actions'),'primary')
+ action('再试这题',()=>practice(i,variant));action('换一个目标',home)
+ if(pos)action('返回建议',results)
+ })
+ action('先看示范',()=>{helped=true;$('status').textContent=tip})
+ if(pos)action('返回建议',results)
+ action('跳过并改选',home)
+}
+home()
+</script></html>
