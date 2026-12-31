@@ -692,6 +692,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                                                             trackingMode: .selectOne,
                                                             target: nil, action: nil)
     private var reviewMessage = ""
+    private var reviewUnavailableDueCount = 0
 
     /// 题库规模缓存：只有一级简码题库可能小于 30，其余题库均 >30（ADR-350）。
     private var bankSizeCache: [PracticeKind: Int] = [:]
@@ -790,6 +791,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         session.setWeak(weakEnabled ? weakStore : nil)
     }
     private func currentReviewTarget(_ item: PracticeReviewPlanner.PlanItem) -> (answer: String, capacity: Int)? {
+        if item.capability == "phrase" {
+            guard (2...4).contains(item.promptID.count),
+                  let verified = PhraseTraining.verify(word: item.promptID),
+                  verified.code.count == 4 else { return nil }
+            return (verified.code.lowercased(), 4)
+        }
         guard item.promptID.count == 1, let hint = LearningHints.hint(for: item.promptID) else { return nil }
         switch item.capability {
         case "roots":
@@ -803,12 +810,23 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         case "code":
             guard let a = hint.code, !a.isEmpty else { return nil }
             return (a.lowercased(), max(1, a.count))
+        case "recognition":
+            guard let rec = hint.recognition?.letter, !rec.isEmpty else { return nil }
+            return (rec.lowercased(), 1)
+        case "split":
+            guard let question = SplitQuestion.make(for: item.promptID, layout: KeyRootLayout.load()) else { return nil }
+            return (question.roots.map(\.glyph).joined().lowercased(), max(1, question.roots.count))
         default: return nil
         }
     }
     private func reviewAvailable(_ promptID: String, _ capability: String) -> Bool {
-        if capability == "phrase" || capability == "recognition" || capability == "split" { return false }
-        return currentReviewTarget(PracticeReviewPlanner.PlanItem(promptID: promptID, capability: capability, reasons: [])) != nil
+        currentReviewTarget(PracticeReviewPlanner.PlanItem(promptID: promptID, capability: capability, reasons: [])) != nil
+    }
+    private func updateUnavailableDueCount() {
+        let now = reviewNow()
+        reviewUnavailableDueCount = reviewStore.rows.values.filter { row in
+            row.due <= now && !reviewAvailable(row.promptID, row.capability)
+        }.count
     }
 
     // MARK: 展示
@@ -1012,6 +1030,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         reviewSpecifying = false
         reviewPending = nil
         reviewSaveFailureActive = false
+        reviewUnavailableDueCount = 0
         lastReviewAnnouncedRevision = -1
         lastLessonAnnouncedRevision = -1
         lessonSaveFailureActive = false
@@ -1914,6 +1933,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
             window?.makeFirstResponder(splitChoiceView)
             return
         }
+        if reviewItems[reviewIndex].capability == "recognition",
+           let first = strokeButtons.first {
+            window?.makeFirstResponder(first)
+            return
+        }
         window?.makeFirstResponder(answerView)
     }
 
@@ -2002,6 +2026,36 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                                   rootCount: question.roots.count,
                                   selected: session.selectedIndices,
                                   enabled: enabled, revealedAnswer: revealedAnswer)
+    }
+
+    private func ensureReviewSplitResponse(for item: PracticeReviewPlanner.PlanItem) -> Bool {
+        let key = "review:\(item.promptID)\t\(item.capability)"
+        if splitContextKey == key, splitQuestion != nil, splitSession != nil { return true }
+        guard let question = SplitQuestion.make(for: item.promptID, layout: KeyRootLayout.load()) else {
+            splitQuestion = nil
+            splitSession = nil
+            splitContextKey = nil
+            splitChoiceView.configure(tiles: [], labels: [], rootCount: 0,
+                                      selected: [], enabled: false)
+            return false
+        }
+        splitQuestion = question
+        splitSession = SplitPracticeSession(question: question, deferEvaluation: true)
+        splitContextKey = key
+        return true
+    }
+
+    private func updateReviewSplitView(enabled: Bool, revealedAnswer: String? = nil) {
+        guard let question = splitQuestion, let session = splitSession else { return }
+        splitChoiceView.configure(tiles: question.tiles, labels: splitLabels(question),
+                                  rootCount: question.roots.count,
+                                  selected: session.selectedIndices,
+                                  enabled: enabled, revealedAnswer: revealedAnswer)
+    }
+
+    private func reviewCanRespond() -> Bool {
+        guard reviewMode, !reviewSpecifying, reviewIndex < reviewItems.count else { return false }
+        return !reviewSettled || (reviewAwaitingRetry && !reviewRetrySolved)
     }
 
     private func phraseCandidates(for step: FirstLessonSession.Step) -> [PhraseTarget] {
@@ -2123,6 +2177,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         if lessonMode, !lessonShowingDemo, !lessonAwaitingContinue,
            let step = lessonSession?.currentStep, step.capability == "split" {
             updateLessonSplitView(for: step, enabled: true)
+        } else if reviewCanRespond(), reviewItems[reviewIndex].capability == "split" {
+            updateReviewSplitView(enabled: true)
         }
     }
 
@@ -2132,6 +2188,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         if lessonMode, !lessonShowingDemo, !lessonAwaitingContinue,
            let step = lessonSession?.currentStep, step.capability == "split" {
             updateLessonSplitView(for: step, enabled: true)
+        } else if reviewCanRespond(), reviewItems[reviewIndex].capability == "split" {
+            updateReviewSplitView(enabled: true)
         }
     }
 
@@ -2156,6 +2214,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                 updateLessonSplitView(for: step, enabled: true)
             }
             renderLesson()
+        } else if reviewCanRespond(), reviewItems[reviewIndex].capability == "split" {
+            guard let feedback = session.check() else {
+                feedbackLabel.stringValue = "按书写顺序选好全部字根，再按核对。"
+                renderReview()
+                return
+            }
+            let selected = session.selectedGlyphs.joined()
+            if !feedback.correct { session.retry() }
+            submitReview(selected, clueOverride: feedback.correct ? nil : feedback.clue)
         }
     }
 
@@ -2185,6 +2252,26 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                 updateSelectionTitle()
             }
             renderLesson()
+        } else if reviewCanRespond(), reviewItems[reviewIndex].capability == "recognition",
+                  let stroke = pendingStroke, let structure = pendingStructure {
+            let item = reviewItems[reviewIndex]
+            guard let rec = LearningHints.hint(for: item.promptID)?.recognition else {
+                pendingStroke = nil
+                pendingStructure = nil
+                updateSelectionTitle()
+                feedbackLabel.stringValue = "缺少识别码资料，可跳过这一项。"
+                renderReview()
+                return
+            }
+            let feedback = PracticeDiagnosis.recognitionFeedback(stroke: stroke, structure: structure,
+                                                                 expected: rec)
+            let letter = Practice.recognitionLetter(stroke: stroke, structure: structure)?.lowercased() ?? ""
+            if !feedback.correct {
+                pendingStroke = nil
+                pendingStructure = nil
+                updateSelectionTitle()
+            }
+            submitReview(letter, clueOverride: feedback.correct ? nil : feedback.clue)
         }
     }
 
@@ -2237,6 +2324,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         reviewSpecifying = false
         reviewPending = nil
         reviewSaveFailureActive = false
+        reviewUnavailableDueCount = 0
         lastReviewAnnouncedRevision = -1
         lastLessonAnnouncedRevision = -1
         lessonSaveFailureActive = false
@@ -2338,6 +2426,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         reviewHelpUsed = false
         reviewSpecifying = false
         reviewSpecifiedCapability = "code"
+        pendingStroke = nil
+        pendingStructure = nil
+        updateSelectionTitle()
+        splitQuestion = nil
+        splitSession = nil
+        splitContextKey = nil
         reviewCharField.stringValue = ""
         reviewCharField.isHidden = true
         reviewSpecifyButton.isHidden = true
@@ -2362,6 +2456,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         reviewSettled = false
         reviewRevealed = false
         reviewSaveFailureActive = false
+        updateUnavailableDueCount()
         reviewAnnounceRevision += 1
         lastReviewAnnouncedRevision = -1
         feedbackLabel.stringValue = ""
@@ -2598,6 +2693,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         reviewHelpUsed = false
         reviewAwaitingRetry = false
         reviewRetrySolved = false
+        pendingStroke = nil
+        pendingStructure = nil
+        updateSelectionTitle()
+        splitQuestion = nil
+        splitSession = nil
+        splitContextKey = nil
         refreshSpecifiedCapabilities(for: "")
         answerView.clear()
         answerView.isAnswered = false
@@ -2612,18 +2713,26 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         guard reviewMode, content != nil else { return }
         if reviewItems.isEmpty || reviewSpecifying {
             let specifying = reviewSpecifying
+            let unavailable = !specifying && reviewUnavailableDueCount > 0
+            setResponseVisibility(.hidden)
             glyphCaption.isHidden = false
             glyphCaption.stringValue = specifying ? "复习 · 指定一个字" : "复习"
             questionLabel.text = ""
-            promptLabel.stringValue = specifying ? "输入一个字，选择想练的能力" : "暂时没有待复习的字"
+            if unavailable {
+                promptLabel.stringValue = "有到期内容暂时不可练"
+                explanation.showPlaceholder("有 \(reviewUnavailableDueCount) 条到期摘要缺少可练资料；摘要已保留，补齐资源后可继续。")
+            } else {
+                promptLabel.stringValue = specifying ? "输入一个字，选择想练的能力" : "暂时没有待复习的字"
+                explanation.showPlaceholder(specifying
+                    ? "只接受一个随包可练的汉字；指定本身不保存成绩。"
+                    : "先完成专项练习或指定一个字；到期后会在这里提醒。")
+            }
             answerView.isHidden = true
             explanation.isHidden = false
-            explanation.showPlaceholder(specifying
-                ? "只接受一个随包可练的汉字；指定本身不保存成绩。"
-                : "先完成专项练习或指定一个字；到期后会在这里提醒。")
-            feedbackLabel.stringValue = reviewMessage.isEmpty
-                ? (specifying ? "输入一个字后回车；取消可返回原队列。" : "暂时没有待复习的字")
-                : reviewMessage
+            let defaultFeedback = unavailable
+                ? "缺少可练资料，已保留原复习摘要"
+                : (specifying ? "输入一个字后回车；取消可返回原队列。" : "暂时没有待复习的字")
+            feedbackLabel.stringValue = reviewMessage.isEmpty ? defaultFeedback : reviewMessage
             revealButton.isHidden = true
             forwardButton.isHidden = true
             reviewCharField.isHidden = false
@@ -2649,7 +2758,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
             glyphCaption.stringValue = "复习"
             questionLabel.text = ""
             promptLabel.stringValue = "本轮复习完成"
-            answerView.isHidden = true
+            setResponseVisibility(.hidden)
             explanation.isHidden = false
             explanation.showPlaceholder("下一次到期时会在这里出现；现在可回去写字。")
             feedbackLabel.stringValue = "已复习 \(reviewItems.count) 项 · 明天再练" + (reviewItems.first.map { "『\($0.promptID)』" } ?? "")
@@ -2670,30 +2779,108 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         glyphCaption.stringValue = "复习 · \(lessonCapabilityTitle(item.capability == "code2" ? "short2" : item.capability == "roots" ? "root_key" : item.capability))"
         questionLabel.text = item.promptID
         promptLabel.stringValue = reviewReason(item)
-        answerView.isHidden = false
         forwardButton.isHidden = false
+        let responseKind = currentResponseKind()
         if reviewSettled && !(reviewAwaitingRetry && !reviewRetrySolved) {
-            answerView.showAnswer(target.answer)
-            explanation.isHidden = false
-            explanation.show(char: item.promptID, roots: hint?.roots ?? [],
-                             recognition: hint?.recognition, code: hint?.code ?? "",
-                             short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
-                             target: "答案 \(target.answer.uppercased())", revealsAnswer: true)
-            revealButton.isHidden = true
-            forwardButton.title = "下一项"
-            forwardButton.isEnabled = true
-        } else {
-            if reviewRevealed {
+            switch responseKind {
+            case .split:
+                setResponseVisibility(.split)
+                if ensureReviewSplitResponse(for: item) {
+                    updateReviewSplitView(enabled: false, revealedAnswer: target.answer)
+                }
+                explanation.isHidden = false
+                explanation.show(char: item.promptID, roots: hint?.roots ?? [],
+                                 recognition: nil, code: hint?.code ?? "",
+                                 short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
+                                 target: "根序 \(target.answer)", revealsAnswer: true)
+            case .recognition:
+                setResponseVisibility(.hidden)
                 explanation.isHidden = false
                 explanation.show(char: item.promptID, roots: hint?.roots ?? [],
                                  recognition: hint?.recognition, code: hint?.code ?? "",
                                  short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
-                                 target: "答案 \(target.answer.uppercased())", revealsAnswer: true)
-            } else {
+                                 target: "识别码 \(target.answer.uppercased())", revealsAnswer: true)
+            default:
+                setResponseVisibility(.text)
+                answerView.showAnswer(target.answer)
                 explanation.isHidden = false
-                explanation.showPlaceholder(reviewAwaitingRetry
-                    ? "再试一次；首错已保留，可看答案。"
-                    : "先独立作答；错答或揭答会标记为有提示。")
+                if item.capability == "phrase" {
+                    let roots = PhraseTraining.verify(word: item.promptID)?.contributions.map {
+                        (glyph: $0.glyph, key: $0.code)
+                    } ?? []
+                    explanation.show(char: item.promptID, roots: roots, recognition: nil,
+                                     code: target.answer, short1: nil, short2: nil, short3: nil,
+                                     target: "词组码 \(target.answer.uppercased())", revealsAnswer: true)
+                } else {
+                    explanation.show(char: item.promptID, roots: hint?.roots ?? [],
+                                     recognition: hint?.recognition, code: hint?.code ?? "",
+                                     short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
+                                     target: "答案 \(target.answer.uppercased())", revealsAnswer: true)
+                }
+            }
+            revealButton.isHidden = true
+            forwardButton.title = "下一项"
+            forwardButton.isEnabled = true
+        } else {
+            switch responseKind {
+            case .split:
+                setResponseVisibility(.split)
+                if ensureReviewSplitResponse(for: item) {
+                    updateReviewSplitView(enabled: true)
+                    explanation.isHidden = false
+                    if reviewRevealed {
+                        explanation.show(char: item.promptID, roots: hint?.roots ?? [],
+                                         recognition: nil, code: hint?.code ?? "",
+                                         short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
+                                         target: "根序 \(target.answer)", revealsAnswer: true)
+                    } else {
+                        explanation.showPlaceholder(reviewAwaitingRetry
+                            ? "再试一次；首错已保留，可看答案。"
+                            : "按书写顺序选择字根，再按核对。")
+                    }
+                } else {
+                    explanation.showPlaceholder(SplitTraining.availabilityMessage(for: item.promptID))
+                }
+            case .recognition:
+                setResponseVisibility(.recognition)
+                updateSelectionTitle()
+                explanation.isHidden = false
+                if let rec = hint?.recognition {
+                    explanation.show(char: item.promptID, roots: hint?.roots ?? [],
+                                     recognition: hint?.recognition, code: hint?.code ?? "",
+                                     short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
+                                     target: "识别码 \(rec.letter)",
+                                     revealsAnswer: reviewRevealed)
+                } else {
+                    explanation.showPlaceholder("缺少识别码资料，可跳过这一项。")
+                }
+            default:
+                setResponseVisibility(.text)
+                explanation.isHidden = false
+                if reviewRevealed {
+                    if item.capability == "phrase" {
+                        let roots = PhraseTraining.verify(word: item.promptID)?.contributions.map {
+                            (glyph: $0.glyph, key: $0.code)
+                        } ?? []
+                        explanation.show(char: item.promptID, roots: roots, recognition: nil,
+                                         code: target.answer, short1: nil, short2: nil, short3: nil,
+                                         target: "词组码 \(target.answer.uppercased())", revealsAnswer: true)
+                    } else {
+                        explanation.show(char: item.promptID, roots: hint?.roots ?? [],
+                                         recognition: hint?.recognition, code: hint?.code ?? "",
+                                         short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
+                                         target: "答案 \(target.answer.uppercased())", revealsAnswer: true)
+                    }
+                } else {
+                    explanation.showPlaceholder(reviewAwaitingRetry
+                        ? "再试一次；首错已保留，可看答案。"
+                        : "先独立作答；错答或揭答会标记为有提示。")
+                }
+                if answerView.text.isEmpty {
+                    answerView.capacity = target.capacity
+                    answerView.isAnswered = false
+                    answerView.setActive(true)
+                }
             }
             revealButton.isHidden = false
             revealButton.isEnabled = true
@@ -2701,11 +2888,6 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                 ? "重试保存"
                 : (reviewSettled ? "下一项" : "跳过")
             forwardButton.isEnabled = true
-            if answerView.text.isEmpty {
-                answerView.capacity = target.capacity
-                answerView.isAnswered = false
-                answerView.setActive(true)
-            }
         }
         goalLabel.stringValue = "复习 · 第 \(reviewIndex + 1)/\(reviewItems.count) 项"
         progressLabel.stringValue = "专项进度与解锁保持不变"
@@ -2722,11 +2904,26 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         commitReviewRenderAnnouncement(announcement)
     }
 
-    private func submitReview(_ text: String) {
+    private func submitReview(_ text: String, clueOverride: String? = nil) {
         guard reviewMode, reviewIndex < reviewItems.count else { return }
-        guard let target = currentReviewTarget(reviewItems[reviewIndex]) else { return }
+        let item = reviewItems[reviewIndex]
+        guard let target = currentReviewTarget(item) else { return }
         bumpReviewAnnouncement()
         let correct = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == target.answer
+        let clue: String?
+        if !correct {
+            if let clueOverride {
+                clue = clueOverride
+            } else if item.capability == "phrase" {
+                clue = PracticeDiagnosis.phraseFeedback(word: item.promptID,
+                                                        expectedCode: target.answer,
+                                                        input: text).clue
+            } else {
+                clue = nil
+            }
+        } else {
+            clue = nil
+        }
         if reviewSettled {
             guard reviewAwaitingRetry, !reviewRetrySolved else { return }
             if correct {
@@ -2740,7 +2937,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                 answerView.clear()
                 answerView.isAnswered = false
                 answerView.setActive(true)
-                feedbackLabel.stringValue = "再试一次；首错已保留"
+                feedbackLabel.stringValue = clue ?? "再试一次；首错已保留"
                 feedbackLabel.textColor = .systemOrange
                 renderReview()
             }
@@ -2754,7 +2951,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
                 answerView.clear()
                 answerView.isAnswered = false
                 answerView.setActive(true)
-                feedbackLabel.stringValue = "✗ 再试一次；首错已保留"
+                feedbackLabel.stringValue = clue ?? "✗ 再试一次；首错已保留"
                 feedbackLabel.textColor = .systemOrange
             }
             renderReview()
@@ -2850,6 +3047,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
         reviewRetrySolved = false
         reviewHelpUsed = false
         reviewSpecifying = false
+        pendingStroke = nil
+        pendingStructure = nil
+        updateSelectionTitle()
+        splitQuestion = nil
+        splitSession = nil
+        splitContextKey = nil
         feedbackLabel.stringValue = ""
         resetKeymapHighlight()
         answerView.clear()
