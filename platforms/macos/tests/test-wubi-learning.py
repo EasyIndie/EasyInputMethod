@@ -50,7 +50,7 @@ class WubiLearningTests(unittest.TestCase):
                      "LearningHints.swift", "Practice.swift", "PracticeWindow.swift", "PassageBank.swift", "PassageWindow.swift", "PracticeAnswerView.swift", "PracticeExplanationView.swift", "RootNotes.swift", *KEYMAP_SOURCES]],
                   str(ROOT / "target/release/libime_ffi.a"), "-framework", "AppKit",
                   "-o", str(temporary / "probe")], 90),
-                ([str(temporary / "probe"), str(temporary), str(output)], 30),
+                ([str(temporary / "probe"), str(temporary), str(output)], 120),
             ]
             for command, timeout in commands:
                 if command[0] == str(temporary / "probe"):

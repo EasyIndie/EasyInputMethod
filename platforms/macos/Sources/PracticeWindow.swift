@@ -48,6 +48,69 @@ final class PracticeGlyphView: NSView {
     }
 }
 
+/// 试打字段编辑器：显式粘贴才置粘贴标记，直接编辑/删除不走这里。
+private final class TrialFieldEditor: NSTextView {
+    var onPasteCommand: (() -> Void)?
+
+    override func paste(_ sender: Any?) {
+        onPasteCommand?()
+        super.paste(sender)
+    }
+
+    override func pasteAsPlainText(_ sender: Any?) {
+        onPasteCommand?()
+        super.pasteAsPlainText(sender)
+    }
+}
+
+/// 可选的手位提示：只展示基准键、八指与空格、D→E 回位，不参与按键处理。
+final class HandGuideView: NSView {
+    static let height: CGFloat = 76
+
+    override var isFlipped: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(Self.narrative)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    static let narrative = "手位提示：左手小指 A、无名指 S、中指 D、食指 F；右手食指 J、中指 K、无名指 L、小指分号；两拇指轻放空格。左中指从 D 移到 E，按完轻回 D 上方；可用自由指法。"
+    var narrativeForTesting: String { Self.narrative }
+
+    private let lines = [
+        "左手　小指 A · 无名指 S · 中指 D · 食指 F",
+        "右手　食指 J · 中指 K · 无名指 L · 小指 ;",
+        "两拇指轻放空格　·　左中指 D → E，按完轻回 D 上方　·　自由指法可用",
+    ]
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard !lines.isEmpty else { return }
+        let box = bounds.insetBy(dx: 10, dy: 8)
+        let rect = NSBezierPath(roundedRect: box, xRadius: 8, yRadius: 8)
+        NSColor.controlAccentColor.withAlphaComponent(0.06).setFill()
+        rect.fill()
+        NSColor.separatorColor.withAlphaComponent(0.7).setStroke()
+        rect.lineWidth = 1
+        rect.stroke()
+        let lineHeight = (box.height - 12) / CGFloat(lines.count)
+        for (index, line) in lines.enumerated() {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = .center
+            NSAttributedString(string: line, attributes: [
+                .font: NSFont.systemFont(ofSize: 11.5),
+                .foregroundColor: NSColor.labelColor,
+                .paragraphStyle: paragraph,
+            ]).draw(in: NSRect(x: box.minX + 4, y: box.minY + 6 + CGFloat(index) * lineHeight,
+                               width: box.width - 8, height: lineHeight))
+        }
+    }
+}
+
 /// 练习窗口（ADR-313）：独立、非模态、可随时关闭；不碰候选窗，不常驻焦点。
 ///
 /// 布局用**翻转坐标**从顶部往下排，避免手动从底部算高度导致文字出界（报告 260）：
@@ -84,6 +147,10 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         static let progressBarHeight: CGFloat = 6
         static let afterProgressLabel: CGFloat = 5
         static let afterProgress: CGFloat = 10
+        static let entryHeight: CGFloat = 32
+        static let afterEntry: CGFloat = 10
+        static let handGuideHeight: CGFloat = HandGuideView.height
+        static let afterHandGuide: CGFloat = 8
         static let afterScheme: CGFloat = 12
         static let bottom: CGFloat = 16
     }
@@ -98,12 +165,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             height += PracticeExplanationView.height + Gap.afterExplanation + Gap.cardPadding
             height += Gap.feedbackHeight + Gap.afterFeedback + Gap.navHeight + Gap.afterNav
             height += Gap.progressHeight + Gap.afterProgress
+            if showsHandGuide, handGuideBuilt {
+                height += Gap.afterHandGuide + Gap.handGuideHeight
+            }
             if showsKeymap, keymapPanelBuilt {
                 height += Gap.afterScheme + keymapPanel.height(forWidth: Self.contentWidth - Self.margin * 2)
             }
             return height + Gap.bottom
         }
-        var height = Gap.top + Gap.kindHeight + Gap.afterKind
+        var height = Gap.top + Gap.entryHeight + Gap.afterEntry + Gap.kindHeight + Gap.afterKind
         height += Gap.captionHeight + Gap.afterCaption + questionHeight + Gap.afterQuestion
         height += Gap.cardPadding + Gap.promptHeight + Gap.afterPrompt
         height += (kind.isTyping ? Gap.codeAnswerHeight : Gap.recognitionAnswerHeight) + Gap.afterAnswer
@@ -114,6 +184,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         height += Gap.unlockHeight + Gap.afterUnlock
         height += Gap.navHeight + Gap.afterNav
         height += Gap.progressHeight + Gap.afterProgressLabel + Gap.progressBarHeight + Gap.afterProgress
+        if showsHandGuide, handGuideBuilt {
+            height += Gap.afterHandGuide + Gap.handGuideHeight
+        }
         if showsKeymap, keymapPanelBuilt {
             height += Gap.afterScheme + keymapPanel.height(forWidth: Self.contentWidth - Self.margin * 2)
         }
@@ -151,6 +224,25 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var keymapMnemonics = false
     /// 键位图面板是否显示（由顶部工具栏的「键位图」按钮切换）。
     private var showsKeymap = false
+    /// 用户原键位图偏好：课堂临时收图/求助不覆盖。
+    private var keymapPreferred = false
+    private var keymapTemporarilyHidden = false
+    /// 可选手位提示：默认不构造，按需展开。
+    private var handGuideStorage: HandGuideView?
+    private var handGuideBuilt: Bool { handGuideStorage != nil }
+    private var showsHandGuide = false
+    private var handGuide: HandGuideView {
+        if let handGuideStorage { return handGuideStorage }
+        let guide = HandGuideView(frame: .zero)
+        guide.isHidden = !showsHandGuide
+        handGuideStorage = guide
+        if let content { content.addSubview(guide) }
+        return guide
+    }
+    /// 原练习窗顶部的两个主入口与按需出现的到期复习建议。
+    private let startLessonButton = NSButton(title: "学打明", target: nil, action: nil)
+    private let selfSelectButton = NSButton(title: "自己选练习", target: nil, action: nil)
+    private let reviewSuggestionButton = NSButton(title: "再试试上次的字", target: nil, action: nil)
     private let progressBar = NSProgressIndicator()
     private let card = NSBox()
     private let scrollView = NSScrollView()
@@ -182,6 +274,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let pendingStroke: String?
         let pendingStructure: String?
     }
+    private struct PendingReviewWrite {
+        let slot: String
+        let promptID: String
+        let capability: String
+        let outcome: String
+        let row: PracticeReviewStore.Row
+    }
     private var lessonMode = false
     private var lessonSession: FirstLessonSession?
     private var lessonShowingDemo = false
@@ -199,7 +298,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let lessonTrialField = NSTextField()
     private var lessonTrialPaste = false
     private var lessonTrialUsedPinyin = false
+    private var lessonTrialUsedUnknown = false
+    private var lessonTrialObservedText = ""
+    private var lessonTrialPasteCommandPending = false
     private var lessonTrialMessage = ""
+    private var trialFieldEditor: TrialFieldEditor?
     private var lessonTrialForceComposingForTesting = false
     private var weakEnabledOverrideForTesting: Bool?
     private var practiceReview: PracticeReviewStore?
@@ -209,9 +312,26 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var reviewIndex = 0
     private var reviewSettled = false
     private var reviewRevealed = false
+    private var reviewHelpUsed = false
+    private var reviewAwaitingRetry = false
+    private var reviewRetrySolved = false
+    private var reviewSpecifying = false
+    private var reviewSpecifiedCapability = "code"
     private var specialtySettled = false
     private var specialtyHelpUsed = false
-    private var lessonReviewSettled: Set<String> = []
+    private var specialtyPendingReview: PendingReviewWrite?
+    private var reviewPending: PendingReviewWrite?
+    private var lessonPendingReviews: [String: PendingReviewWrite] = [:]
+    private var lessonReviewConsumed: Set<String> = []
+    private var lessonGroupID = ""
+    private var announcementReceiverForTesting: ((String) -> Void)?
+    private var lessonAnnounceRevision = 0
+    private var lastLessonAnnouncedRevision = -1
+    private var lessonSaveFailureActive = false
+    private var reviewAnnounceRevision = 0
+    private var lastReviewAnnouncedRevision = -1
+    private var reviewSaveFailureActive = false
+    private var reviewNowOverrideForTesting: Int?
     private var lessonStepsByID: [String: FirstLessonSession.Step] = [:]
     private var lessonCourseUnit: String?
     private let reviewCharField = NSTextField()
@@ -301,6 +421,19 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         practiceReview = created
         return created
     }
+    private func reviewNow() -> Int {
+        reviewNowOverrideForTesting ?? Int(Date().timeIntervalSince1970)
+    }
+
+    private func resetLessonTrialTracking(clearText: Bool = false) {
+        if clearText { lessonTrialField.stringValue = "" }
+        lessonTrialPaste = false
+        lessonTrialUsedPinyin = false
+        lessonTrialUsedUnknown = false
+        lessonTrialPasteCommandPending = false
+        lessonTrialMessage = ""
+        lessonTrialObservedText = lessonTrialField.stringValue
+    }
     private func syncWeakPreference() {
         session.setWeak(weakEnabled ? weakStore : nil)
     }
@@ -329,7 +462,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     // MARK: 展示
 
     func show() {
-        if window == nil { build() }
+        if window != nil {
+            HostFocus.activate()
+            bringExistingWindowForward()
+            return
+        }
+        build()
         syncWeakPreference()
         kindControl.selectedSegment = 0
         applyStagedUnlock()
@@ -338,10 +476,131 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         // 输入法宿主是 LSBackgroundOnly：普通窗口不一定能成为 key/前台，
         // 先记录打开前的应用，激活宿主后再补一次 orderFrontRegardless（报告 262/344）。
         HostFocus.activate()
-        if let window { WindowPlacement.place(window) }
-        window?.makeKeyAndOrderFront(nil)
-        window?.orderFrontRegardless()
-        window?.makeFirstResponder(answerView)
+        bringExistingWindowForward()
+    }
+
+    /// 重新激活已存在的练习窗：保留当前题型、题目与作答状态，不重新初始化。
+    private func bringExistingWindowForward() {
+        guard let window else { return }
+        syncWeakPreference()
+        WindowPlacement.place(window)
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        restoreFocusForCurrentMode()
+    }
+
+    private func restoreFocusForCurrentMode() {
+        if lessonMode {
+            if !lessonShowingDemo, let step = lessonSession?.currentStep {
+                if step.kind == .trial, InHostTextInput.shared.practiceAvailable {
+                    window?.makeFirstResponder(lessonTrialField)
+                } else {
+                    window?.makeFirstResponder(answerView)
+                }
+            }
+        } else if reviewMode {
+            if reviewSpecifying || reviewItems.isEmpty {
+                window?.makeFirstResponder(reviewCharField)
+            } else {
+                window?.makeFirstResponder(answerView)
+            }
+        } else if kind.isTyping {
+            window?.makeFirstResponder(answerView)
+        }
+    }
+
+    private func setEntryButtonsHidden(_ hidden: Bool) {
+        startLessonButton.isHidden = hidden
+        selfSelectButton.isHidden = hidden
+        reviewSuggestionButton.isHidden = hidden
+    }
+
+    private func hasDueReviewSuggestion() -> Bool {
+        reviewStore.rows.values.contains { row in
+            row.due <= reviewNow() && reviewAvailable(row.promptID, row.capability)
+        }
+    }
+
+    private func updateEntryBar() {
+        let visible = !lessonMode && !reviewMode
+        startLessonButton.isHidden = !visible
+        selfSelectButton.isHidden = !visible
+        reviewSuggestionButton.isHidden = !visible || !hasDueReviewSuggestion()
+    }
+
+    @objc private func entryStartLessonPressed() {
+        if reviewMode { exitReview() }
+        enterLesson()
+    }
+
+    @objc private func entryReviewSuggestionPressed() {
+        if lessonMode { exitLesson() }
+        enterReview()
+    }
+
+    @objc private func entrySelfSelectPressed() {
+        showSelfSelectMenu()
+    }
+
+    private func selfSelectMenu() -> NSMenu {
+        let menu = NSMenu(title: "自己选练习")
+        for title in ["指定一个字", "专项练习", "文章跟打"] {
+            let item = NSMenuItem(title: title, action: #selector(selfSelectMenuAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = title
+            menu.addItem(item)
+        }
+        let course = NSMenuItem(title: "课程", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: "课程")
+        for (unit, title) in [("L1", "L1 找键"), ("L2", "L2 日常简码"),
+                              ("L3", "L3 自己拆"), ("L4", "L4 补最后一位"),
+                              ("L5", "L5 遇到复杂字")] {
+            let item = NSMenuItem(title: title, action: #selector(openCourseUnit(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = unit
+            submenu.addItem(item)
+        }
+        course.submenu = submenu
+        menu.addItem(course)
+        return menu
+    }
+
+    private func showSelfSelectMenu() {
+        let menu = selfSelectMenu()
+        menu.popUp(positioning: nil,
+                   at: NSPoint(x: 0, y: selfSelectButton.bounds.height + 2),
+                   in: selfSelectButton)
+    }
+
+    @objc private func selfSelectMenuAction(_ sender: NSMenuItem) {
+        guard let title = sender.representedObject as? String else { return }
+        _ = performSelfSelect(title)
+    }
+
+    @discardableResult
+    private func performSelfSelect(_ title: String) -> Bool {
+        switch title {
+        case "指定一个字":
+            if lessonMode { exitLesson() }
+            if reviewMode { exitReview() }
+            enterReview()
+            if reviewMode, !reviewItems.isEmpty, !reviewSpecifying { reviewSpecifyPressed() }
+            return reviewMode
+        case "专项练习":
+            if lessonMode { exitLesson() }
+            if reviewMode { exitReview() }
+            if kind.isTyping { window?.makeFirstResponder(answerView) }
+            return !lessonMode && !reviewMode
+        case "文章跟打":
+            openPassage()
+            return true
+        default:
+            return false
+        }
+    }
+
+    @objc private func closeToWriting() {
+        window?.performClose(nil)
     }
 
     /// 关窗即拆（P1-M2 / 报告 330）：练习窗口是单例，`isReleasedWhenClosed = false`，
@@ -355,6 +614,16 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         dismantle()
     }
 
+    func windowWillReturnFieldEditor(_ sender: NSWindow, to client: Any?) -> Any? {
+        guard let field = client as? NSTextField, field === lessonTrialField else { return nil }
+        if let trialFieldEditor { return trialFieldEditor }
+        let editor = TrialFieldEditor(frame: .zero)
+        editor.isFieldEditor = true
+        editor.onPasteCommand = { [weak self] in self?.lessonTrialPasteCommandPending = true }
+        trialFieldEditor = editor
+        return editor
+    }
+
     /// 拆掉窗口与视图层级，只保留进度、题库与题型位置。
     private func dismantle() {
         (window as? PracticePanel)?.onKey = nil
@@ -365,6 +634,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         content?.subviews.forEach { $0.removeFromSuperview() }
         content = nil
         window = nil
+        trialFieldEditor = nil
         answered = false
         retrying = false
         pendingStroke = nil
@@ -380,14 +650,25 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonReturnState = nil
         lessonTrialField.stringValue = ""
         lessonTrialField.isHidden = true
-        lessonTrialPaste = false
-        lessonTrialUsedPinyin = false
-        lessonTrialMessage = ""
+        resetLessonTrialTracking()
+        lessonPendingReviews = [:]
+        lessonReviewConsumed = []
+        lessonGroupID = ""
+        specialtyPendingReview = nil
         reviewMode = false
         reviewItems = []
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewAwaitingRetry = false
+        reviewRetrySolved = false
+        reviewHelpUsed = false
+        reviewSpecifying = false
+        reviewPending = nil
+        reviewSaveFailureActive = false
+        lastReviewAnnouncedRevision = -1
+        lastLessonAnnouncedRevision = -1
+        lessonSaveFailureActive = false
         reviewCharField.stringValue = ""
         reviewCharField.isHidden = true
         reviewSpecifyButton.isHidden = true
@@ -401,6 +682,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             panel.removeFromSuperview()
         }
         keymapPanelStorage = nil
+        if let guide = handGuideStorage { guide.removeFromSuperview() }
+        handGuideStorage = nil
+        showsHandGuide = false
+        showsKeymap = keymapPreferred
+        keymapTemporarilyHidden = false
     }
     private func build() {
         let size = NSSize(width: Self.contentWidth, height: contentHeight())
@@ -414,6 +700,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
         scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.documentView = buildContent()
         window.contentView = scrollView
@@ -430,6 +717,22 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let content = FlippedView(frame: NSRect(origin: .zero,
                                                 size: NSSize(width: Self.contentWidth, height: contentHeight())))
         self.content = content
+
+        for (button, action, label) in [
+            (startLessonButton, #selector(entryStartLessonPressed), "学打明"),
+            (selfSelectButton, #selector(entrySelfSelectPressed), "自己选练习"),
+            (reviewSuggestionButton, #selector(entryReviewSuggestionPressed), "再试试上次的字"),
+        ] as [(NSButton, Selector, String)] {
+            button.target = self
+            button.action = action
+            button.bezelStyle = .rounded
+            button.font = .systemFont(ofSize: 13, weight: .semibold)
+            button.setAccessibilityLabel(label)
+            content.addSubview(button)
+        }
+        startLessonButton.toolTip = "从零开始，先学会打出「明」"
+        selfSelectButton.toolTip = "直接指定一个字、选课程、专项或文章跟打"
+        reviewSuggestionButton.toolTip = "有到期的复习内容，也可以继续学新字"
 
         kindControl.target = self
         kindControl.action = #selector(kindChanged)
@@ -513,6 +816,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewCharField.placeholderString = "输入一个想练的汉字"
         reviewCharField.setAccessibilityLabel("指定练习汉字")
         reviewCharField.setAccessibilityHelp("只接受一个随包可练的汉字；未作答不保存")
+        reviewCharField.delegate = self
         reviewCharField.target = self
         reviewCharField.action = #selector(reviewCharSubmitted)
         reviewCharField.isHidden = true
@@ -525,6 +829,8 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewSpecifyButton.isHidden = true
         content.addSubview(reviewSpecifyButton)
         reviewCapabilityControl.selectedSegment = 0
+        reviewCapabilityControl.target = self
+        reviewCapabilityControl.action = #selector(reviewCapabilityChanged)
         reviewCapabilityControl.setAccessibilityLabel("指定练习能力")
         reviewCapabilityControl.isHidden = true
         content.addSubview(reviewCapabilityControl)
@@ -599,6 +905,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
         // 键位图面板（含方案名与口诀开关）自包含，**第一次点「键位图」时才构造**（P1-M2）；
         // 上一轮关窗时用户正开着键位图，则按原样重建（开关是显示偏好，不因关窗被重置）。
+        if showsHandGuide { _ = handGuide }
         if showsKeymap { _ = keymapPanel } else if keymapPanelBuilt { content.addSubview(keymapPanel) }
         relayout()
         return content
@@ -615,6 +922,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let margin = Self.margin
         let inner = width - margin * 2
         var y = Gap.top
+        updateEntryBar()
+        startLessonButton.frame = NSRect(x: margin, y: y, width: 112, height: Gap.entryHeight)
+        selfSelectButton.frame = NSRect(x: margin + 120, y: y, width: 132, height: Gap.entryHeight)
+        reviewSuggestionButton.frame = NSRect(x: margin + 260, y: y, width: 164, height: Gap.entryHeight)
+        y += Gap.entryHeight + Gap.afterEntry
 
         kindControl.frame = NSRect(x: margin, y: y, width: inner, height: Gap.kindHeight)
         y += Gap.kindHeight + Gap.afterKind
@@ -693,11 +1005,19 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         revealButton.frame = NSRect(x: margin + inner - navWidth - 8 - revealWidth, y: y,
                                     width: revealWidth, height: Gap.navHeight)
         if reviewMode {
-            reviewCapabilityControl.frame = NSRect(x: margin + navWidth + 12, y: y + 2,
-                                                   width: 150, height: Gap.navHeight - 4)
-            reviewSpecifyButton.frame = NSRect(x: margin + inner - navWidth - 8 - revealWidth, y: y,
-                                               width: revealWidth, height: Gap.navHeight)
-            reviewSpecifyButton.isHidden = reviewItems.isEmpty ? false : true
+            let showSpecify = reviewItems.isEmpty || reviewSpecifying
+            if showSpecify {
+                reviewCapabilityControl.frame = NSRect(x: margin + navWidth + 12, y: y + 2,
+                                                       width: max(120, inner - navWidth * 2 - 160),
+                                                       height: Gap.navHeight - 4)
+                reviewSpecifyButton.frame = NSRect(x: margin + inner - 132, y: y,
+                                                   width: 132, height: Gap.navHeight)
+            } else {
+                reviewCapabilityControl.frame = .zero
+                reviewSpecifyButton.frame = NSRect(x: margin + navWidth + 12, y: y,
+                                                   width: 120, height: Gap.navHeight)
+            }
+            reviewSpecifyButton.isHidden = false
         }
         y += Gap.navHeight + Gap.afterNav
 
@@ -707,6 +1027,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                    width: inner, height: Gap.progressBarHeight)
         y += Gap.progressHeight + Gap.afterProgressLabel + Gap.progressBarHeight + Gap.afterProgress
 
+        if handGuideBuilt { handGuide.isHidden = !showsHandGuide }
+        if showsHandGuide, handGuideBuilt {
+            handGuide.frame = NSRect(x: margin, y: y, width: inner, height: Gap.handGuideHeight)
+            y += Gap.handGuideHeight + Gap.afterHandGuide
+        }
         if keymapPanelBuilt { keymapPanel.isHidden = !showsKeymap }
         if showsKeymap, keymapPanelBuilt {
             let panelHeight = keymapPanel.height(forWidth: inner)
@@ -780,12 +1105,52 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
 
     @objc private func toggleKeymap(_ sender: Any?) {
-        showsKeymap.toggle()
-        if showsKeymap { _ = keymapPanel } // 第一次点「键位图」才付出构造/布局开销（P1-M2）
-        (sender as? NSButton)?.state = showsKeymap ? .on : .off
-        // 提示语可能引用"上面的字根与键位"，需要跟着显隐改口。
+        setKeymapVisible(!showsKeymap, marksHelp: true, updatesPreference: !lessonMode && !reviewMode)
+    }
+
+    private func setKeymapVisible(_ visible: Bool, marksHelp: Bool, updatesPreference: Bool) {
+        showsKeymap = visible
+        keymapTemporarilyHidden = false
+        if updatesPreference { keymapPreferred = visible }
+        if showsKeymap {
+            _ = keymapPanel
+            if marksHelp { markQuizHelpIfNeeded() }
+        }
         if let question = current { promptLabel.stringValue = promptText(for: question) }
         relayout()
+    }
+
+    @objc private func toggleHandGuide(_ sender: Any?) {
+        setHandGuideVisible(!showsHandGuide, marksHelp: true)
+    }
+
+    private func setHandGuideVisible(_ visible: Bool, marksHelp: Bool) {
+        showsHandGuide = visible
+        if visible {
+            _ = handGuide
+            if marksHelp { markQuizHelpIfNeeded() }
+        }
+        relayout()
+    }
+
+    private func restoreKeymapPreference() {
+        showsKeymap = keymapPreferred
+        keymapTemporarilyHidden = false
+        if keymapPanelBuilt { keymapPanel.isHidden = !showsKeymap }
+    }
+
+    private func markQuizHelpIfNeeded() {
+        if lessonMode {
+            guard let session = lessonSession, let step = session.currentStep,
+                  !lessonShowingDemo, step.role == .quiz else { return }
+            _ = session.requestHint()
+        } else if reviewMode {
+            guard reviewIndex < reviewItems.count, !reviewSettled,
+                  !(reviewAwaitingRetry && !reviewRetrySolved) else { return }
+            reviewHelpUsed = true
+        } else if kind.isTyping, session.currentEntry == nil, !answered {
+            specialtyHelpUsed = true
+        }
     }
 
     /// 打字时闪一下对应键位：面板没建/没显示就什么都不做（别为了闪烁把 4 MiB 建出来）。
@@ -1030,15 +1395,25 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func recordSpecialtyReview(outcome: String) {
         guard !specialtySettled, let question = current else { return }
-        specialtySettled = true
         let capability = kind.rawValue
         guard ReviewCapability.all.contains(capability) else { return }
-        let existing = reviewStore.row(promptID: question.char, capability: capability)
-        let row = PracticeReviewPlanner.settle(
-            existing: existing, promptID: question.char, capability: capability,
-            outcome: outcome, now: Int(Date().timeIntervalSince1970))
+        let slot = "\(question.char)\t\(capability)"
+        let pending: PendingReviewWrite
+        if let existingPending = specialtyPendingReview, existingPending.slot == slot {
+            pending = existingPending
+        } else {
+            let existing = reviewStore.row(promptID: question.char, capability: capability)
+            let row = PracticeReviewPlanner.settle(
+                existing: existing, promptID: question.char, capability: capability,
+                outcome: outcome, now: reviewNow())
+            pending = PendingReviewWrite(slot: slot, promptID: question.char,
+                                         capability: capability, outcome: outcome, row: row)
+            specialtyPendingReview = pending
+        }
         do {
-            try reviewStore.record(row)
+            try reviewStore.record(pending.row)
+            specialtySettled = true
+            specialtyPendingReview = nil
         } catch {
             specialtySettled = false
             feedbackLabel.stringValue = "这次进度未保存；请检查练习数据目录后重试。"
@@ -1102,9 +1477,64 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     private func announce(_ text: String) {
+        guard !text.isEmpty else { return }
+        if let receiver = announcementReceiverForTesting {
+            receiver(text)
+            return
+        }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: text,
                                          .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+    }
+
+    private func bumpLessonAnnouncement() { lessonAnnounceRevision += 1 }
+    private func bumpReviewAnnouncement() { reviewAnnounceRevision += 1 }
+
+    private func commitLessonRenderAnnouncement(_ text: String) {
+        guard lessonMode, lessonAnnounceRevision != lastLessonAnnouncedRevision else { return }
+        lastLessonAnnouncedRevision = lessonAnnounceRevision
+        announce(text)
+        focusLessonCurrentControl()
+    }
+
+    private func commitReviewRenderAnnouncement(_ text: String) {
+        guard reviewMode, reviewAnnounceRevision != lastReviewAnnouncedRevision else { return }
+        lastReviewAnnouncedRevision = reviewAnnounceRevision
+        announce(text)
+        focusReviewCurrentControl()
+    }
+
+    private func focusLessonCurrentControl() {
+        guard lessonMode else { return }
+        if lessonShowingDemo || lessonAwaitingContinue || lessonSaveFailureActive {
+            window?.makeFirstResponder(forwardButton)
+            return
+        }
+        if let session = lessonSession, session.currentStep == nil {
+            window?.makeFirstResponder(forwardButton)
+            return
+        }
+        if lessonSession?.currentStep?.kind == .trial {
+            if InHostTextInput.shared.practiceAvailable {
+                window?.makeFirstResponder(lessonTrialField)
+            }
+        } else if lessonSession?.currentStep != nil {
+            window?.makeFirstResponder(answerView)
+        }
+    }
+
+    private func focusReviewCurrentControl() {
+        guard reviewMode else { return }
+        if reviewItems.isEmpty || reviewSpecifying {
+            window?.makeFirstResponder(reviewCharField)
+            return
+        }
+        if reviewIndex >= reviewItems.count || reviewSaveFailureActive || reviewPending != nil
+            || (reviewSettled && !(reviewAwaitingRetry && !reviewRetrySolved)) {
+            window?.makeFirstResponder(forwardButton)
+            return
+        }
+        window?.makeFirstResponder(answerView)
     }
 
     @objc private func revealAnswer() {
@@ -1150,13 +1580,30 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewAwaitingRetry = false
+        reviewRetrySolved = false
+        reviewHelpUsed = false
+        reviewSpecifying = false
+        reviewPending = nil
+        reviewSaveFailureActive = false
+        lastReviewAnnouncedRevision = -1
+        lastLessonAnnouncedRevision = -1
+        lessonSaveFailureActive = false
+        specialtySettled = false
+        specialtyHelpUsed = false
+        specialtyPendingReview = nil
         lessonSession = nil
         lessonMode = false
         lessonShowingDemo = false
         lessonDemo = nil
         lessonAwaitingContinue = false
         lessonHoldingStep = nil
-        lessonReviewSettled = []
+        lessonTrialField.stringValue = ""
+        lessonTrialField.isHidden = true
+        resetLessonTrialTracking()
+        lessonPendingReviews = [:]
+        lessonReviewConsumed = []
+        lessonGroupID = ""
         practiceSessionHistoryClear()
         restoreSpecialtyControls()
         kindControl.isHidden = false
@@ -1213,6 +1660,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func enterReview() {
         guard !reviewMode else { return }
+        resetKeymapHighlight()
         if window == nil { build() }
         if lessonMode { exitLesson() }
         lessonReturnState = LessonReturnState(
@@ -1230,13 +1678,21 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         progressBar.isHidden = true
         lessonTrialField.isHidden = true
         reviewMessage = ""
+        reviewPending = nil
+        reviewAwaitingRetry = false
+        reviewRetrySolved = false
+        reviewHelpUsed = false
+        reviewSpecifying = false
+        reviewSpecifiedCapability = "code"
         reviewCharField.stringValue = ""
         reviewCharField.isHidden = true
         reviewSpecifyButton.isHidden = true
         reviewCapabilityControl.isHidden = true
+        answerView.clear()
+        answerView.isAnswered = false
         let enabledWeak = weakEnabled
         reviewItems = PracticeReviewPlanner.plan(
-            now: Int(Date().timeIntervalSince1970),
+            now: reviewNow(),
             weakEnabled: enabledWeak,
             weakRows: enabledWeak ? weakStore.rows : [:],
             progressRows: progress.rows,
@@ -1247,8 +1703,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewSaveFailureActive = false
+        reviewAnnounceRevision += 1
+        lastReviewAnnouncedRevision = -1
+        feedbackLabel.stringValue = ""
+        refreshSpecifiedCapabilities(for: reviewCharField.stringValue)
         renderReview()
-        if !reviewItems.isEmpty { window?.makeFirstResponder(answerView) }
+        focusReviewCurrentControl()
     }
 
     private func exitReview() {
@@ -1259,6 +1720,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewAwaitingRetry = false
+        reviewRetrySolved = false
+        reviewHelpUsed = false
+        reviewSpecifying = false
+        reviewPending = nil
+        reviewSaveFailureActive = false
+        lastReviewAnnouncedRevision = -1
+        restoreKeymapPreference()
+        resetKeymapHighlight()
         lessonReturnState = nil
         lessonTrialField.isHidden = true
         reviewCharField.stringValue = ""
@@ -1289,48 +1759,160 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     private func reviewReason(_ item: PracticeReviewPlanner.PlanItem) -> String {
+        if item.reasons.contains("specified") { return "你指定要练的字" }
         if item.reasons.contains("weak") { return "曾用拼音打出 · 可略过" }
         if item.reasons.contains("due") { return "上次需要提示或已到复习时间" }
         if item.reasons.contains("recent_wrong") || item.reasons.contains("old_wrong") {
             return "刚才或之前错过一次"
         }
-        if item.reasons.contains("specified") { return "你指定要练的字" }
         return "按计划复习"
     }
 
     @objc private func reviewCharSubmitted() { _ = acceptSpecifiedCharacter() }
-    @objc private func reviewSpecifyPressed() { _ = acceptSpecifiedCharacter() }
-
-    private func capabilityForSpecified(_ char: String, preferShort: Bool) -> (capability: String, message: String)? {
-        guard char.count == 1, let scalar = char.unicodeScalars.first, scalar.value >= 0x3400,
-              let hint = LearningHints.hint(for: char), !hint.isUnknown else {
-            return nil
+    @objc private func reviewSpecifyPressed() {
+        guard reviewMode else { return }
+        if reviewSpecifying {
+            cancelReviewSpecify()
+            return
         }
-        if preferShort {
-            if hint.short1 != nil { return ("code1", "指定简码：该字有一级简码") }
-            if hint.short2 != nil { return ("code2", "指定简码：该字有二级简码") }
-            if hint.short3 != nil { return ("code3", "指定简码：该字有三级简码") }
-            return nil
+        if reviewItems.isEmpty {
+            _ = acceptSpecifiedCharacter()
+            return
         }
-        guard let code = hint.code, !code.isEmpty else { return nil }
-        return ("code", "指定完整码：开始作答才保存记录")
+        reviewSpecifying = true
+        reviewMessage = ""
+        feedbackLabel.stringValue = ""
+        reviewCharField.stringValue = ""
+        refreshSpecifiedCapabilities(for: "")
+        bumpReviewAnnouncement()
+        renderReview()
     }
 
-    private func acceptSpecifiedCharacter(_ raw: String? = nil, preferShort: Bool? = nil) -> Bool {
+    @objc private func reviewCapabilityChanged() {
+        let options = specifiedCapabilityOptions(for: reviewCharField.stringValue)
+        let index = reviewCapabilityControl.selectedSegment
+        if options.indices.contains(index) {
+            reviewSpecifiedCapability = options[index].capability
+        }
+    }
+
+    /// Actual verified slots only: full code plus any registered level 1/2/3 short slots.
+    private func specifiedCapabilityOptions(for raw: String) -> [(capability: String, title: String)] {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return [("code", "完整码")] }
+        guard trimmed.count == 1, let scalar = trimmed.unicodeScalars.first, scalar.value >= 0x3400,
+              let hint = LearningHints.hint(for: trimmed), !hint.isUnknown else { return [] }
+        var options: [(capability: String, title: String)] = []
+        if let code = hint.code, !code.isEmpty { options.append(("code", "完整码")) }
+        if let short = hint.short1, !short.isEmpty { options.append(("code1", "一级")) }
+        if let short = hint.short2, !short.isEmpty { options.append(("code2", "二级")) }
+        if let short = hint.short3, !short.isEmpty { options.append(("code3", "三级")) }
+        return options
+    }
+
+    private func refreshSpecifiedCapabilities(for raw: String) {
+        let options = specifiedCapabilityOptions(for: raw)
+        let capabilities = options.map(\.capability)
+        if capabilities.contains(reviewSpecifiedCapability) {
+            // keep selection
+        } else if capabilities.contains("code") {
+            reviewSpecifiedCapability = "code"
+        } else if let first = capabilities.first {
+            reviewSpecifiedCapability = first
+        } else {
+            reviewSpecifiedCapability = ""
+        }
+        if options.isEmpty {
+            reviewCapabilityControl.segmentCount = 1
+            reviewCapabilityControl.setLabel("无可用槽", forSegment: 0)
+            reviewCapabilityControl.selectedSegment = 0
+            reviewCapabilityControl.isEnabled = false
+        } else {
+            reviewCapabilityControl.segmentCount = options.count
+            for (index, option) in options.enumerated() {
+                reviewCapabilityControl.setLabel(option.title, forSegment: index)
+            }
+            reviewCapabilityControl.selectedSegment =
+                options.firstIndex(where: { $0.capability == reviewSpecifiedCapability }) ?? 0
+            reviewCapabilityControl.isEnabled = true
+        }
+    }
+
+    private func failSpecifiedCharacter(_ message: String) -> Bool {
+        reviewMessage = message
+        bumpReviewAnnouncement()
+        renderReview()
+        feedbackLabel.stringValue = message
+        feedbackLabel.textColor = .systemOrange
+        return false
+    }
+
+    private func cancelReviewSpecify() {
+        guard reviewMode else { return }
+        reviewSpecifying = false
+        reviewMessage = ""
+        feedbackLabel.stringValue = ""
+        reviewCharField.stringValue = ""
+        InHostTextInput.shared.cancel()
+        refreshSpecifiedCapabilities(for: "")
+        bumpReviewAnnouncement()
+        renderReview()
+    }
+
+    private func acceptSpecifiedCharacter(_ raw: String? = nil, capability explicitCapability: String? = nil,
+                                          preferShort: Bool? = nil) -> Bool {
+        if reviewPending != nil {
+            return failSpecifiedCharacter("先重试保存当前进度。")
+        }
         let input = raw ?? reviewCharField.stringValue
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         reviewCharField.stringValue = ""
-        let wantShort = preferShort ?? (reviewCapabilityControl.selectedSegment == 1)
-        guard let choice = capabilityForSpecified(trimmed, preferShort: wantShort) else {
-            reviewMessage = wantShort && trimmed.count == 1
-                ? "这个字没有可用的简码槽；请选择完整码。"
-                : "只接受一个随包可练的汉字。"
-            renderReview()
-            return false
+        guard trimmed.count == 1, let scalar = trimmed.unicodeScalars.first, scalar.value >= 0x3400 else {
+            refreshSpecifiedCapabilities(for: "")
+            return failSpecifiedCharacter("只接受一个随包可练的汉字。")
         }
-        reviewMessage = choice.message
+        let options = specifiedCapabilityOptions(for: trimmed)
+        guard !options.isEmpty else {
+            refreshSpecifiedCapabilities(for: "")
+            return failSpecifiedCharacter("只接受一个随包可练的汉字。")
+        }
+        let capability: String
+        if let explicitCapability {
+            guard options.contains(where: { $0.capability == explicitCapability }) else {
+                refreshSpecifiedCapabilities(for: "")
+                return failSpecifiedCharacter("这个字没有该练习槽。")
+            }
+            capability = explicitCapability
+        } else if preferShort == true {
+            guard let firstShort = options.first(where: { $0.capability != "code" })?.capability else {
+                refreshSpecifiedCapabilities(for: "")
+                return failSpecifiedCharacter("这个字没有可用的简码槽；请选择完整码。")
+            }
+            capability = firstShort
+        } else if preferShort == false {
+            guard options.contains(where: { $0.capability == "code" }) else {
+                refreshSpecifiedCapabilities(for: "")
+                return failSpecifiedCharacter("这个字没有可用的完整码。")
+            }
+            capability = "code"
+        } else if options.contains(where: { $0.capability == reviewSpecifiedCapability }) {
+            capability = reviewSpecifiedCapability
+        } else if let first = options.first?.capability {
+            capability = first
+        } else {
+            refreshSpecifiedCapabilities(for: "")
+            return failSpecifiedCharacter("这个字没有可用的练习槽。")
+        }
+        let title: String
+        switch capability {
+        case "code1": title = "一级简码"
+        case "code2": title = "二级简码"
+        case "code3": title = "三级简码"
+        default: title = "完整码"
+        }
+        reviewMessage = "指定\(title)：开始作答才保存记录"
         let base = PracticeReviewPlanner.plan(
-            now: Int(Date().timeIntervalSince1970),
+            now: reviewNow(),
             weakEnabled: weakEnabled,
             weakRows: weakEnabled ? weakStore.rows : [:],
             progressRows: progress.rows,
@@ -1338,7 +1920,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             available: { [weak self] prompt, capability in
                 self?.reviewAvailable(prompt, capability) ?? false
             },
-            specified: [(trimmed, choice.capability)])
+            specified: [(trimmed, capability)])
         if let first = base.first(where: { $0.reasons.contains("specified") }) {
             var merged = base
             merged.removeAll { $0.promptID == first.promptID && $0.capability == first.capability }
@@ -1346,41 +1928,62 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             reviewItems = Array(merged.prefix(PracticeReviewPlanner.maxGroup))
         } else {
             reviewItems = [PracticeReviewPlanner.PlanItem(promptID: trimmed,
-                                                          capability: choice.capability,
+                                                          capability: capability,
                                                           reasons: ["specified"])]
         }
+        reviewSpecifying = false
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewHelpUsed = false
+        reviewAwaitingRetry = false
+        reviewRetrySolved = false
+        refreshSpecifiedCapabilities(for: "")
+        answerView.clear()
+        answerView.isAnswered = false
+        feedbackLabel.stringValue = ""
+        bumpReviewAnnouncement()
         renderReview()
-        window?.makeFirstResponder(answerView)
+        feedbackLabel.stringValue = reviewMessage
         return true
     }
 
     private func renderReview() {
         guard reviewMode, content != nil else { return }
-        if reviewItems.isEmpty {
+        if reviewItems.isEmpty || reviewSpecifying {
+            let specifying = reviewSpecifying
             glyphCaption.isHidden = false
-            glyphCaption.stringValue = "复习"
+            glyphCaption.stringValue = specifying ? "复习 · 指定一个字" : "复习"
             questionLabel.text = ""
-            promptLabel.stringValue = "暂时没有待复习的字"
+            promptLabel.stringValue = specifying ? "输入一个字，选择想练的能力" : "暂时没有待复习的字"
             answerView.isHidden = true
             explanation.isHidden = false
-            explanation.showPlaceholder("先完成专项练习或指定一个字；到期后会在这里提醒。")
-            feedbackLabel.stringValue = reviewMessage.isEmpty ? "暂时没有待复习的字" : reviewMessage
+            explanation.showPlaceholder(specifying
+                ? "只接受一个随包可练的汉字；指定本身不保存成绩。"
+                : "先完成专项练习或指定一个字；到期后会在这里提醒。")
+            feedbackLabel.stringValue = reviewMessage.isEmpty
+                ? (specifying ? "输入一个字后回车；取消可返回原队列。" : "暂时没有待复习的字")
+                : reviewMessage
             revealButton.isHidden = true
             forwardButton.isHidden = true
             reviewCharField.isHidden = false
             reviewSpecifyButton.isHidden = false
+            reviewSpecifyButton.title = specifying ? "取消指定" : "指定一个字"
             reviewCapabilityControl.isHidden = false
-            goalLabel.stringValue = "复习 · 空"
-            progressLabel.stringValue = "不自动开启记录；可随时回专项"
+            refreshSpecifiedCapabilities(for: reviewCharField.stringValue)
+            goalLabel.stringValue = specifying ? "复习 · 指定" : "复习 · 空"
+            progressLabel.stringValue = specifying ? "指定不写成绩，取消返回原队列" : "不自动开启记录；可随时回专项"
             relayout()
+            let announcement = feedbackLabel.stringValue.isEmpty
+                ? (specifying ? "指定一个字。输入一个字后回车；取消可返回原队列。" : "暂时没有待复习的字。")
+                : feedbackLabel.stringValue
+            commitReviewRenderAnnouncement(announcement)
             return
         }
         reviewCharField.isHidden = true
-        reviewSpecifyButton.isHidden = true
         reviewCapabilityControl.isHidden = true
+        reviewSpecifyButton.isHidden = false
+        reviewSpecifyButton.title = "指定一个字"
         if reviewIndex >= reviewItems.count {
             glyphCaption.isHidden = false
             glyphCaption.stringValue = "复习"
@@ -1391,11 +1994,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             explanation.showPlaceholder("下一次到期时会在这里出现；现在可回去写字。")
             feedbackLabel.stringValue = "已复习 \(reviewItems.count) 项 · 明天再练" + (reviewItems.first.map { "『\($0.promptID)』" } ?? "")
             revealButton.isHidden = true
+            forwardButton.isHidden = false
             forwardButton.title = "回专项"
             forwardButton.isEnabled = true
             goalLabel.stringValue = "复习 · 本轮结束"
             progressLabel.stringValue = "专项进度保持不变"
             relayout()
+            commitReviewRenderAnnouncement(feedbackLabel.stringValue)
             return
         }
         let item = reviewItems[reviewIndex]
@@ -1407,7 +2012,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         promptLabel.stringValue = reviewReason(item)
         answerView.isHidden = false
         forwardButton.isHidden = false
-        if reviewSettled {
+        if reviewSettled && !(reviewAwaitingRetry && !reviewRetrySolved) {
             answerView.showAnswer(target.answer)
             explanation.isHidden = false
             explanation.show(char: item.promptID, roots: hint?.roots ?? [],
@@ -1426,33 +2031,89 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                  target: "答案 \(target.answer.uppercased())", revealsAnswer: true)
             } else {
                 explanation.isHidden = false
-                explanation.showPlaceholder("先独立作答；错答或揭答会标记为有提示。")
+                explanation.showPlaceholder(reviewAwaitingRetry
+                    ? "再试一次；首错已保留，可看答案。"
+                    : "先独立作答；错答或揭答会标记为有提示。")
             }
             revealButton.isHidden = false
             revealButton.isEnabled = true
-            forwardButton.title = "跳过"
+            forwardButton.title = reviewPending != nil
+                ? "重试保存"
+                : (reviewSettled ? "下一项" : "跳过")
             forwardButton.isEnabled = true
-        }
-        if !reviewSettled, answerView.text.isEmpty {
-            answerView.capacity = target.capacity
-            answerView.isAnswered = false
-            answerView.setActive(true)
+            if answerView.text.isEmpty {
+                answerView.capacity = target.capacity
+                answerView.isAnswered = false
+                answerView.setActive(true)
+            }
         }
         goalLabel.stringValue = "复习 · 第 \(reviewIndex + 1)/\(reviewItems.count) 项"
         progressLabel.stringValue = "专项进度与解锁保持不变"
         relayout()
+        let questionText = "复习，\(item.promptID)，\(lessonCapabilityTitle(item.capability == "code2" ? "short2" : item.capability == "roots" ? "root_key" : item.capability))。\(reviewReason(item))"
+        let announcement: String
+        if reviewSaveFailureActive || reviewPending != nil {
+            announcement = "这次进度未保存；请检查练习数据目录后重试。"
+        } else if !feedbackLabel.stringValue.isEmpty {
+            announcement = feedbackLabel.stringValue
+        } else {
+            announcement = questionText
+        }
+        commitReviewRenderAnnouncement(announcement)
     }
 
     private func submitReview(_ text: String) {
-        guard reviewMode, !reviewSettled, reviewIndex < reviewItems.count else { return }
+        guard reviewMode, reviewIndex < reviewItems.count else { return }
         guard let target = currentReviewTarget(reviewItems[reviewIndex]) else { return }
+        bumpReviewAnnouncement()
         let correct = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == target.answer
-        let outcome = correct ? (reviewRevealed ? "help" : "solo") : "wrong"
-        if settleReview(outcome) {
-            feedbackLabel.stringValue = correct
-                ? (reviewRevealed ? "看提示后完成" : "独立答对")
-                : "✗ 再想想；答案已展示"
+        if reviewSettled {
+            guard reviewAwaitingRetry, !reviewRetrySolved else { return }
+            if correct {
+                reviewAwaitingRetry = false
+                reviewRetrySolved = true
+                answerView.showAnswer(target.answer)
+                feedbackLabel.stringValue = "重试完成；首错仍保留"
+                feedbackLabel.textColor = .secondaryLabelColor
+                renderReview()
+            } else {
+                answerView.clear()
+                answerView.isAnswered = false
+                answerView.setActive(true)
+                feedbackLabel.stringValue = "再试一次；首错已保留"
+                feedbackLabel.textColor = .systemOrange
+                renderReview()
+            }
+            return
+        }
+        if !correct {
+            let saved = settleReview("wrong")
+            if saved {
+                reviewAwaitingRetry = true
+                reviewRetrySolved = false
+                answerView.clear()
+                answerView.isAnswered = false
+                answerView.setActive(true)
+                feedbackLabel.stringValue = "✗ 再试一次；首错已保留"
+                feedbackLabel.textColor = .systemOrange
+            }
             renderReview()
+            if !saved {
+                feedbackLabel.stringValue = "这次进度未保存；请检查练习数据目录后重试。"
+                feedbackLabel.textColor = .systemOrange
+            }
+            return
+        }
+        let outcome = (reviewRevealed || reviewHelpUsed) ? "help" : "solo"
+        let saved = settleReview(outcome)
+        if saved {
+            feedbackLabel.stringValue = reviewRevealed ? "看提示后完成" : "独立答对"
+            feedbackLabel.textColor = .secondaryLabelColor
+        }
+        renderReview()
+        if !saved {
+            feedbackLabel.stringValue = "这次进度未保存；请检查练习数据目录后重试。"
+            feedbackLabel.textColor = .systemOrange
         }
     }
 
@@ -1460,18 +2121,36 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func settleReview(_ outcome: String) -> Bool {
         guard !reviewSettled, reviewIndex < reviewItems.count else { return false }
         let item = reviewItems[reviewIndex]
-        let existing = reviewStore.row(promptID: item.promptID, capability: item.capability)
-        let row = PracticeReviewPlanner.settle(
-            existing: existing, promptID: item.promptID, capability: item.capability,
-            outcome: outcome, now: Int(Date().timeIntervalSince1970))
+        let slot = "\(item.promptID)\t\(item.capability)"
+        let pending: PendingReviewWrite
+        if let existingPending = reviewPending, existingPending.slot == slot {
+            pending = existingPending
+        } else {
+            let existing = reviewStore.row(promptID: item.promptID, capability: item.capability)
+            let row = PracticeReviewPlanner.settle(
+                existing: existing, promptID: item.promptID, capability: item.capability,
+                outcome: outcome, now: reviewNow())
+            pending = PendingReviewWrite(slot: slot, promptID: item.promptID,
+                                         capability: item.capability, outcome: outcome, row: row)
+            reviewPending = pending
+        }
         do {
-            try reviewStore.record(row)
+            try reviewStore.record(pending.row)
             reviewSettled = true
-            if outcome == "help" || outcome == "solo" || outcome == "wrong" {
+            reviewPending = nil
+            if reviewSaveFailureActive {
+                reviewSaveFailureActive = false
+                bumpReviewAnnouncement()
+            }
+            if pending.outcome == "help" || pending.outcome == "solo" || pending.outcome == "wrong" {
                 session.setWeak(nil)
             }
             return true
         } catch {
+            if !reviewSaveFailureActive {
+                reviewSaveFailureActive = true
+                bumpReviewAnnouncement()
+            }
             feedbackLabel.stringValue = "这次进度未保存；请检查练习数据目录后重试。"
             feedbackLabel.textColor = .systemOrange
             return false
@@ -1479,9 +2158,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     private func revealReview() {
-        guard reviewMode, !reviewSettled, reviewIndex < reviewItems.count else { return }
+        guard reviewMode, reviewIndex < reviewItems.count else { return }
+        guard !reviewSettled || (reviewAwaitingRetry && !reviewRetrySolved) else { return }
         reviewRevealed = true
-        feedbackLabel.stringValue = "已揭答；请再独立作答。"
+        feedbackLabel.stringValue = reviewAwaitingRetry
+            ? "已展示答案；重试仍保留首错。"
+            : "已揭答；请再独立作答。"
+        bumpReviewAnnouncement()
         renderReview()
     }
 
@@ -1491,12 +2174,26 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             exitReview()
             return
         }
-        if !reviewSettled { _ = settleReview("skip") }
+        if !reviewSettled {
+            guard settleReview("skip") else {
+                renderReview()
+                return
+            }
+        }
+        if feedbackLabel.stringValue.contains("进度未保存") {
+            feedbackLabel.stringValue = ""
+        }
         reviewIndex += 1
         reviewSettled = false
         reviewRevealed = false
+        reviewAwaitingRetry = false
+        reviewRetrySolved = false
+        reviewHelpUsed = false
+        reviewSpecifying = false
+        feedbackLabel.stringValue = ""
+        resetKeymapHighlight()
         answerView.clear()
-        if reviewIndex < reviewItems.count { window?.makeFirstResponder(answerView) }
+        bumpReviewAnnouncement()
         renderReview()
     }
 
@@ -1522,6 +2219,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let created: FirstLessonSession?
         let stepCount: Int
         var stepsByID: [String: FirstLessonSession.Step] = [:]
+        var groupID = "first-lesson"
         if let unit = courseUnit {
             guard let course = LessonCourse.load(), let group = course.firstGroup(for: unit),
                   let steps = course.steps(for: group) else {
@@ -1529,6 +2227,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 feedbackLabel.textColor = .secondaryLabelColor
                 return
             }
+            groupID = group.id
             created = FirstLessonSession(steps: steps, receiver: receiver)
             stepsByID = Dictionary(uniqueKeysWithValues: steps.map { ($0.id, $0) })
             stepCount = steps.count
@@ -1563,10 +2262,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonStepID = nil
         lessonTrialField.stringValue = ""
         lessonTrialField.isHidden = true
-        lessonTrialPaste = false
-        lessonTrialUsedPinyin = false
-        lessonTrialMessage = ""
-        lessonReviewSettled = []
+        resetLessonTrialTracking()
+        lessonGroupID = groupID
+        lessonPendingReviews = [:]
+        lessonReviewConsumed = []
+        lessonSaveFailureActive = false
+        lessonAnnounceRevision += 1
+        lastLessonAnnouncedRevision = -1
         configureLessonControls()
         kindControl.isHidden = true
         strokeTitle.isHidden = true
@@ -1576,17 +2278,17 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         progressBar.isHidden = true
         created.start()
         renderLesson()
-        if !lessonShowingDemo, created.currentStep != nil {
-            window?.makeFirstResponder(answerView)
-        } else {
-            window?.makeFirstResponder(nil)
-        }
+        focusLessonCurrentControl()
     }
 
     private func exitLesson() {
         guard lessonMode else { return }
         let snapshot = lessonReturnState
         lessonMode = false
+        restoreKeymapPreference()
+        resetKeymapHighlight()
+        lastLessonAnnouncedRevision = -1
+        lessonSaveFailureActive = false
         lessonSession = nil
         lessonShowingDemo = false
         lessonDemo = nil
@@ -1598,14 +2300,16 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonReturnState = nil
         lessonTrialField.stringValue = ""
         lessonTrialField.isHidden = true
-        lessonTrialPaste = false
-        lessonTrialUsedPinyin = false
-        lessonTrialMessage = ""
+        resetLessonTrialTracking()
+        lessonPendingReviews = [:]
+        lessonReviewConsumed = []
+        lessonGroupID = ""
         reviewMode = false
         reviewItems = []
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewPending = nil
         reviewCharField.stringValue = ""
         reviewCharField.isHidden = true
         reviewSpecifyButton.isHidden = true
@@ -1675,7 +2379,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     @objc private func lessonExitPressed() {
-        if reviewMode { exitReview() } else { exitLesson() }
+        if reviewMode {
+            if reviewSpecifying { cancelReviewSpecify() } else { exitReview() }
+        } else {
+            exitLesson()
+        }
     }
     @objc private func lessonRevealPressed() {
         if reviewMode { revealReview() } else { revealLesson() }
@@ -1709,30 +2417,28 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func advanceLesson() {
         guard lessonMode else { return }
+        if !lessonPendingReviews.isEmpty {
+            syncLessonOutcomesToReview()
+            if !lessonPendingReviews.isEmpty {
+                renderLesson()
+                return
+            }
+            renderLesson()
+        }
         if lessonShowingDemo {
             lessonShowingDemo = false
             lessonDemo = nil
-            lessonFeedback = "现在自己试一次。"
+            lessonFeedback = ""
+            bumpLessonAnnouncement()
             renderLesson()
-            if lessonSession?.currentStep?.kind == .trial,
-               InHostTextInput.shared.practiceAvailable {
-                window?.makeFirstResponder(lessonTrialField)
-            } else if lessonSession?.currentStep != nil {
-                window?.makeFirstResponder(answerView)
-            }
             return
         }
         if lessonAwaitingContinue {
             lessonAwaitingContinue = false
             lessonHoldingStep = nil
             lessonFeedback = ""
+            bumpLessonAnnouncement()
             renderLesson()
-            if lessonSession?.currentStep?.kind == .trial,
-               InHostTextInput.shared.practiceAvailable {
-                window?.makeFirstResponder(lessonTrialField)
-            } else if lessonSession?.currentStep != nil {
-                window?.makeFirstResponder(answerView)
-            }
             return
         }
         guard let session = lessonSession else { return }
@@ -1740,6 +2446,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             if step.kind == .trial {
                 _ = session.skip()
                 lessonFeedback = "已跳过试打，下一项继续。"
+                bumpLessonAnnouncement()
+                renderLesson()
+            } else {
+                _ = session.skip()
+                lessonFeedback = "已跳过当前题，下一项继续。"
+                bumpLessonAnnouncement()
                 renderLesson()
             }
             return
@@ -1758,17 +2470,20 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
               step.kind == .trial else { return }
         guard InHostTextInput.shared.practiceAvailable else {
             lessonFeedback = "缺少练习码表，试打不可用；可跳过或回专项。"
+            bumpLessonAnnouncement()
             renderLesson()
             return
         }
         if lessonTrialForceComposingForTesting || InHostTextInput.shared.isComposing(field: lessonTrialField) {
             lessonFeedback = "先完成合成，再按回车核对文字。"
+            bumpLessonAnnouncement()
             renderLesson()
             return
         }
         let text = lessonTrialField.stringValue
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             lessonFeedback = "先输入文字，再按回车核对。"
+            bumpLessonAnnouncement()
             renderLesson()
             return
         }
@@ -1779,17 +2494,46 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         renderLesson()
     }
 
-    func controlTextDidChange(_ notification: Notification) {
-        guard let field = notification.object as? NSTextField, field === lessonTrialField else { return }
-        if InHostTextInput.shared.takeCompositionCommit(for: field) {
-            lessonTrialUsedPinyin = InHostTextInput.shared.lastCommittedSource(for: field) == .pinyin
-            lessonTrialPaste = false
-        } else if !InHostTextInput.shared.isComposing(field: field) {
-            lessonTrialPaste = true
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        if control === lessonTrialField, commandSelector == #selector(NSTextView.paste(_:)) {
+            lessonTrialPasteCommandPending = true
         }
+        return false
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        guard let field = notification.object as? NSTextField else { return }
+        if field === reviewCharField {
+            refreshSpecifiedCapabilities(for: field.stringValue)
+            return
+        }
+        guard field === lessonTrialField else { return }
+        let commits = InHostTextInput.shared.takeCompositionCommits(for: field)
+        let newText = field.stringValue
+        if !commits.isEmpty {
+            for commit in commits {
+                if commit.source == .pinyin {
+                    lessonTrialUsedPinyin = true
+                } else if commit.source == nil {
+                    lessonTrialUsedUnknown = true
+                }
+            }
+            lessonTrialPasteCommandPending = false
+            lessonTrialObservedText = newText
+            return
+        }
+        if InHostTextInput.shared.isComposing(field: field) { return }
+        if lessonTrialPasteCommandPending {
+            lessonTrialPaste = true
+            lessonTrialPasteCommandPending = false
+        } else if newText != lessonTrialObservedText, newText.count >= lessonTrialObservedText.count {
+            lessonTrialUsedUnknown = true
+        }
+        lessonTrialObservedText = newText
     }
 
     private func receiveLessonEvent(_ event: FirstLessonSession.Event) {
+        bumpLessonAnnouncement()
         switch event {
         case .demonstrated(let stepID, let target, let roots, let shortCode, let fullCode):
             lessonShowingDemo = true
@@ -1810,7 +2554,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             lessonFeedback = "已揭答：\(answer.uppercased())，请再独立打一次。"
         case .retried(_, _, let correct):
             lessonAwaitingContinue = correct
-            if !correct { lessonFeedback = "再试一次。" }
+            if !correct {
+                answerView.clear()
+                answerView.setActive(true)
+                lessonFeedback = "再试一次。"
+            }
         case .reviewed(let stepID, _):
             lessonFeedback = "回看：\(stepID)"
         case .skipped(let stepID):
@@ -1820,7 +2568,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 lessonAwaitingContinue = true
                 var message = "文字一致：\(target)（只说明文字匹配，不代表掌握五笔）"
                 if lessonTrialPaste { message += " · 粘贴不计独立" }
-                else if lessonTrialUsedPinyin { message += " · 用了拼音兜底" }
+                if lessonTrialUsedPinyin { message += " · 用了拼音兜底" }
                 lessonTrialMessage = message
                 lessonFeedback = message
             } else {
@@ -1833,31 +2581,58 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         syncLessonOutcomesToReview()
     }
 
+    private func reviewCapability(for capability: String) -> String? {
+        switch capability {
+        case "short1", "code1": return "code1"
+        case "short2", "code2": return "code2"
+        case "short3", "code3": return "code3"
+        case "code": return "code"
+        case "root_key": return "roots"
+        case "recognition": return "recognition"
+        case "split": return "split"
+        case "phrase": return "phrase"
+        default: return nil
+        }
+    }
+
     private func syncLessonOutcomesToReview() {
         guard let session = lessonSession else { return }
-        for outcome in session.outcomesInOrder where !lessonReviewSettled.contains(outcome.stepID) {
-            guard let step = lessonStepsByID[outcome.stepID] else { continue }
-            lessonReviewSettled.insert(outcome.stepID)
-            let capability: String
-            switch step.capability {
-            case "short1", "code1": capability = "code1"
-            case "short2", "code2": capability = "code2"
-            case "short3", "code3": capability = "code3"
-            case "code": capability = "code"
-            case "root_key": capability = "roots"
-            case "recognition": capability = "recognition"
-            case "split": capability = "split"
-            case "phrase": capability = "phrase"
-            case "roots": continue
-            default: continue
+        var failed = false
+        for outcome in session.outcomesInOrder where outcome.role == .quiz {
+            let consumeKey = "\(lessonGroupID)\t\(outcome.target)\t\(outcome.capability)"
+            guard !lessonReviewConsumed.contains(consumeKey) else { continue }
+            guard let capability = reviewCapability(for: outcome.capability) else { continue }
+            let slot = "\(outcome.target)\t\(capability)"
+            let pending: PendingReviewWrite
+            if let existingPending = lessonPendingReviews[slot] {
+                pending = existingPending
+            } else {
+                let existing = reviewStore.row(promptID: outcome.target, capability: capability)
+                let row = PracticeReviewPlanner.settle(
+                    existing: existing, promptID: outcome.target, capability: capability,
+                    outcome: outcome.result.rawValue, now: reviewNow())
+                pending = PendingReviewWrite(slot: slot, promptID: outcome.target,
+                                             capability: capability,
+                                             outcome: outcome.result.rawValue, row: row)
+                lessonPendingReviews[slot] = pending
             }
-            let existing = reviewStore.row(promptID: step.target, capability: capability)
-            let row = PracticeReviewPlanner.settle(
-                existing: existing, promptID: step.target, capability: capability,
-                outcome: outcome.result.rawValue, now: Int(Date().timeIntervalSince1970))
-            do { try reviewStore.record(row) } catch {
-                lessonFeedback = "这次进度未保存；请检查练习数据目录后重试。"
+            do {
+                try reviewStore.record(pending.row)
+                lessonPendingReviews.removeValue(forKey: slot)
+                lessonReviewConsumed.insert(consumeKey)
+            } catch {
+                failed = true
             }
+        }
+        let failedNow = failed || !lessonPendingReviews.isEmpty
+        if failedNow != lessonSaveFailureActive {
+            lessonSaveFailureActive = failedNow
+            bumpLessonAnnouncement()
+        }
+        if failedNow {
+            lessonFeedback = "这次进度未保存；请检查练习数据目录后重试。"
+        } else if lessonFeedback.hasPrefix("这次进度未保存") {
+            lessonFeedback = ""
         }
     }
 
@@ -1882,6 +2657,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func renderLesson() {
         guard lessonMode, let session = lessonSession, content != nil else { return }
         syncLessonOutcomesToReview()
+        let saveFailed = !lessonPendingReviews.isEmpty
         if lessonShowingDemo, let demo = lessonDemo {
             glyphCaption.stringValue = "短课 · 示范"
             glyphCaption.isHidden = false
@@ -1904,6 +2680,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             goalLabel.stringValue = "短课 · 示范"
             progressLabel.stringValue = "跟着看字根和键位，不计入专项进度"
             relayout()
+            commitLessonRenderAnnouncement("示范，\(demo.target)。\(lessonDemoPrompt)")
             return
         }
         if lessonAwaitingContinue, let step = lessonHoldingStep {
@@ -1932,23 +2709,43 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                  code: hint?.code ?? step.fullCode ?? "",
                                  short1: hint?.short1, short2: hint?.short2, short3: hint?.short3,
                                  target: lessonAnswerTarget(step), revealsAnswer: true)
-                let outcome = session.outcomesInOrder.last(where: { $0.stepID == step.id })
+                let outcome = session.outcome(for: step.id)
+                let completion = session.completion(for: step.id)
                 let resultText: String
-                switch outcome?.result {
-                case .solo: resultText = "独立答对"
-                case .help: resultText = "看提示后完成"
-                case .wrong: resultText = "重试完成"
-                case .skip: resultText = "已跳过"
-                case nil: resultText = "完成"
+                switch step.role {
+                case .guided:
+                    resultText = completion?.skipped == true ? "已跳过" : "跟上了"
+                case .reinforcement:
+                    resultText = completion?.skipped == true ? "已跳过" : "找到了"
+                case .quiz:
+                    switch outcome?.result {
+                    case .solo: resultText = "独立答对"
+                    case .help: resultText = "看提示后完成"
+                    case .wrong: resultText = "重试完成"
+                    case .skip: resultText = "已跳过"
+                    case nil: resultText = "完成"
+                    }
+                case .trial:
+                    resultText = lessonTrialMessage.isEmpty ? "完成" : lessonTrialMessage
+                case .demo:
+                    resultText = "完成"
                 }
                 feedbackLabel.stringValue = "\(resultText)。空格或继续下一项。"
             }
+            if saveFailed {
+                feedbackLabel.stringValue = "这次进度未保存；请检查练习数据目录后重试。"
+                feedbackLabel.textColor = .systemOrange
+            }
             revealButton.isHidden = true
-            forwardButton.title = "继续"
+            forwardButton.title = saveFailed ? "重试保存" : "继续"
             forwardButton.isEnabled = true
-            goalLabel.stringValue = "短课 · 已答 \(session.outcomesInOrder.count)/\(max(lessonTotalSteps, 1))"
+            goalLabel.stringValue = "短课 · 已答 \(session.completedCount)/\(max(lessonTotalSteps, 1))"
             progressLabel.stringValue = "不记入专项进度，可随时回专项"
             relayout()
+            let announcement = saveFailed
+                ? "这次进度未保存；请检查练习数据目录后重试。"
+                : feedbackLabel.stringValue
+            commitLessonRenderAnnouncement(announcement)
             return
         }
         if let step = session.currentStep {
@@ -1958,12 +2755,14 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 answerView.clear()
                 answerView.isAnswered = false
                 answerView.setActive(true)
+                resetKeymapHighlight()
+                if step.role == .quiz, showsKeymap {
+                    showsKeymap = false
+                    keymapTemporarilyHidden = true
+                }
                 if step.kind != .trial { answerView.capacity = max(1, step.answer.count) }
                 if step.kind == .trial {
-                    lessonTrialField.stringValue = ""
-                    lessonTrialPaste = false
-                    lessonTrialUsedPinyin = false
-                    lessonTrialMessage = ""
+                    resetLessonTrialTracking(clearText: true)
                 }
             }
             glyphCaption.isHidden = false
@@ -2002,14 +2801,33 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 }
                 revealButton.isHidden = false
                 revealButton.isEnabled = true
-                forwardButton.title = "继续"
-                forwardButton.isEnabled = false
+                forwardButton.title = "跳过"
+                forwardButton.isEnabled = true
             }
-            feedbackLabel.stringValue = lessonFeedback.isEmpty ? "看题面作答；答对会停住等你继续。" : lessonFeedback
+            if saveFailed {
+                forwardButton.title = "重试保存"
+                forwardButton.isEnabled = true
+            }
+            feedbackLabel.stringValue = saveFailed
+                ? "这次进度未保存；请检查练习数据目录后重试。"
+                : (lessonFeedback.isEmpty ? "看题面作答；答对会停住等你继续。" : lessonFeedback)
+            if saveFailed { feedbackLabel.textColor = .systemOrange }
             backButton.isEnabled = true
-            goalLabel.stringValue = "短课 · 第 \(session.outcomesInOrder.count + 1) 项 / \(max(lessonTotalSteps, 1))"
+            goalLabel.stringValue = "短课 · 第 \(session.completedCount + 1) 项 / \(max(lessonTotalSteps, 1))"
             progressLabel.stringValue = "专项进度与解锁保持不变"
             relayout()
+            let questionText = lessonQuestionAnnouncement(step)
+            let announcement: String
+            if saveFailed {
+                announcement = "这次进度未保存；请检查练习数据目录后重试。"
+            } else if lessonFeedback.hasPrefix("已跳过") {
+                announcement = "\(lessonFeedback)。\(questionText)"
+            } else if !lessonFeedback.isEmpty {
+                announcement = lessonFeedback
+            } else {
+                announcement = questionText
+            }
+            commitLessonRenderAnnouncement(announcement)
             return
         }
         // 完成全部步骤后只结算一次，再点完成回到专项。
@@ -2021,15 +2839,39 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         answerView.isHidden = true
         lessonTrialField.isHidden = true
         explanation.isHidden = false
-        explanation.showPlaceholder("回去写字时试试刚才学过的「明」。")
+        explanation.showPlaceholder("下一步：回去写字时试着用五笔打出刚学的字；也可以回专项。")
         revealButton.isHidden = true
-        forwardButton.title = "完成并回专项"
+        forwardButton.title = saveFailed ? "重试保存" : "完成并回专项"
         forwardButton.isEnabled = true
+        backButton.title = "回去写字"
+        backButton.setAccessibilityLabel("回去写字")
+        backButton.target = self
+        backButton.action = #selector(closeToWriting)
         backButton.isEnabled = true
-        feedbackLabel.stringValue = lessonFeedback
+        feedbackLabel.stringValue = saveFailed
+            ? "这次进度未保存；请检查练习数据目录后重试。"
+            : lessonFeedback
+        if saveFailed { feedbackLabel.textColor = .systemOrange }
         goalLabel.stringValue = "短课 · 本轮结束"
         progressLabel.stringValue = "专项进度保持不变"
         relayout()
+        let nextStep = "下一步：回去写字时试着用五笔打出刚学的字；也可以回专项。"
+        let announcement = saveFailed
+            ? "这次进度未保存；请检查练习数据目录后重试。"
+            : "\(lessonFeedback)。\(nextStep)"
+        commitLessonRenderAnnouncement(announcement)
+    }
+
+    private func lessonQuestionAnnouncement(_ step: FirstLessonSession.Step) -> String {
+        let title = lessonCapabilityTitle(step.capability)
+        switch step.role {
+        case .trial:
+            return "试打，\(step.target)。\(step.prompt)"
+        case .demo:
+            return "示范，\(step.target)。\(step.prompt)"
+        default:
+            return "\(title)，\(step.target)。\(step.prompt)"
+        }
     }
 
     private func lessonCapabilityTitle(_ capability: String) -> String {
@@ -2051,6 +2893,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let width = Self.contentWidth
         let margin = Self.margin
         let inner = width - margin * 2
+        setEntryButtonsHidden(true)
         var y = Gap.top
         let cardStart = y
         y += Gap.cardPadding
@@ -2064,9 +2907,6 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         answerView.frame = NSRect(x: margin, y: y, width: inner, height: Gap.codeAnswerHeight)
         lessonTrialField.frame = NSRect(x: margin, y: y, width: inner, height: 28)
         reviewCharField.frame = NSRect(x: margin, y: y, width: inner, height: 28)
-        if reviewMode {
-            reviewCapabilityControl.frame = NSRect(x: margin + 120, y: y + Gap.codeAnswerHeight + Gap.afterAnswer + PracticeExplanationView.height + Gap.afterExplanation + Gap.cardPadding + Gap.feedbackHeight + Gap.afterFeedback + Gap.navHeight + Gap.afterNav, width: 160, height: Gap.navHeight)
-        }
         y += Gap.codeAnswerHeight + Gap.afterAnswer
         explanation.frame = NSRect(x: margin, y: y, width: inner, height: PracticeExplanationView.height)
         y += PracticeExplanationView.height + Gap.afterExplanation
@@ -2082,16 +2922,29 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         revealButton.frame = NSRect(x: margin + inner - navWidth - 8 - revealWidth, y: y,
                                     width: revealWidth, height: Gap.navHeight)
         if reviewMode {
-            reviewCapabilityControl.frame = NSRect(x: margin + navWidth + 12, y: y + 2,
-                                                   width: 150, height: Gap.navHeight - 4)
-            reviewSpecifyButton.frame = NSRect(x: margin + inner - navWidth - 8 - revealWidth, y: y,
-                                               width: revealWidth, height: Gap.navHeight)
-            reviewSpecifyButton.isHidden = reviewItems.isEmpty ? false : true
+            let showSpecify = reviewItems.isEmpty || reviewSpecifying
+            if showSpecify {
+                reviewCapabilityControl.frame = NSRect(x: margin + navWidth + 12, y: y + 2,
+                                                       width: max(120, inner - navWidth * 2 - 160),
+                                                       height: Gap.navHeight - 4)
+                reviewSpecifyButton.frame = NSRect(x: margin + inner - 132, y: y,
+                                                   width: 132, height: Gap.navHeight)
+            } else {
+                reviewCapabilityControl.frame = .zero
+                reviewSpecifyButton.frame = NSRect(x: margin + navWidth + 12, y: y,
+                                                   width: 120, height: Gap.navHeight)
+            }
+            reviewSpecifyButton.isHidden = false
         }
         y += Gap.navHeight + Gap.afterNav
         goalLabel.frame = NSRect(x: margin + inner / 2, y: y, width: inner / 2, height: Gap.progressHeight)
         progressLabel.frame = NSRect(x: margin, y: y, width: inner / 2, height: Gap.progressHeight)
         y += Gap.progressHeight + Gap.afterProgress
+        if handGuideBuilt { handGuide.isHidden = !showsHandGuide }
+        if showsHandGuide, handGuideBuilt {
+            handGuide.frame = NSRect(x: margin, y: y, width: inner, height: Gap.handGuideHeight)
+            y += Gap.handGuideHeight + Gap.afterHandGuide
+        }
         if keymapPanelBuilt { keymapPanel.isHidden = !showsKeymap }
         if showsKeymap, keymapPanelBuilt {
             let panelHeight = keymapPanel.height(forWidth: inner)
@@ -2307,10 +3160,28 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     /// 测试用：显示/隐藏键位图面板（等同工具栏「键位图」）。
     func setKeymapVisibleForTesting(_ visible: Bool) {
-        showsKeymap = visible
-        if visible { _ = keymapPanel }
-        relayout()
+        setKeymapVisible(visible, marksHelp: true,
+                         updatesPreference: !lessonMode && !reviewMode)
     }
+    var keymapVisibleForTesting: Bool { showsKeymap }
+    var keymapPreferredForTesting: Bool { keymapPreferred }
+    func setHandGuideVisibleForTesting(_ visible: Bool) {
+        setHandGuideVisible(visible, marksHelp: true)
+    }
+    var handGuideBuiltForTesting: Bool { handGuideBuilt }
+    var handGuideVisibleForTesting: Bool {
+        showsHandGuide && handGuideBuilt && !(handGuideStorage?.isHidden ?? true)
+    }
+    var handGuideNarrativeForTesting: String { handGuide.narrativeForTesting }
+    var entryStartVisibleForTesting: Bool { !startLessonButton.isHidden }
+    var entrySelfSelectVisibleForTesting: Bool { !selfSelectButton.isHidden }
+    var entryReviewSuggestionVisibleForTesting: Bool { !reviewSuggestionButton.isHidden }
+    func entryStartLessonForTesting() { entryStartLessonPressed() }
+    func entryReviewSuggestionForTesting() { entryReviewSuggestionPressed() }
+    func entrySelfSelectOptionsForTesting() -> [String] { selfSelectMenu().items.map(\.title) }
+    @discardableResult
+    func entryPerformSelfSelectForTesting(_ title: String) -> Bool { performSelfSelect(title) }
+    func reactivateForTesting() { bringExistingWindowForward() }
 
     /// 测试用：把工具栏挂到给定窗口（复现真实外观）。
     func attachToolbarForTesting(to window: NSWindow) {
@@ -2363,6 +3234,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     func lessonRevealForTesting() { revealLesson() }
     func lessonTypeForTesting(_ letters: String) { typeForTesting(letters) }
     var lessonKeymapBuiltForTesting: Bool { keymapPanelBuilt }
+    var keymapPanelPressedForTesting: String? {
+        keymapPanelBuilt ? keymapPanel.map.pressedLetterForTesting : nil
+    }
+    var keymapPanelMarkedForTesting: [Character] {
+        keymapPanelBuilt ? keymapPanel.map.markedLettersForTesting.sorted().map { $0 } : []
+    }
+    var lessonAnswerAXValueForTesting: String {
+        (answerView.accessibilityValue() as? String) ?? ""
+    }
     var specialtyQuestionTextForTesting: String { questionLabel.text }
     var specialtyPromptTextForTesting: String { promptLabel.stringValue }
     var specialtyAnswerTextForTesting: String { answerView.text }
@@ -2373,10 +3253,16 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         !lessonTrialField.isHidden && lessonTrialField.isEnabled
     }
     var lessonTrialFieldTextForTesting: String { lessonTrialField.stringValue }
+    func lessonTrialFieldForTesting() -> NSTextField { lessonTrialField }
+    func lessonTrialFocusForTesting() -> Bool {
+        window?.makeFirstResponder(lessonTrialField) ?? false
+    }
     func lessonTrialSetInputForTesting(_ text: String, origin: String = "typed") {
         lessonTrialField.stringValue = text
-        lessonTrialPaste = origin == "paste"
-        lessonTrialUsedPinyin = origin == "pinyin"
+        lessonTrialObservedText = text
+        if origin == "paste" { lessonTrialPaste = true }
+        if origin == "pinyin" { lessonTrialUsedPinyin = true }
+        if origin == "unknown" { lessonTrialUsedUnknown = true }
     }
     func lessonTrialSubmitForTesting() { submitTrialField() }
     func lessonTrialSetComposingForTesting(_ composing: Bool) {
@@ -2409,21 +3295,89 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     @discardableResult
-    func specifyCharacterForTesting(_ raw: String, preferShort: Bool = false) -> Bool {
-        acceptSpecifiedCharacter(raw, preferShort: preferShort)
+    func specifyCharacterForTesting(_ raw: String, capability: String? = nil,
+                                    preferShort: Bool? = nil) -> Bool {
+        acceptSpecifiedCharacter(raw, capability: capability, preferShort: preferShort)
     }
     var reviewSpecifyFieldHiddenForTesting: Bool { reviewCharField.isHidden }
     func reviewSpecifyFieldTypeForTesting(_ text: String) {
         reviewCharField.stringValue = text
+        refreshSpecifiedCapabilities(for: text)
         reviewCharSubmitted()
     }
+    func reviewSpecifyFieldSetForTesting(_ text: String) {
+        reviewCharField.stringValue = text
+        refreshSpecifiedCapabilities(for: text)
+    }
+    var reviewSpecifiedCapabilityLabelsForTesting: [String] {
+        (0..<reviewCapabilityControl.segmentCount).map {
+            reviewCapabilityControl.label(forSegment: $0) ?? ""
+        }
+    }
+    func reviewSelectSpecifiedCapabilityForTesting(_ index: Int) -> Bool {
+        let options = specifiedCapabilityOptions(for: reviewCharField.stringValue)
+        guard reviewCapabilityControl.isEnabled, options.indices.contains(index) else { return false }
+        reviewCapabilityControl.selectedSegment = index
+        reviewSpecifiedCapability = options[index].capability
+        return true
+    }
+    func reviewCancelSpecifyForTesting() { cancelReviewSpecify() }
+    var reviewSpecifyingForTesting: Bool { reviewSpecifying }
+    var reviewAwaitingRetryForTesting: Bool { reviewAwaitingRetry && !reviewRetrySolved }
+    var reviewExplanationAXForTesting: String { explanation.accessibilityLabel() ?? "" }
+    var reviewAnswerHiddenForTesting: Bool { answerView.isHidden }
+    var reviewPlanForTesting: [String] {
+        reviewItems.map { "\($0.promptID)|\($0.capability)" }
+    }
+    var reviewCurrentCapabilityForTesting: String? {
+        reviewIndex < reviewItems.count ? reviewItems[reviewIndex].capability : nil
+    }
+    var reviewExpectedAnswerForTesting: String {
+        guard reviewIndex < reviewItems.count,
+              let target = currentReviewTarget(reviewItems[reviewIndex]) else { return "" }
+        return target.answer
+    }
+    func reviewSpecifyPressedForTesting() { reviewSpecifyPressed() }
     func reviewSetCapabilityForTesting(short: Bool) {
-        reviewCapabilityControl.selectedSegment = short ? 1 : 0
+        let options = specifiedCapabilityOptions(for: reviewCharField.stringValue)
+        if short, let index = options.firstIndex(where: { $0.capability != "code" }) {
+            reviewCapabilityControl.selectedSegment = index
+            reviewSpecifiedCapability = options[index].capability
+        } else if !short, let index = options.firstIndex(where: { $0.capability == "code" }) {
+            reviewCapabilityControl.selectedSegment = index
+            reviewSpecifiedCapability = "code"
+        }
     }
     func setWeakEnabledForTesting(_ enabled: Bool?) {
         weakEnabledOverrideForTesting = enabled
         syncWeakPreference()
     }
+    func setReviewNowForTesting(_ now: Int?) { reviewNowOverrideForTesting = now }
+    func setAnnouncementReceiverForTesting(_ receiver: ((String) -> Void)?) {
+        announcementReceiverForTesting = receiver
+    }
+    var answerViewFocusedForTesting: Bool {
+        (window?.firstResponder as AnyObject?) === answerView
+    }
+    var forwardButtonFocusedForTesting: Bool {
+        (window?.firstResponder as AnyObject?) === forwardButton
+    }
+    var reviewCharFieldFocusedForTesting: Bool {
+        guard let responder = window?.firstResponder else { return false }
+        if (responder as AnyObject?) === reviewCharField { return true }
+        if let editor = reviewCharField.currentEditor(), (responder as AnyObject?) === editor { return true }
+        return false
+    }
+    var lessonTrialFocusedForTesting: Bool {
+        guard let responder = window?.firstResponder else { return false }
+        if (responder as AnyObject?) === lessonTrialField { return true }
+        if let editor = lessonTrialField.currentEditor(), (responder as AnyObject?) === editor { return true }
+        return false
+    }
+    var reviewSavePendingForTesting: Bool { reviewPending != nil || specialtyPendingReview != nil }
+    var lessonSavePendingForTesting: Bool { !lessonPendingReviews.isEmpty }
+    func rerenderReviewForTesting() { renderReview() }
+    func rerenderLessonForTesting() { renderLesson() }
     func enterReviewForTesting() { enterReview() }
     func exitReviewForTesting() { exitReview() }
     var isReviewModeForTesting: Bool { reviewMode }
@@ -2456,11 +3410,12 @@ extension PracticeWindow: NSToolbarDelegate {
         static let passage = NSToolbarItem.Identifier("practice.passage")
         static let lesson = NSToolbarItem.Identifier("practice.lesson")
         static let review = NSToolbarItem.Identifier("practice.review")
+        static let hand = NSToolbarItem.Identifier("practice.hand")
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [ToolbarID.lesson, ToolbarID.course, ToolbarID.review, ToolbarID.passage, .flexibleSpace,
-         ToolbarID.keymap, ToolbarID.reset, ToolbarID.export]
+        [ToolbarID.lesson, ToolbarID.course, ToolbarID.review, ToolbarID.hand, ToolbarID.passage,
+         .flexibleSpace, ToolbarID.keymap, ToolbarID.reset, ToolbarID.export]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -2519,6 +3474,12 @@ extension PracticeWindow: NSToolbarDelegate {
             item.image = NSImage(systemSymbolName: "text.book.closed", accessibilityDescription: "文章跟打")
             item.target = self
             item.action = #selector(openPassage)
+        case ToolbarID.hand:
+            item.label = "手位"
+            item.toolTip = "查看双手基准位置与移动提示（可跳过、可用自由指法）"
+            item.image = NSImage(systemSymbolName: "hand.raised", accessibilityDescription: "手位")
+            item.target = self
+            item.action = #selector(toggleHandGuide(_:))
         case ToolbarID.keymap:
             item.label = "键位图"
             item.toolTip = "显示或隐藏键位字根图"

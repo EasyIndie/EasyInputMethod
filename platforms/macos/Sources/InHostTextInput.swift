@@ -23,6 +23,11 @@ final class InHostTextInput {
         let purpose: InHostFieldPurpose
     }
 
+    struct CompositionCommit {
+        let text: String
+        let source: CandidateSource?
+    }
+
     private final class ComposerState {
         let purpose: InHostFieldPurpose
         var session: ImeSession?
@@ -31,8 +36,7 @@ final class InHostTextInput {
         weak var activeEditor: NSTextView?
         weak var activeField: NSTextField?
         weak var anchorField: NSTextField?
-        var pendingCommitNotification = false
-        var lastCommittedSource: CandidateSource?
+        var pendingCommits: [CompositionCommit] = []
 
         init(purpose: InHostFieldPurpose) {
             self.purpose = purpose
@@ -121,6 +125,11 @@ final class InHostTextInput {
             return false
         }
         activate(field: field, editor: editor, purpose: purpose)
+        return handleKey(event, field: field, purpose: purpose, editor: editor)
+    }
+
+    private func handleKey(_ event: NSEvent, field: NSTextField,
+                           purpose: InHostFieldPurpose, editor: NSTextView) -> Bool {
         let state = state(for: purpose)
         guard let session = ensureSession(state) else { return false }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -168,8 +177,8 @@ final class InHostTextInput {
             refresh(editor, session: session, state: state)
             return true
         case .committed(let text):
-            state.lastCommittedSource = preview.first(where: { $0.text == text })?.source
-            commit(text, to: editor, state: state)
+            let source = committedSource(for: text, candidates: preview)
+            commit(text, to: editor, state: state, source: source)
             return true
         case .passThrough:
             if session.isComposing {
@@ -238,7 +247,7 @@ final class InHostTextInput {
             refreshAnchored(state: state)
             return .consumed
         case .committed(let text):
-            state.lastCommittedSource = preview.first(where: { $0.text == text })?.source
+            _ = committedSource(for: text, candidates: preview)
             // 分段选词（ADR-330）可能只上屏前半段；余码继续组合，候选保持可见。
             if session.isComposing {
                 refreshAnchored(state: state)
@@ -263,6 +272,7 @@ final class InHostTextInput {
         let buffer = session.buffer
         let window = state.candidates ?? CandidateWindow()
         state.candidates = window
+        installCandidateActions(window, purpose: state.purpose)
         let values = session.candidates(limit: candidateCount)
         guard !buffer.isEmpty, !values.isEmpty else {
             window.hide()
@@ -271,6 +281,75 @@ final class InHostTextInput {
         window.update(candidates: values, pageIndex: session.pageIndex, pageCount: session.pageCount,
                       selectedIndex: state.selection.index, input: buffer, showsNavigationHint: true)
         window.show(at: caretRect(for: field))
+    }
+
+    private func installCandidateActions(_ window: CandidateWindow, purpose: InHostFieldPurpose) {
+        window.onSelect = { [weak self] index in
+            self?.selectCandidate(at: index, purpose: purpose)
+        }
+        window.onPage = { [weak self] delta in
+            self?.pageCandidates(by: delta, purpose: purpose)
+        }
+    }
+
+    private func committedSource(for text: String, candidates: [ImeCandidate]) -> CandidateSource? {
+        candidates.first(where: { $0.text == text })?.source
+    }
+
+    private func selectCandidate(at index: Int, purpose: InHostFieldPurpose) {
+        guard let state = states[purpose], let session = state.session else { return }
+        let candidates = session.candidates(limit: candidateCount)
+        guard candidates.indices.contains(index) else { return }
+        let chosen = candidates[index]
+        guard let text = session.select(index) else { return }
+        if text.isEmpty {
+            if session.isComposing {
+                if let editor = state.activeEditor {
+                    refresh(editor, session: session, state: state)
+                } else if let field = state.anchorField,
+                          let editor = field.currentEditor() as? NSTextView {
+                    state.activeEditor = editor
+                    refresh(editor, session: session, state: state)
+                } else {
+                    refreshAnchored(state: state)
+                }
+            } else {
+                hideComposition(state: state)
+            }
+            return
+        }
+        if let editor = state.activeEditor {
+            commit(text, to: editor, state: state, source: chosen.source)
+            if session.isComposing {
+                refresh(editor, session: session, state: state)
+            } else {
+                hideComposition(state: state)
+            }
+        } else if let field = state.anchorField,
+                  let editor = field.currentEditor() as? NSTextView {
+            state.activeEditor = editor
+            commit(text, to: editor, state: state, source: chosen.source)
+            if session.isComposing {
+                refresh(editor, session: session, state: state)
+            } else {
+                hideComposition(state: state)
+            }
+        }
+    }
+
+    private func pageCandidates(by delta: Int, purpose: InHostFieldPurpose) {
+        guard let state = states[purpose], let session = state.session else { return }
+        session.page(delta)
+        state.selection.reset()
+        if let editor = state.activeEditor {
+            refresh(editor, session: session, state: state)
+        } else if let field = state.anchorField,
+                  let editor = field.currentEditor() as? NSTextView {
+            state.activeEditor = editor
+            refresh(editor, session: session, state: state)
+        } else {
+            refreshAnchored(state: state)
+        }
     }
 
     private func caretRect(for field: NSTextField) -> NSRect {
@@ -379,6 +458,7 @@ final class InHostTextInput {
             replacementRange: NSRange(location: NSNotFound, length: 0))
         let window = state.candidates ?? CandidateWindow()
         state.candidates = window
+        installCandidateActions(window, purpose: state.purpose)
         let values = session.candidates(limit: candidateCount)
         guard !values.isEmpty else {
             // 没有候选时只留预编辑串，不弹一个空面板。
@@ -390,12 +470,13 @@ final class InHostTextInput {
         window.show(at: caretRect(for: editor))
     }
 
-    private func commit(_ text: String, to editor: NSTextView, state: ComposerState) {
+    private func commit(_ text: String, to editor: NSTextView, state: ComposerState,
+                        source: CandidateSource?) {
         clearMarked(editor)
         state.candidates?.hide()
         state.selection.reset()
-        state.pendingCommitNotification = !text.isEmpty
         guard !text.isEmpty else { return }
+        state.pendingCommits.append(CompositionCommit(text: text, source: source))
         editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
@@ -412,6 +493,7 @@ final class InHostTextInput {
             state.session?.reset()
             state.selection.reset()
             state.candidates?.hide()
+            state.pendingCommits.removeAll()
             state.activeEditor = nil
             state.anchorField = nil
             state.activeField = nil
@@ -427,22 +509,27 @@ final class InHostTextInput {
         return false
     }
 
-    /// 消费一次由宿主内输入法提交引起的内容变化，区分粘贴/外部写入。
-    func takeCompositionCommit(for field: NSTextField) -> Bool {
+    /// 消费由宿主内输入法提交引起的文本变化，携带每次上屏的可证实来源。
+    func takeCompositionCommits(for field: NSTextField) -> [CompositionCommit] {
         for state in states.values where state.activeField === field || state.anchorField === field {
-            if state.pendingCommitNotification {
-                state.pendingCommitNotification = false
-                return true
-            }
+            let commits = state.pendingCommits
+            state.pendingCommits.removeAll()
+            return commits
         }
-        return false
+        return []
     }
 
-    func lastCommittedSource(for field: NSTextField) -> CandidateSource? {
-        for state in states.values where state.activeField === field || state.anchorField === field {
-            return state.lastCommittedSource
-        }
-        return nil
+    func candidateWindowForTesting(purpose: InHostFieldPurpose) -> CandidateWindow? {
+        states[purpose]?.candidates
+    }
+
+    /// 离屏夹具：用真实附加字段与字段编辑器处理一次本地按键。
+    @discardableResult
+    func handleLocalForTesting(_ event: NSEvent, field: NSTextField) -> Bool {
+        let purpose = attachedPurpose(for: field) ?? .normal
+        guard let editor = field.currentEditor() as? NSTextView else { return false }
+        activate(field: field, editor: editor, purpose: purpose)
+        return handleKey(event, field: field, purpose: purpose, editor: editor)
     }
 
     // MARK: - Offscreen test hooks
