@@ -4,8 +4,16 @@
 :root{color-scheme:light dark;--ink:#1b2d30;--paper:#fff;--bg:#f1f5f4;--accent:#065f54;--line:#96aaa6;--tint:#dcf6ee;--on:white}
 @media(prefers-color-scheme:dark){:root{--ink:#f0faf7;--paper:#1e2728;--bg:#101717;--accent:#89ead1;--line:#839795;--tint:#17483e;--on:#102321}}
 *{box-sizing:border-box}body{margin:auto;padding:clamp(10px,3vw,32px);max-width:880px;color:var(--ink);background:var(--bg);font:16px/1.6 system-ui}header,nav,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:18px}main{background:var(--paper);padding:clamp(12px,3vw,32px);border-radius:20px;border:1px solid var(--line)}h1{font-size:clamp(22px,4vw,30px);margin:6px 0}a,small,#feedback{color:var(--accent)}button{font:inherit;padding:6px 12px;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:9px;cursor:pointer}button:hover{border-color:var(--accent)}button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.main,[aria-current=true],.lit{background:var(--accent);color:var(--on)}.area{background:var(--tint);border-color:var(--accent)}#map{margin:24px auto;max-width:740px}.row{gap:0;flex-wrap:nowrap}.row:nth-child(2){padding-left:3%}.row:nth-child(3){padding-left:8%}.row button{padding:4px 0;margin:0.3%;width:9.4%;font-size:clamp(13px,2vw,18px);font-weight:600}.row:nth-child(2) button{width:9.69%}.row:nth-child(3) button{width:10.22%}.row span{display:block;font-weight:400;font-size:1.1em}.row button:disabled{opacity:.52;cursor:default}#info{margin:10px 0;padding:12px 16px;background:var(--tint);border-radius:10px}#feedback{min-height:2em;margin:12px 0}#face{font-size:46px;letter-spacing:6px;text-align:center;font-weight:600}footer{border-top:1px solid var(--line);padding-top:16px}p{margin:12px 0}#zones{margin-top:16px}#zones:empty,#info:empty,#map:empty{display:none}
+.bump:after{content:"";display:block;width:40%;height:3px;border-radius:2px;background:currentColor;margin:3px auto 0}
+#map .row button:disabled.area{opacity:1}
+.hands{display:flex;justify-content:space-between;padding:12px 0 0 3%;text-align:center;font-size:14px}
+.hands>div{width:40%}.fingers{display:flex;gap:3%;align-items:flex-end;margin-top:5px}
+.fingers div{flex:1;border:1px solid var(--line);border-radius:30px 30px 6px 6px;padding:5px 0;writing-mode:vertical-rl;text-orientation:upright;display:grid;place-items:center;height:107px;white-space:nowrap}
+.fingers .小指{height:94px}.fingers .中指{height:120px}
+.space{text-align:center;border:1px solid var(--line);border-radius:9px;width:64%;margin:8px auto;padding:4px;font-size:14px}
+@media(max-width:560px){.hands>div{width:46%}.fingers div{font-size:12px}.space{width:75%}}
 </style>
-<header><b>萤火虫　/　键位入门</b><nav><button id="lesson" onclick="begin()">学打明</button><button id="atlas" onclick="study(0)">五区口诀</button></nav></header>
+<header><b>萤火虫　/　键位入门</b><nav><button id="hands" onclick="hands()">双手怎么放</button><button id="lesson" onclick="begin()">学打明</button><button id="atlas" onclick="study(0)">五区口诀</button></nav></header>
 <main><small id="step"></small><h1 id="title"></h1><div id="face"></div><nav id="zones"></nav><div id="map"></div><div id="info"></div><div role="status" id="feedback"></div><footer id="actions"></footer></main>
 <p><small>离线交互提案 · 支持实体字母键，手机可点键帽跟练。无图测验请用实体键盘。仅在当前页面响应，不记录输入。</small></p>
 <a href="m2-review.html">返回教学复审演示</a>
@@ -18,13 +26,85 @@ function add(id,label,fn,cls=''){let b=document.createElement('button');b.textCo
 function frame(s,t,f=''){
  for(let id of ['actions','map','zones','feedback','info'])set(id,'')
  set('step',s);set('title',t);set('face',f)
- for(let id of ['lesson','atlas'])$(id).setAttribute('aria-current',String(mode===id||(id==='atlas'&&mode!=='lesson')))
+ for(let id of ['hands','lesson','atlas'])$(id).setAttribute('aria-current',String(mode===id||(id==='atlas'&&['drill','end'].includes(mode))))
 }
 function board(keys=true,light='',area=''){
  for(let line of rows){let row=document.createElement('div');row.className='row';$('map').append(row)
  for(let k of line){let b=document.createElement('button');b.textContent=k;b.disabled=k==='Z';b.className=k===light?'lit':area.includes(k)?'area':''
  if(keys){let r=document.createElement('span');r.textContent=root(k);b.append(r)}
  b.onclick=()=>press(k,true);row.append(b)}}
+}
+let handStage,free=false,simulated=false
+const placement={A:'左小指',S:'左无名指',D:'左中指',F:'左食指',J:'右食指',K:'右中指',L:'右无名指',';':'右小指'}
+function handBoard(active){
+ const map=$('map')
+ for(let line of [rows[0],'ASDFGHJKL;',rows[2]]){
+  let row=document.createElement('div');row.className='row';map.append(row)
+  for(const k of line){
+   let b=document.createElement('button');b.textContent=k;b.type='button'
+   if(k==='F'||k==='J')b.classList.add('bump')
+   if(k===active)b.classList.add('lit')
+   else if(handStage===2&&placement[k])b.classList.add('area')
+   b.disabled=handStage===2||handStage===5
+   b.setAttribute('aria-label',(k===';'?'分号':k)+(free?'':placement[k]||'')+(k===active?'，当前目标':''))
+   b.onclick=()=>handPress(k,true)
+   row.append(b)
+  }
+ }
+ if(!free){
+  let hint=document.createElement('div');hint.className='hands'
+  for(const [side,keys] of [['左手','ASDF'],['右手','JKL;']]){
+   const box=document.createElement('div'),title=document.createElement('strong');title.textContent=side;box.append(title)
+   const fingers=document.createElement('div');fingers.className='fingers'
+   for(const k of keys){
+    const pad=document.createElement('div');pad.className=placement[k].slice(1)
+    if(k===active||k==='D'&&active==='E')pad.classList.add('lit')
+    pad.textContent=k+' '+placement[k].slice(1);fingers.append(pad)
+   }
+   box.append(fingers);hint.append(box)
+  }
+  map.append(hint)
+  const space=document.createElement('div');space.className='space';space.textContent='两只拇指　·　轻靠空格键';map.append(space)
+ }
+}
+function hands(i=0,single=false){
+ mode='hands';free=single;handStage=i
+ if(i===0)simulated=false
+ const steps=free?[
+  ['J','先找 J','用你方便的手指。J 在中排，夹在 H 和 K 之间。'],
+  ['E','再找 E','E 在上排，夹在 W 和 R 之间。'],
+  ['','两个位置都找到了','接下来用自己习惯的手指打字。']
+ ]:[
+  ['F','左手食指，先找 F','手指轻轻搭在 F 上，摸摸有没有小凸点。没有也没关系，找 D 和 G 中间的 F。准备好后按一下。'],
+  ['J','右手食指，找到 J','左食指轻放在 F，不要按住。右食指找到另一个小凸点 J，中间隔着 G 和 H。按一下 J。'],
+  ['','沿着中排，把手指向两边排开','看下图，从两根食指向外放好其他手指。右手小指靠在分号键上。轻轻搭着，不用按下。'],
+  ['D','左手中指，轻按一下 D','D 在 F 左边。这一步只练移动，不是「明」的编码。'],
+  ['E','同一根手指，向左上方按 E','从 D 移到上排的 E。其他手指放松，不用按住任何键。'],
+  ['','左中指回到 D 上方，停住','回来时不用按 D。摸一摸 F 和 J，检查两根食指有没有回到各自的位置。']
+ ]
+ const [target,title,info]=steps[i];expect=target
+ frame((free?'自由找键':'双手怎么放')+'　·　'+(i+1)+' / '+steps.length,title)
+ set('info',info);handBoard(target)
+ const last=i===steps.length-1
+ if(!target){
+  const next=add('actions',last?'开始学明':'我摆好了，练移动',()=>last?begin():hands(i+1,free),'main')
+  next.focus({preventScroll:true})
+ }else{
+  set('feedback','按一下 '+target+'，或点屏幕上的键帽模拟。')
+ }
+ if(i)add('actions','上一步',()=>hands(i-1,free))
+ add('actions',free?'双手定位':'单手或自由找键',()=>hands(0,!free))
+ if(!last)add('actions','跳过，直接学明',begin)
+}
+function handPress(k,click){
+ if(!expect){set('feedback','这一步不用按键。准备好后点下方按钮。');return}
+ if(k!==expect){
+  const directions={GF:'向左一格找 F',DF:'向右一格找 F',HJ:'向右一格找 J',KJ:'向左一格找 J',DE:'从 D 往左上方找 E'}
+  set('feedback',(click?'点':'按')+'到了 '+k+'。'+(directions[k+expect]||'再找找 '+expect)+'。');return
+ }
+ simulated=simulated||click
+ hands(handStage+1,free)
+ set('feedback',(click?'点':'按')+'到了 '+k+'。'+$('title').textContent+'。'+(simulated&&!expect?'点键帽是模拟，手位请自己确认。':''))
 }
 function study(z,k=groups[z][0]){
  mode='atlas';zone=z;frame('按区位念 · 键帽按真实位置排列','横竖中排分左右，撇捺上排两边走。折从 N 向左找，山在 M 要记牢。')
@@ -54,13 +134,14 @@ function draw(){
  expect='JEEJJE'[n];let first=n<2
  frame(['认识键','看图找键','只留字母'][Math.floor(n/2)]+'　·　跟练不计分',first?'明，先认识'+(n?'右边的月':'左边的日'):'找到「'+root(expect)+'」所在的键',root(expect))
  board(n<4,first?expect:'')
- set('info',first?(n?'月在 E，左手中指从 D 向上找。':'日在 J，右手食指找凸点。'):(n<4?'找一找键帽上的字根。':'试着想起位置。按错了也可以再试。'))
+ set('info',first?(free?(n?'月在上排 E。':'日在中排 J。'):(n?'月在 E，左中指从 D 移到 E，按完回位，不按 D。':'日在 J，右食指找凸点。')):(n<4?'找一找键帽上的字根。':'试着想起位置。按错了也可以再试。'))
  add('actions','看口诀',()=>set('feedback','日月成明，先 J 后 E。'))
  add('actions','点亮键',()=>{set('map','');board(true,expect);set('feedback',show(expect)+'，再按一次。')})
  add('actions','直接试打编码',()=>{n=6;draw()})
 }
 function sayKey(k){set('feedback','你按的是 '+show(k)+'。再找一次，或看本区口诀。')}
 function press(k,click=false){
+ if(mode==='hands'){handPress(k,click);return}
  if(!letters.includes(k))return
  if(mode==='atlas'){study(Math.floor(letters.indexOf(k)/5),k);return}
  if(mode==='end')return
@@ -72,8 +153,8 @@ function press(k,click=false){
  if(typed!=='JE'){miss=true;let first=typed[0]==='J';typed='';draw();set('feedback',first?'第一位对了。右边是月，再输两键。':'左边是日，先想想它在哪一排。');return}
  n++;draw();set('feedback',miss?'重试完成，下组再练。':help?'看提示后完成。':'这次自己打出了明。')
 }
-document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing)return
+document.addEventListener('keydown',e=>{if(e.shiftKey||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing)return
  if(e.key==='Backspace'&&mode==='lesson'&&n===6){e.preventDefault();typed='';draw()}
  if(/^[a-z]$/i.test(e.key))press(e.key.toUpperCase())})
-begin()
+hands()
 </script></html>
