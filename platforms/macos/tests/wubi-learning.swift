@@ -2134,6 +2134,177 @@ do {
 }
 print("PASS practice-phrase-sentence: contributions, same-code, look-at-text/page/cancel/per-char/pinyin, D20 sentence/fallback, long/punct/committed/retry/clear, entries")
 
+// T-LOOP-22 / ADR-495：保存失败固定原值与时间，成功后才确认，失败不静默跳题。
+do {
+    // 1. 复习跳过保存失败：不进位；重复渲染仍失败；取消重置不动待写；恢复后按原值原时间重试。
+    let saveRoot = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-save22-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: saveRoot, withIntermediateDirectories: true)
+    let saveReviewURL = saveRoot.appendingPathComponent("practice-review.tsv")
+    let fixedNow = 200_000
+    let seeded = PracticeReviewStore(url: saveReviewURL)
+    try! seeded.record(PracticeReviewStore.Row(promptID: "明", capability: "code2",
+                                               stage: 0, due: fixedNow - 10, lastSettled: fixedNow - 20,
+                                               result: "wrong"))
+    PracticeWindow.shared.setReviewNowForTesting(fixedNow)
+    PracticeWindow.shared.prepareForTesting(progressURL: saveRoot.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1, "复习题可进入")
+    try! FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: saveRoot.path)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: saveRoot.path) }
+    PracticeWindow.shared.reviewAdvanceForTesting()
+    require(PracticeWindow.shared.isReviewModeForTesting
+        && PracticeWindow.shared.reviewQuestionForTesting == "明", "保存失败不静默跳题")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("进度未保存"), "保存失败有提示")
+    require(PracticeWindow.shared.reviewSavePendingForTesting, "失败保留待写")
+    require(PracticeReviewStore(url: saveReviewURL).row(promptID: "明", capability: "code2")?.result == "wrong",
+            "保存失败不改写旧记录")
+    PracticeWindow.shared.setReviewNowForTesting(fixedNow + 5_000)
+    PracticeWindow.shared.rerenderReviewForTesting()
+    PracticeWindow.shared.rerenderReviewForTesting()
+    require(PracticeWindow.shared.reviewSavePendingForTesting
+        && PracticeWindow.shared.reviewQuestionForTesting == "明"
+        && PracticeWindow.shared.reviewFeedbackForTesting.contains("进度未保存"), "重复渲染不掩盖失败")
+    let cancelledReset = PracticeWindow.shared.resetPracticeDataForTesting(confirm: false)
+    require(cancelledReset.isEmpty && PracticeWindow.shared.reviewSavePendingForTesting
+        && PracticeWindow.shared.isReviewModeForTesting, "取消重置不动待写")
+    try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: saveRoot.path)
+    PracticeWindow.shared.reviewAdvanceForTesting()
+    require(!PracticeWindow.shared.reviewSavePendingForTesting, "重试成功后确认已保存")
+    let retriedRow = PracticeReviewStore(url: saveReviewURL).row(promptID: "明", capability: "code2")
+    require(retriedRow?.result == "skip" && retriedRow?.stage == 0
+        && retriedRow?.lastSettled == fixedNow && retriedRow?.due == fixedNow,
+        "固定原结果和结算时间：\(String(describing: retriedRow))")
+    require(PracticeWindow.shared.reviewPromptForTesting.contains("本轮复习完成"), "成功后才显示完成")
+    let retriedSnapshot = retriedRow
+    PracticeWindow.shared.rerenderReviewForTesting()
+    PracticeWindow.shared.rerenderReviewForTesting()
+    require(PracticeReviewStore(url: saveReviewURL).row(promptID: "明", capability: "code2") == retriedSnapshot,
+            "重复渲染不二次结算")
+    PracticeWindow.shared.exitReviewForTesting()
+    try? FileManager.default.removeItem(at: saveRoot)
+
+    // 2. 只读失败：重置取消保持待写，确认清除且之后不回写。
+    let resetRoot = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-reset22-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: resetRoot, withIntermediateDirectories: true)
+    let readonlyURL = resetRoot.appendingPathComponent("practice-review.tsv")
+    try? "# practice-review-v9\n".write(to: readonlyURL, atomically: true, encoding: .utf8)
+    PracticeWindow.shared.setReviewNowForTesting(300_000)
+    PracticeWindow.shared.prepareForTesting(progressURL: resetRoot.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.specifyCharacterForTesting("明", preferShort: false), "只读时可指定字")
+    PracticeWindow.shared.reviewTypeForTesting("jeg")
+    require(PracticeWindow.shared.reviewFeedbackForTesting.contains("进度未保存")
+        && PracticeWindow.shared.reviewSavePendingForTesting
+        && PracticeWindow.shared.reviewQuestionForTesting == "明", "只读失败保留待写与当前题")
+    require(PracticeWindow.shared.resetPracticeDataForTesting(confirm: false).isEmpty
+        && PracticeWindow.shared.reviewSavePendingForTesting
+        && PracticeWindow.shared.isReviewModeForTesting, "取消重置不动原状态")
+    let resetFailed = PracticeWindow.shared.resetPracticeDataForTesting(confirm: true)
+    require(resetFailed.isEmpty && !PracticeWindow.shared.isReviewModeForTesting
+        && !PracticeWindow.shared.reviewSavePendingForTesting, "确认重置清除待写")
+    PracticeWindow.shared.setReviewNowForTesting(305_000)
+    PracticeWindow.shared.rerenderReviewForTesting()
+    require(!FileManager.default.fileExists(atPath: readonlyURL.path), "重置后无回写")
+    try? FileManager.default.removeItem(at: resetRoot)
+
+    // 3. 同字不同能力、到期独答只升一级、提前不延后、回拨、重复渲染。
+    let capacityRoot = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-cap22-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: capacityRoot, withIntermediateDirectories: true)
+    let capacityURL = capacityRoot.appendingPathComponent("practice-review.tsv")
+    let capacityNow = 100_000
+    let capacityStore = PracticeReviewStore(url: capacityURL)
+    try! capacityStore.record(PracticeReviewStore.Row(promptID: "明", capability: "code2",
+                                                      stage: 0, due: capacityNow - 10,
+                                                      lastSettled: capacityNow - 20, result: "wrong"))
+    PracticeWindow.shared.setReviewNowForTesting(capacityNow)
+    PracticeWindow.shared.prepareForTesting(progressURL: capacityRoot.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.reviewItemCountForTesting == 1
+        && PracticeWindow.shared.reviewQuestionForTesting == "明", "到期摘要进入复习")
+    PracticeWindow.shared.reviewTypeForTesting("je")
+    let soloRow = PracticeReviewStore(url: capacityURL).row(promptID: "明", capability: "code2")
+    require(soloRow?.stage == 1 && soloRow?.due == capacityNow + 86_400
+        && soloRow?.lastSettled == capacityNow && soloRow?.result == "solo",
+        "到期独答只升一级并推进到期")
+    PracticeWindow.shared.rerenderReviewForTesting()
+    PracticeWindow.shared.rerenderReviewForTesting()
+    require(PracticeReviewStore(url: capacityURL).row(promptID: "明", capability: "code2") == soloRow,
+            "重复渲染不二次晋级")
+    PracticeWindow.shared.reviewAdvanceForTesting()
+    PracticeWindow.shared.exitReviewForTesting()
+    PracticeWindow.shared.enterReviewForTesting()
+    require(PracticeWindow.shared.specifyCharacterForTesting("明", preferShort: false), "同字可指定完整码")
+    PracticeWindow.shared.reviewTypeForTesting("jeg")
+    let withCode = PracticeReviewStore(url: capacityURL)
+    require(withCode.rows.count == 2
+        && withCode.row(promptID: "明", capability: "code2") == soloRow
+        && withCode.row(promptID: "明", capability: "code")?.result == "solo",
+        "同字不同能力互不覆盖")
+    PracticeWindow.shared.exitReviewForTesting()
+    if let base = soloRow {
+        let early = PracticeReviewPlanner.settle(existing: base, promptID: "明", capability: "code2",
+                                                 outcome: "solo", now: capacityNow + 100)
+        require(early.stage == 1 && early.due == base.due, "提前答对不延后")
+        let rollback = PracticeReviewPlanner.settle(existing: base, promptID: "明", capability: "code2",
+                                                    outcome: "solo", now: capacityNow - 10)
+        require(rollback.stage == 1 && rollback.due == base.due
+            && rollback.lastSettled == base.lastSettled, "时钟回拨不连升")
+    }
+    try? FileManager.default.removeItem(at: capacityRoot)
+
+    // 4. 首课首错保存失败固定原值原时间；重试、渲染、试打与关闭都不覆盖。
+    let lessonRoot = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("lampyris-lesson22-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: lessonRoot, withIntermediateDirectories: true)
+    let lessonReviewURL = lessonRoot.appendingPathComponent("practice-review.tsv")
+    let lessonNow = 400_000
+    PracticeWindow.shared.setReviewNowForTesting(lessonNow)
+    PracticeWindow.shared.prepareForTesting(progressURL: lessonRoot.appendingPathComponent("practice.tsv"))
+    PracticeWindow.shared.enterLessonForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("e")
+    PracticeWindow.shared.lessonContinueForTesting()
+    try! FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: lessonRoot.path)
+    PracticeWindow.shared.lessonTypeForTesting("jf")
+    require(PracticeWindow.shared.lessonFeedbackTextForTesting.contains("进度未保存")
+        && PracticeWindow.shared.lessonSavePendingForTesting
+        && PracticeWindow.shared.lessonQuestionTextForTesting == "明", "短课保存失败有提示并保留待写")
+    PracticeWindow.shared.setReviewNowForTesting(lessonNow + 5_000)
+    PracticeWindow.shared.rerenderLessonForTesting()
+    PracticeWindow.shared.rerenderLessonForTesting()
+    require(PracticeWindow.shared.lessonSavePendingForTesting
+        && !FileManager.default.fileExists(atPath: lessonReviewURL.path), "短课重复渲染不丢待写")
+    try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lessonRoot.path)
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(!PracticeWindow.shared.lessonSavePendingForTesting, "短课重试保存成功才确认")
+    let lessonSaved = PracticeReviewStore(url: lessonReviewURL).row(promptID: "明", capability: "code2")
+    require(lessonSaved?.result == "wrong" && lessonSaved?.stage == 0
+        && lessonSaved?.lastSettled == lessonNow && lessonSaved?.due == lessonNow,
+        "首错固定原结果和结算时间：\(String(describing: lessonSaved))")
+    PracticeWindow.shared.rerenderLessonForTesting()
+    PracticeWindow.shared.lessonTypeForTesting("je")
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    PracticeWindow.shared.lessonContinueForTesting()
+    require(PracticeReviewStore(url: lessonReviewURL).rows.count == 1
+        && PracticeReviewStore(url: lessonReviewURL).row(promptID: "明", capability: "code2") == lessonSaved,
+        "重试与试打不覆盖首错")
+    PracticeWindow.shared.closeForTesting()
+    let lessonReloaded = PracticeReviewStore(url: lessonReviewURL)
+    require(lessonReloaded.rows.count == 1
+        && lessonReloaded.row(promptID: "明", capability: "code2")?.result == "wrong"
+        && lessonReloaded.row(promptID: "明", capability: "code2")?.stage == 0
+        && lessonReloaded.row(promptID: "明", capability: "code2")?.lastSettled == lessonNow,
+        "错答关闭重启后仍保留阶段 0 wrong")
+    PracticeWindow.shared.setReviewNowForTesting(nil)
+    try? FileManager.default.removeItem(at: lessonRoot)
+}
+
 // ADR-489: deterministic interaction paths, not a model of human learning.
 do {
     guard let course = LessonCourse.load(), let first = FirstLessonScript.load() else {

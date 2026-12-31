@@ -182,6 +182,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let pendingStroke: String?
         let pendingStructure: String?
     }
+    private struct PendingReviewWrite {
+        let slot: String
+        let promptID: String
+        let capability: String
+        let outcome: String
+        let row: PracticeReviewStore.Row
+    }
     private var lessonMode = false
     private var lessonSession: FirstLessonSession?
     private var lessonShowingDemo = false
@@ -211,7 +218,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var reviewRevealed = false
     private var specialtySettled = false
     private var specialtyHelpUsed = false
-    private var lessonReviewSettled: Set<String> = []
+    private var specialtyPendingReview: PendingReviewWrite?
+    private var reviewPending: PendingReviewWrite?
+    private var lessonPendingReviews: [String: PendingReviewWrite] = [:]
+    private var lessonReviewConsumed: Set<String> = []
+    private var lessonGroupID = ""
+    private var reviewNowOverrideForTesting: Int?
     private var lessonStepsByID: [String: FirstLessonSession.Step] = [:]
     private var lessonCourseUnit: String?
     private let reviewCharField = NSTextField()
@@ -301,6 +313,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         practiceReview = created
         return created
     }
+    private func reviewNow() -> Int {
+        reviewNowOverrideForTesting ?? Int(Date().timeIntervalSince1970)
+    }
     private func syncWeakPreference() {
         session.setWeak(weakEnabled ? weakStore : nil)
     }
@@ -383,11 +398,16 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonTrialPaste = false
         lessonTrialUsedPinyin = false
         lessonTrialMessage = ""
+        lessonPendingReviews = [:]
+        lessonReviewConsumed = []
+        lessonGroupID = ""
+        specialtyPendingReview = nil
         reviewMode = false
         reviewItems = []
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewPending = nil
         reviewCharField.stringValue = ""
         reviewCharField.isHidden = true
         reviewSpecifyButton.isHidden = true
@@ -1030,15 +1050,25 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func recordSpecialtyReview(outcome: String) {
         guard !specialtySettled, let question = current else { return }
-        specialtySettled = true
         let capability = kind.rawValue
         guard ReviewCapability.all.contains(capability) else { return }
-        let existing = reviewStore.row(promptID: question.char, capability: capability)
-        let row = PracticeReviewPlanner.settle(
-            existing: existing, promptID: question.char, capability: capability,
-            outcome: outcome, now: Int(Date().timeIntervalSince1970))
+        let slot = "\(question.char)\t\(capability)"
+        let pending: PendingReviewWrite
+        if let existingPending = specialtyPendingReview, existingPending.slot == slot {
+            pending = existingPending
+        } else {
+            let existing = reviewStore.row(promptID: question.char, capability: capability)
+            let row = PracticeReviewPlanner.settle(
+                existing: existing, promptID: question.char, capability: capability,
+                outcome: outcome, now: reviewNow())
+            pending = PendingReviewWrite(slot: slot, promptID: question.char,
+                                         capability: capability, outcome: outcome, row: row)
+            specialtyPendingReview = pending
+        }
         do {
-            try reviewStore.record(row)
+            try reviewStore.record(pending.row)
+            specialtySettled = true
+            specialtyPendingReview = nil
         } catch {
             specialtySettled = false
             feedbackLabel.stringValue = "这次进度未保存；请检查练习数据目录后重试。"
@@ -1150,13 +1180,19 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewPending = nil
+        specialtySettled = false
+        specialtyHelpUsed = false
+        specialtyPendingReview = nil
         lessonSession = nil
         lessonMode = false
         lessonShowingDemo = false
         lessonDemo = nil
         lessonAwaitingContinue = false
         lessonHoldingStep = nil
-        lessonReviewSettled = []
+        lessonPendingReviews = [:]
+        lessonReviewConsumed = []
+        lessonGroupID = ""
         practiceSessionHistoryClear()
         restoreSpecialtyControls()
         kindControl.isHidden = false
@@ -1230,13 +1266,14 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         progressBar.isHidden = true
         lessonTrialField.isHidden = true
         reviewMessage = ""
+        reviewPending = nil
         reviewCharField.stringValue = ""
         reviewCharField.isHidden = true
         reviewSpecifyButton.isHidden = true
         reviewCapabilityControl.isHidden = true
         let enabledWeak = weakEnabled
         reviewItems = PracticeReviewPlanner.plan(
-            now: Int(Date().timeIntervalSince1970),
+            now: reviewNow(),
             weakEnabled: enabledWeak,
             weakRows: enabledWeak ? weakStore.rows : [:],
             progressRows: progress.rows,
@@ -1259,6 +1296,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewPending = nil
         lessonReturnState = nil
         lessonTrialField.isHidden = true
         reviewCharField.stringValue = ""
@@ -1330,7 +1368,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
         reviewMessage = choice.message
         let base = PracticeReviewPlanner.plan(
-            now: Int(Date().timeIntervalSince1970),
+            now: reviewNow(),
             weakEnabled: weakEnabled,
             weakRows: weakEnabled ? weakStore.rows : [:],
             progressRows: progress.rows,
@@ -1430,7 +1468,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             }
             revealButton.isHidden = false
             revealButton.isEnabled = true
-            forwardButton.title = "跳过"
+            forwardButton.title = reviewPending == nil ? "跳过" : "重试保存"
             forwardButton.isEnabled = true
         }
         if !reviewSettled, answerView.text.isEmpty {
@@ -1448,11 +1486,16 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard let target = currentReviewTarget(reviewItems[reviewIndex]) else { return }
         let correct = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == target.answer
         let outcome = correct ? (reviewRevealed ? "help" : "solo") : "wrong"
-        if settleReview(outcome) {
+        let saved = settleReview(outcome)
+        if saved {
             feedbackLabel.stringValue = correct
                 ? (reviewRevealed ? "看提示后完成" : "独立答对")
                 : "✗ 再想想；答案已展示"
-            renderReview()
+        }
+        renderReview()
+        if !saved {
+            feedbackLabel.stringValue = "这次进度未保存；请检查练习数据目录后重试。"
+            feedbackLabel.textColor = .systemOrange
         }
     }
 
@@ -1460,14 +1503,24 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func settleReview(_ outcome: String) -> Bool {
         guard !reviewSettled, reviewIndex < reviewItems.count else { return false }
         let item = reviewItems[reviewIndex]
-        let existing = reviewStore.row(promptID: item.promptID, capability: item.capability)
-        let row = PracticeReviewPlanner.settle(
-            existing: existing, promptID: item.promptID, capability: item.capability,
-            outcome: outcome, now: Int(Date().timeIntervalSince1970))
+        let slot = "\(item.promptID)\t\(item.capability)"
+        let pending: PendingReviewWrite
+        if let existingPending = reviewPending, existingPending.slot == slot {
+            pending = existingPending
+        } else {
+            let existing = reviewStore.row(promptID: item.promptID, capability: item.capability)
+            let row = PracticeReviewPlanner.settle(
+                existing: existing, promptID: item.promptID, capability: item.capability,
+                outcome: outcome, now: reviewNow())
+            pending = PendingReviewWrite(slot: slot, promptID: item.promptID,
+                                         capability: item.capability, outcome: outcome, row: row)
+            reviewPending = pending
+        }
         do {
-            try reviewStore.record(row)
+            try reviewStore.record(pending.row)
             reviewSettled = true
-            if outcome == "help" || outcome == "solo" || outcome == "wrong" {
+            reviewPending = nil
+            if pending.outcome == "help" || pending.outcome == "solo" || pending.outcome == "wrong" {
                 session.setWeak(nil)
             }
             return true
@@ -1491,7 +1544,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             exitReview()
             return
         }
-        if !reviewSettled { _ = settleReview("skip") }
+        if !reviewSettled {
+            guard settleReview("skip") else {
+                renderReview()
+                return
+            }
+        }
+        if feedbackLabel.stringValue.contains("进度未保存") {
+            feedbackLabel.stringValue = ""
+        }
         reviewIndex += 1
         reviewSettled = false
         reviewRevealed = false
@@ -1522,6 +1583,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let created: FirstLessonSession?
         let stepCount: Int
         var stepsByID: [String: FirstLessonSession.Step] = [:]
+        var groupID = "first-lesson"
         if let unit = courseUnit {
             guard let course = LessonCourse.load(), let group = course.firstGroup(for: unit),
                   let steps = course.steps(for: group) else {
@@ -1529,6 +1591,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 feedbackLabel.textColor = .secondaryLabelColor
                 return
             }
+            groupID = group.id
             created = FirstLessonSession(steps: steps, receiver: receiver)
             stepsByID = Dictionary(uniqueKeysWithValues: steps.map { ($0.id, $0) })
             stepCount = steps.count
@@ -1566,7 +1629,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonTrialPaste = false
         lessonTrialUsedPinyin = false
         lessonTrialMessage = ""
-        lessonReviewSettled = []
+        lessonGroupID = groupID
+        lessonPendingReviews = [:]
+        lessonReviewConsumed = []
         configureLessonControls()
         kindControl.isHidden = true
         strokeTitle.isHidden = true
@@ -1601,11 +1666,15 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         lessonTrialPaste = false
         lessonTrialUsedPinyin = false
         lessonTrialMessage = ""
+        lessonPendingReviews = [:]
+        lessonReviewConsumed = []
+        lessonGroupID = ""
         reviewMode = false
         reviewItems = []
         reviewIndex = 0
         reviewSettled = false
         reviewRevealed = false
+        reviewPending = nil
         reviewCharField.stringValue = ""
         reviewCharField.isHidden = true
         reviewSpecifyButton.isHidden = true
@@ -1709,6 +1778,14 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func advanceLesson() {
         guard lessonMode else { return }
+        if !lessonPendingReviews.isEmpty {
+            syncLessonOutcomesToReview()
+            if !lessonPendingReviews.isEmpty {
+                renderLesson()
+                return
+            }
+            renderLesson()
+        }
         if lessonShowingDemo {
             lessonShowingDemo = false
             lessonDemo = nil
@@ -1833,31 +1910,53 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         syncLessonOutcomesToReview()
     }
 
+    private func reviewCapability(for capability: String) -> String? {
+        switch capability {
+        case "short1", "code1": return "code1"
+        case "short2", "code2": return "code2"
+        case "short3", "code3": return "code3"
+        case "code": return "code"
+        case "root_key": return "roots"
+        case "recognition": return "recognition"
+        case "split": return "split"
+        case "phrase": return "phrase"
+        default: return nil
+        }
+    }
+
     private func syncLessonOutcomesToReview() {
         guard let session = lessonSession else { return }
-        for outcome in session.outcomesInOrder where outcome.role == .quiz
-            && !lessonReviewSettled.contains(outcome.stepID) {
-            let capability: String
-            switch outcome.capability {
-            case "short1", "code1": capability = "code1"
-            case "short2", "code2": capability = "code2"
-            case "short3", "code3": capability = "code3"
-            case "code": capability = "code"
-            case "root_key": capability = "roots"
-            case "recognition": capability = "recognition"
-            case "split": capability = "split"
-            case "phrase": capability = "phrase"
-            case "roots": continue
-            default: continue
+        var failed = false
+        for outcome in session.outcomesInOrder where outcome.role == .quiz {
+            let consumeKey = "\(lessonGroupID)\t\(outcome.target)\t\(outcome.capability)"
+            guard !lessonReviewConsumed.contains(consumeKey) else { continue }
+            guard let capability = reviewCapability(for: outcome.capability) else { continue }
+            let slot = "\(outcome.target)\t\(capability)"
+            let pending: PendingReviewWrite
+            if let existingPending = lessonPendingReviews[slot] {
+                pending = existingPending
+            } else {
+                let existing = reviewStore.row(promptID: outcome.target, capability: capability)
+                let row = PracticeReviewPlanner.settle(
+                    existing: existing, promptID: outcome.target, capability: capability,
+                    outcome: outcome.result.rawValue, now: reviewNow())
+                pending = PendingReviewWrite(slot: slot, promptID: outcome.target,
+                                             capability: capability,
+                                             outcome: outcome.result.rawValue, row: row)
+                lessonPendingReviews[slot] = pending
             }
-            lessonReviewSettled.insert(outcome.stepID)
-            let existing = reviewStore.row(promptID: outcome.target, capability: capability)
-            let row = PracticeReviewPlanner.settle(
-                existing: existing, promptID: outcome.target, capability: capability,
-                outcome: outcome.result.rawValue, now: Int(Date().timeIntervalSince1970))
-            do { try reviewStore.record(row) } catch {
-                lessonFeedback = "这次进度未保存；请检查练习数据目录后重试。"
+            do {
+                try reviewStore.record(pending.row)
+                lessonPendingReviews.removeValue(forKey: slot)
+                lessonReviewConsumed.insert(consumeKey)
+            } catch {
+                failed = true
             }
+        }
+        if failed || !lessonPendingReviews.isEmpty {
+            lessonFeedback = "这次进度未保存；请检查练习数据目录后重试。"
+        } else if lessonFeedback.hasPrefix("这次进度未保存") {
+            lessonFeedback = ""
         }
     }
 
@@ -1882,6 +1981,7 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func renderLesson() {
         guard lessonMode, let session = lessonSession, content != nil else { return }
         syncLessonOutcomesToReview()
+        let saveFailed = !lessonPendingReviews.isEmpty
         if lessonShowingDemo, let demo = lessonDemo {
             glyphCaption.stringValue = "短课 · 示范"
             glyphCaption.isHidden = false
@@ -1955,8 +2055,12 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 }
                 feedbackLabel.stringValue = "\(resultText)。空格或继续下一项。"
             }
+            if saveFailed {
+                feedbackLabel.stringValue = "这次进度未保存；请检查练习数据目录后重试。"
+                feedbackLabel.textColor = .systemOrange
+            }
             revealButton.isHidden = true
-            forwardButton.title = "继续"
+            forwardButton.title = saveFailed ? "重试保存" : "继续"
             forwardButton.isEnabled = true
             goalLabel.stringValue = "短课 · 已答 \(session.completedCount)/\(max(lessonTotalSteps, 1))"
             progressLabel.stringValue = "不记入专项进度，可随时回专项"
@@ -2017,7 +2121,14 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 forwardButton.title = "继续"
                 forwardButton.isEnabled = false
             }
-            feedbackLabel.stringValue = lessonFeedback.isEmpty ? "看题面作答；答对会停住等你继续。" : lessonFeedback
+            if saveFailed {
+                forwardButton.title = "重试保存"
+                forwardButton.isEnabled = true
+            }
+            feedbackLabel.stringValue = saveFailed
+                ? "这次进度未保存；请检查练习数据目录后重试。"
+                : (lessonFeedback.isEmpty ? "看题面作答；答对会停住等你继续。" : lessonFeedback)
+            if saveFailed { feedbackLabel.textColor = .systemOrange }
             backButton.isEnabled = true
             goalLabel.stringValue = "短课 · 第 \(session.completedCount + 1) 项 / \(max(lessonTotalSteps, 1))"
             progressLabel.stringValue = "专项进度与解锁保持不变"
@@ -2035,10 +2146,13 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         explanation.isHidden = false
         explanation.showPlaceholder("回去写字时试试刚才学过的「明」。")
         revealButton.isHidden = true
-        forwardButton.title = "完成并回专项"
+        forwardButton.title = saveFailed ? "重试保存" : "完成并回专项"
         forwardButton.isEnabled = true
         backButton.isEnabled = true
-        feedbackLabel.stringValue = lessonFeedback
+        feedbackLabel.stringValue = saveFailed
+            ? "这次进度未保存；请检查练习数据目录后重试。"
+            : lessonFeedback
+        if saveFailed { feedbackLabel.textColor = .systemOrange }
         goalLabel.stringValue = "短课 · 本轮结束"
         progressLabel.stringValue = "专项进度保持不变"
         relayout()
@@ -2436,6 +2550,11 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         weakEnabledOverrideForTesting = enabled
         syncWeakPreference()
     }
+    func setReviewNowForTesting(_ now: Int?) { reviewNowOverrideForTesting = now }
+    var reviewSavePendingForTesting: Bool { reviewPending != nil || specialtyPendingReview != nil }
+    var lessonSavePendingForTesting: Bool { !lessonPendingReviews.isEmpty }
+    func rerenderReviewForTesting() { renderReview() }
+    func rerenderLessonForTesting() { renderLesson() }
     func enterReviewForTesting() { enterReview() }
     func exitReviewForTesting() { exitReview() }
     var isReviewModeForTesting: Bool { reviewMode }
