@@ -2,7 +2,7 @@
 
 [任务卡](../docs/archive/tasks/T-LOOP-18.md) · [设计](../docs/M2学练用.md) · [迁移协议](transfer.md) · [试点材料](../docs/experiments/m2-pilot/README.md)
 
-**签名候选 `75b08e6` 自动项及 ADR-504 首次人工核听均通过，T-LOOP-18 已归档；产品代码随 1.7.0 / build 64 发布，真人试点 T-LOOP-19 独立等待参与者**
+**签名候选 `75b08e6` 自动项及 ADR-504 首次人工核听均通过，T-LOOP-18 已归档；产品代码随 1.7.0 / build 64 发布（2027-01-01，tag `v1.7.0` → `bd01834`），真人试点 T-LOOP-19 独立等待参与者**
 
 ## 2027-01-01 · PR #449 签名候选
 

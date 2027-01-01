@@ -1,8 +1,8 @@
 ## 0. 元信息
 
-- 2027-01-01 / pi · dev 基于 c65eaa1。准备发布 1.7.0 / build 64：携带 M2 学练用闭环（产品代码同 `75b08e6`），T-LOOP-18 已归档，#432/#429 关闭，#431 仅余 T-LOOP-19 真人试点。
-- **1.7.0 / build 64 候选准备中**：待 `dev → main`、签名候选、SSH 签名 tag `v1.7.0` 与 Release/站点回读；见[发布稿](docs/releases/1.7.0.md)。
-- **1.6.6 / build 63 已发布**：身份见 [发布记录](docs/releases/1.6.6.md)；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`，站点回读 v1.6.6，构建 63，DMG 18.2 MB。
+- 2027-01-01 / pi · dev 基于 bd01834。**1.7.0 / build 64 已发布**：携带 M2 学练用闭环（产品代码同 `75b08e6`）；T-LOOP-18 已归档，#432/#429 已关闭，#431 仅余 T-LOOP-19 真人试点。
+- **1.7.0 / build 64 已发布**：身份见 [发布记录](docs/releases/1.7.0.md)；Acceptance `53149425311`、Release `53151273624`、Pages `53151734853`，站点回读 `v1.7.0，构建 64`，DMG 18.7 MB。
+- 日用机仍为 1.6.6 / 63；本轮只发布，不换包、不占用键鼠、不做真人试测。
 - T-LOOP-19 真人学习试点独立待办，可在 1.7.0 基础上开展；当前无明确同意参与者。
 
 ## 1. 设备与数据
@@ -11,6 +11,7 @@
 |---|---|---|---|
 | **air**（arm64 / macOS 27.2.1，2027-01-01） | 1.6.6 / 63，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f` | config `58083b8620c4`，mixed / chinese / half / simplified，词库 1213 行 `4ce9a6e2315b`，practice `620d25a0adb0`，输入源 `cn.jokerhub.inputmethod.Lampyris.default`；本轮 T-LOOP-18 前后一致 | 原包已恢复，六轮 pre/post 一致 |
 | 候选 `75b08e6` | Acceptance `53139004625`，ZIP `0dcd82bf5c7377887c7f1732d8fd17e703fa1c686ff0128b59ecefb6078f03d9`，执行 `1f0e5b6481351c206fa8c81c4d39f91e9842cb7eab943fd14d034b78f086f4f9` | 未安装 | `platforms/macos/build/accept-649c5da/` |
+| 发布 `1.7.0` | Acceptance `53149425311`，ZIP `44170825fbff88bc9d264274cc6be0c054bdf91e603458c313945531e6e9de78`，执行 `e934ae1f7bc2b9d8aa49f3ec5c0097b3124d70f5e3ac95fc34283964c85aaeda`；Release `53151273624`，DMG `eba04310…c5c2461`（18,716,227 B） | 未安装（日用机仍为 1.6.6 / 63） | Release 资产与签名 tag `v1.7.0` → `bd01834` |
 | 候选 `c1dc892`（T-LOOP-18） | Acceptance `52932769580`，ZIP `cb73d6566e7d5d1935834669086dfca6df92d92463502125a7fe7246ebe9ac02`，执行 `63e22b1e977bf24fd546ce909f65f42140a40ae8d0b94964f48801c4fc72ddbf`，包在本机 `benchmark/out/acceptance-52932769580/` | 未安装（已恢复 1.6.6） | 本轮私有根证据 `platforms/macos/build/accept-m2-c1dc892/`（不入库） |
 | 第三候选 `029e05b` | Acceptance `52754907130`，ZIP `1b884d487e89b2731af46f6cba1069ddb1781071f61a8e1e159b05587977db67`，执行 `55c93b3b89d9c956d39071236bd10dbfed220b2c40f6f00424045d5b85cb89de`，包在 `benchmark/out/acceptance-52754907130/extracted/Lampyris-1.6.6-universal/Lampyris.app`；每轮结束已恢复 1.6.6 | 未安装 | |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
@@ -82,6 +83,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 | [宣传片](video/README.md) | [media-v1](https://github.com/EasyIndie/EasyInputMethod/releases/tag/media-v1) 已发布，1.6.6 Brand 19 秒，Guide.mp4 八章原速实录 56.8 秒，含章节与配套 SRT，原 Live 含「谢谢你。」实录；音频及产物不入库 |
 | CI 分流 | ADR-433，#405、#406 文件组合回归通过，未改产品和已装包 |
 | [官网](https://input.jokerhub.cn/) | ADR-429–432，#406 合入 main `7365571`；[Pages 52187849868](https://github.com/EasyIndie/EasyInputMethod/actions/runs/52187849868) 成功，首页、标准页及 6 个资源回读一致 |
+| [1.7.0 发布](docs/releases/1.7.0.md) | M2 学练用闭环（ADR-473–504）；Acceptance `53149425311`、Release `53151273624`、Pages `53151734853`；站点回读 `v1.7.0，构建 64`；未换包 |
 | [1.6.6 发布](docs/releases/1.6.6.md) | ADR-410–428 收拢；Acceptance `52117107728`、Release `52118365737`、Pages `52299659359`；1.6.6 练习焦点真机 PASS |
 | [练习焦点修复](docs/reviews/345-practice-focus.md) | ADR-428，#403 合入 main `9c03ba3`；真机打开/错答/重答/空格/关闭归还焦点 PASS，质量 33/33；System Events 假阴性改用 `frontcheck` |
 | [UI 评审](docs/reviews/343-macos-ui.md) | ADR-427，报告含六组对照。air 本地额外亮暗对照 `platforms/macos/build/UI-343.html`，清理构建目录会删除 |
@@ -91,7 +93,8 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 3. 未决
 
-- [ ] T-LOOP-19 真人学习效果尚未验证；#432/#429 已按证据关闭，仅 #431 保持开放等待知情参与者。
+- [ ] T-LOOP-19 真人学习效果尚未验证；#432/#429 已按证据关闭，仅 #431 保持开放等待知情参与者。1.7.0 / build 64 已作为试点基线发布。
+- [ ] 1.7.0 真实下载安装待用户；本轮未安装新包、未占用键鼠，日用机保持 1.6.6 / 63。
 - [ ] 冻结前 dev 为 `a091043`、main 为 `4611cca`，当时无开放 dev PR。设计、冻结与交接随 F 批合入，不单开规划 PR。
 
 - [ ] 对比页与圆角 favicon 已上线（Pages 52562673571，`/benchmark.html` 图表结构、`/favicon.ico`、`/assets/favicon.png`、`/assets/apple-touch-icon.png` 均回读 200 且 PNG 为 RGBA）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
@@ -120,13 +123,13 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 4. 下一步
 
-- [T-LOOP-18](docs/archive/tasks/T-LOOP-18.md) 已完成。后续按 ADR-504 触发复听。独立试点见 [T-LOOP-19](docs/tasks/T-LOOP-19.md)，须先取得参与者知情同意，可在 1.7.0 上开展。
-- air 仍安装 1.6.6；本轮只准备并发布 1.7.0，不做换包、键鼠或真人试测。
+- [T-LOOP-18](docs/archive/tasks/T-LOOP-18.md) 已完成。后续按 ADR-504 触发复听。独立试点见 [T-LOOP-19](docs/tasks/T-LOOP-19.md)，须先取得参与者知情同意，可在已发布 1.7.0 / build 64 上开展并记录包/执行 SHA。
+- air 仍安装 1.6.6；本轮只发布 1.7.0，未换包、未占用键鼠、未做真人试测。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
 1. `git fetch origin && git status -sb && git log -1`，核对固定 dev。按 [交接提示词模板](docs/交接提示词模板.md) 核对包身份。
-2. 1.7.0 发布候选正在推进：M2 F/G 批已合入 main（#447/#448/#449），T-LOOP-18 已归档；完成 `dev → main`、签名候选、tag/Release 与站点回读后再更新发布身份。
+2. 1.7.0 已发布并完成站点回读；M2 F/G 批已合入 main（#447/#448/#449），T-LOOP-18 已归档，#432/#429 关闭，#431 仅余 T-LOOP-19 真人试点。
 3. 后续改动先跑 `make verify`、`make macos-offline-tests`；最终包只从已合入 main 的明确提交构建，同批只推进一个 PR。
 
 ## 4.1 换设备
@@ -135,7 +138,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 5. 边界
 
-- 本轮已获授权发布 1.7.0，但不含换包、占用键鼠或真人试测；M1/T-LOOP-18 授权不延伸至其他动作。
+- 1.7.0 发布已获授权并完成；换包、占用键鼠或真人试测仍需单独授权，M1/T-LOOP-18 授权不延伸至其他动作。
 
 - 核心零网络/零遥测；配置只经 `ime-config`；不手改 `config.toml`、不写 UserDefaults、不动 HIToolbox，不清用户数据。
 - **未经授权不换包、不切输入源、不重启宿主、不创建 tag/Release**。装包/卸载/重启都要单独授权，且先读 `.agents/skills/iterate-macos-ime/SKILL.md` 记录 ZIP SHA + 执行 SHA。
@@ -147,6 +150,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 9. 会话日志（最近）
 
+- 2027-01-01 / pi · 发布 **1.7.0 / build 64**（tag `v1.7.0` → `bd01834`，PR #450）：Acceptance `53149425311`、Release `53151273624`、Pages `53151734853`，站点回读 `v1.7.0，构建 64`；#432/#429 关闭，#431 仅余 T-LOOP-19；未换包。
 - 2027-01-01 / pi · 准备 1.7.0 / build 64 发布：版本/构建递增、发布稿与交接/路线图/对比页同步；T-LOOP-19 保留独立待办，#432/#429 按证据收口。
 - 2027-01-01 / Codex · 签名候选 `75b08e6` 自动项及 ADR-504 首次人工核听均通过，T-LOOP-18 已归档。2027-01-01 用户确认完整听到正常和保存异常两轮播报，覆盖独答前、错因、重试、换题、保存失败与恢复，未泄题、漏读、重复或截断。
 - 2027-01-01 / Codex · PR #449 合入 main，dev 同步。新签名候选 `75b08e6` 自动项通过，待 ADR-504 首次语义核听。已恢复 1.6.6、萤火虫输入源和日用数据，旁白关闭。见[工程验收](benchmark/m2-acceptance.md)。
