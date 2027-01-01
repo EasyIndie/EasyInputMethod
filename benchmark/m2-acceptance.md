@@ -6,6 +6,14 @@
 
 **历史记录（旧签名候选）**：a53ece9 的课程可达性、拆根、示范、旁白失败及 2026-12-30/31 的旧结果保留为历史归属，不复用为本轮结论。F/G 批 21–31 已合入 main（F #447 `8fb2c7e`、G #448 `c1dc892`）。
 
+## 旁白连续采音试验（ADR-496，独立窗口）
+
+在已解锁的 Mac 上关闭旁白后运行 `tools/macos-probe/voiceover/run.sh`。需要系统音频录制与辅助功能权限、Swift/Clang、Python 3 和 NumPy，当前只支持 48 kHz 浮点流。全程保持解锁，避免切换焦点。只对本轮启动的旁白执行关闭。音频不落盘，数值日志保存在忽略目录 `platforms/macos/build/vo-p1/`。
+
+测试窗预热并等待静默，采集独立长短句参考，在同一会话连续十轮播报「这次进度未保存，请重试保存」两次、「月」一次、长句一次。每段等待有声后连续静默 1.2 秒，比较有声跨度及归一化互相关。真实播报漏字与错词，另在内存模拟截断、重复、静音。预热失败单列，不能算作成功轮次。离线边界测试用 `python3 -B tools/macos-probe/voiceover/test_check.py`。
+
+2027-01-01 首次调试 7 次在进入计数前中止（采集无帧或预热无声，排查时确认屏幕已锁），已补锁屏预检。实机计数 0/10，五项反例待测。不能据此判断候选播报内容。
+
 ## 新签名候选复验（2026-12-31，T-LOOP-18）
 
 - **候选身份**：`main` `c1dc892beb68f4bbf1acf4bd46d3abb3e80be059`；macOS Acceptance Package run `52932769580`（`headSha` 与上述 main 一致，`success`）。更新载荷 ZIP SHA-256 `cb73d6566e7d5d1935834669086dfca6df92d92463502125a7fe7246ebe9ac02`；源归档校验通过；解包应用执行 SHA-256 `63e22b1e977bf24fd546ce909f65f42140a40ae8d0b94964f48801c4fc72ddbf`。`codesign --verify --strict --deep` 通过，identifier `cn.jokerhub.inputmethod.Lampyris`、Team ID `2N62934Y28`、hardened runtime；`spctl --assess --type execute` accepted（Notarized Developer ID）。
