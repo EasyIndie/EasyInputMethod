@@ -1,6 +1,6 @@
 ## 0. 元信息
 
-- 2027-01-01 / pi · dev 基于 bd01834。**1.7.0 / build 64 已发布**：携带 M2 学练用闭环（产品代码同 `75b08e6`）；T-LOOP-18 已归档，#432/#429 已关闭，#431 仅余 T-LOOP-19 真人试点。
+- 2027-01-01 / pi · dev 基于 6436b64。**1.7.0 / build 64 已发布**：携带 M2 学练用闭环（产品代码同 `75b08e6`）；全部 GitHub Actions 已升级到 Node.js 24 版本（PR #452）；T-LOOP-18 已归档，#432/#429 已关闭，#431 仅余 T-LOOP-19 真人试点。
 - **1.7.0 / build 64 已发布**：身份见 [发布记录](docs/releases/1.7.0.md)；Acceptance `53149425311`、Release `53151273624`、Pages `53151734853`，站点回读 `v1.7.0，构建 64`，DMG 18.7 MB。
 - 日用机仍为 1.6.6 / 63；本轮只发布，不换包、不占用键鼠、不做真人试测。
 - T-LOOP-19 真人学习试点独立待办，可在 1.7.0 基础上开展；当前无明确同意参与者。
@@ -80,6 +80,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 | 项目 | 结果 |
 |---|---|
 | [一期评测](benchmark/baseline.md) | 五轮及复测候选与自动上屏一致，6 项工具测试通过。三款竞品包已核验，位于本机下载目录 IME-Benchmark.8gSS4N，已安装至当前用户输入法目录，系统五笔与萤火虫完成两轮实机回放。30 分钟日常负载物理内存中位 118.8 MiB，首末四分段均值差 +4.61 MiB，仅限该进程。 |
+| CI Actions | PR #452 合入 main `6436b64`：全部 workflow Action 升级至 Node.js 24 版本并固定 commit SHA，新增禁止 Node.js 20 pin 回归；CI/DCO/Pages/Acceptance 复跑通过，Annotations 中 Node.js 20 警告消失，仅余 GitHub 平台 macOS arm64 容量 notice；`actionlint` 通过 |
 | [宣传片](video/README.md) | [media-v1](https://github.com/EasyIndie/EasyInputMethod/releases/tag/media-v1) 已发布，1.6.6 Brand 19 秒，Guide.mp4 八章原速实录 56.8 秒，含章节与配套 SRT，原 Live 含「谢谢你。」实录；音频及产物不入库 |
 | CI 分流 | ADR-433，#405、#406 文件组合回归通过，未改产品和已装包 |
 | [官网](https://input.jokerhub.cn/) | ADR-429–432，#406 合入 main `7365571`；[Pages 52187849868](https://github.com/EasyIndie/EasyInputMethod/actions/runs/52187849868) 成功，首页、标准页及 6 个资源回读一致 |
@@ -150,6 +151,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 9. 会话日志（最近）
 
+- 2027-01-01 / pi · 全部 GitHub Actions 升级到 Node.js 24 版本并固定 commit SHA（checkout v7.0.1、upload-artifact v7.0.2、configure-pages v6.0.0、deploy-pages v5.0.1、upload-pages-artifact v5.0.1、rust-cache v2.9.3、rust-toolchain v1）；修复 video.yml shellcheck；PR #452 合入 main `6436b64`。CI/DCO/Pages/Acceptance 复跑成功，Node.js 20 warnings 已消失，仅剩 GitHub 平台容量 notice。
 - 2027-01-01 / pi · 发布 **1.7.0 / build 64**（tag `v1.7.0` → `bd01834`，PR #450）：Acceptance `53149425311`、Release `53151273624`、Pages `53151734853`，站点回读 `v1.7.0，构建 64`；#432/#429 关闭，#431 仅余 T-LOOP-19；未换包。
 - 2027-01-01 / pi · 准备 1.7.0 / build 64 发布：版本/构建递增、发布稿与交接/路线图/对比页同步；T-LOOP-19 保留独立待办，#432/#429 按证据收口。
 - 2027-01-01 / Codex · 签名候选 `75b08e6` 自动项及 ADR-504 首次人工核听均通过，T-LOOP-18 已归档。2027-01-01 用户确认完整听到正常和保存异常两轮播报，覆盖独答前、错因、重试、换题、保存失败与恢复，未泄题、漏读、重复或截断。

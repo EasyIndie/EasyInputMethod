@@ -109,6 +109,7 @@ Signed-off-by: Your Name <you@example.com>
    ```
 2. 核验来源（官方 org / release notes），替换 SHA，更新 `# 版本注释`；
 3. 每个 workflow 顶层声明**最小权限**（默认 `contents: read`）；
-4. 升级后至少等一次 CI 全绿再合并。
+4. 确认 action 使用 Node.js 24 runtime（`action.yml` 的 `runs.using`），`platforms/macos/tests/test-ci-runner-policy.py` 会拒绝浮动引用与旧 Node.js 20 pin；
+5. 升级后至少等一次 CI 全绿再合并。
 
 **依赖审计是提交门槛**：`make verify` 在缺少 `cargo-deny` 时会**直接失败**（用 `make bootstrap` 安装）；仅 `ALLOW_MISSING_DENY=1 make verify` 可作本地探查，且该结果**不可提交**。新增依赖须过 `cargo deny check` 并在 PR 说明理由（见 §5）。
