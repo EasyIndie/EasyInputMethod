@@ -95,7 +95,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 ## 3. 未决
 
 - [ ] T-LOOP-19 真人学习效果尚未验证；#432/#429 已按证据关闭，仅 #431 保持开放等待知情参与者（M2 里程碑已于 2027-01-02 关闭，#431 作为独立后续）。1.7.0 / build 64 已作为试点基线发布。
-- [ ] 1.7.0 DMG 三样/安装流程由用户确认；日用机已通过更新程序升级到 1.7.0 / 64（回执匹配发布 payload/执行 SHA，config 未变），本轮未占用键鼠。
+- [x] 1.7.0 真实下载安装：用户 2027-01-02 手动确认 DMG 三样、安装与卸载正常；日用机已由更新程序升级到 1.7.0 / 64（回执匹配发布 payload/执行 SHA，config 未变）。
 - [ ] 冻结前 dev 为 `a091043`、main 为 `4611cca`，当时无开放 dev PR。设计、冻结与交接随 F 批合入，不单开规划 PR。
 
 - [ ] 对比页与圆角 favicon 已上线（Pages 52562673571，`/benchmark.html` 图表结构、`/favicon.ico`、`/assets/favicon.png`、`/assets/apple-touch-icon.png` 均回读 200 且 PNG 为 RGBA）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
@@ -151,6 +151,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 9. 会话日志（最近）
 
+- 2027-01-02 / pi · 用户手动确认 1.7.0 DMG 三样、安装与卸载正常，回填发布/交接/路线图；未换包、未占用键鼠。
 - 2027-01-02 / pi · 核对日用机已升级 1.7.0 / 64（更新程序回执 `2027-01-01T14-29-18Z.json` 匹配发布 payload/执行 SHA，config 未变）；补齐 M3 可信度设计与 T-CRED-01–05（ADR-505）；下一步 T-CRED-01（#427）等待 `imebench` 桌面、五款输入源/辅助功能权限与键鼠授权。未换包、未占用键鼠。
 - 2027-01-02 / pi · 收尾：同步 `main` 到 `8864edb`、清理残留 Orca 准备 worktree；关闭 M2 里程碑（工程阶段完成，1.7.0 / build 64），#431 保持开放独立跟踪 T-LOOP-19，更新 M3 为下一阶段并保持 5 项未开始。未换包、未占用键鼠。
 - 2027-01-01 / pi · 全部 GitHub Actions 升级到 Node.js 24 版本并固定 commit SHA（checkout v7.0.1、upload-artifact v7.0.2、configure-pages v6.0.0、deploy-pages v5.0.1、upload-pages-artifact v5.0.1、rust-cache v2.9.3、rust-toolchain v1）；修复 video.yml shellcheck；PR #452 合入 main `6436b64`。CI/DCO/Pages/Acceptance 复跑成功，Node.js 20 warnings 已消失，仅剩 GitHub 平台容量 notice。
