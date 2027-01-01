@@ -4106,7 +4106,13 @@ do {
     require(PracticeWindow.shared.lessonSavePendingForTesting
         && !FileManager.default.fileExists(atPath: lessonReviewURL.path), "短课重复渲染不丢待写")
     try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lessonRoot.path)
-    PracticeWindow.shared.lessonContinueForTesting()
+    var saveAnnouncements: [String] = []
+    PracticeWindow.shared.setAnnouncementReceiverForTesting { saveAnnouncements.append($0) }
+    PracticeWindow.shared.performLessonForwardForTesting()
+    PracticeWindow.shared.setAnnouncementReceiverForTesting(nil)
+    require(saveAnnouncements.count == 1 && saveAnnouncements[0].contains("二级简码")
+        && !saveAnnouncements[0].contains("JE") && PracticeWindow.shared.answerViewFocusedForTesting,
+        "保存恢复只播一次原独答题并回到作答框：\(saveAnnouncements)")
     require(!PracticeWindow.shared.lessonSavePendingForTesting, "短课重试保存成功才确认")
     let lessonSaved = PracticeReviewStore(url: lessonReviewURL).row(promptID: "明", capability: "code2")
     require(lessonSaved?.result == "wrong" && lessonSaved?.stage == 0

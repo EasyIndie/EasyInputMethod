@@ -22,6 +22,11 @@ QUIT_APPS=""
 PROCESSES_ONLY=0
 while [ $# -gt 0 ]; do
     case "$1" in
+        --voiceover-pid)
+            # Only toggle the exact instance started by the VoiceOver probe.
+            [ "$DRY" = 0 ] && [ "$#" = 2 ] && [ -n "${2:-}" ] && [ "$(pgrep -x VoiceOver)" = "$2" ] || exit 0
+            osascript -e 'tell application "System Events" to key code 96 using command down'
+            exit $? ;;
         --out) OUT="$2"; shift 2 ;;
         --dry-run) DRY=1; shift ;;
         --textedit) TEXTEDIT=1; shift ;;
