@@ -93,6 +93,34 @@ class ProbeTest(unittest.TestCase):
                 practice.wait_ready(None, ui)
         ui.stdin.write.assert_not_called()
 
+    def test_practice_runs_each_path_once_without_comparison(self):
+        sample = np.ones(10)
+        def observe(pipe, failure):
+            return [("step", sample)] * (8 if failure else 9)
+        with patch.object(practice, "observe", side_effect=observe) as paths, \
+                patch.object(practice, "check", side_effect=AssertionError):
+            self.assertTrue(practice.run(None))
+            self.assertEqual([call.args[1] for call in paths.call_args_list], [False, True])
+
+    def test_incomplete_or_timeout_cannot_pass(self):
+        with patch.object(practice, "observe", return_value=[]):
+            with self.assertRaisesRegex(RuntimeError, "INCOMPLETE"):
+                practice.run(None)
+        with patch.object(practice, "observe", side_effect=RuntimeError("NO_END")):
+            with self.assertRaisesRegex(RuntimeError, "NO_END"):
+                practice.run(None)
+
+    def test_comparison_is_opt_in(self):
+        sample = np.ones(10)
+        def observe(pipe, failure):
+            return [("step", sample)] * (8 if failure else 9)
+        with patch.object(practice, "observe", side_effect=observe) as paths, \
+                patch.object(practice, "check", return_value=True), \
+                patch("segments.compare", return_value=False) as compare:
+            self.assertFalse(practice.run(None, diagnostic=True))
+            self.assertEqual(paths.call_count, 4)
+            self.assertEqual(compare.call_count, 17)
+
     def test_compare(self):
         ref = np.random.default_rng(1).normal(size=check.RATE)
         self.assertTrue(check.check("gain", ref, ref * 0.6))

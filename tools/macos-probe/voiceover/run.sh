@@ -4,7 +4,12 @@ umask 077
 here=$(cd "$(dirname "$0")" && pwd)
 mode=p1
 driver=check.py
-if [[ ${1:-} == --practice ]]; then mode=p2; driver=practice.py; fi
+case "${1:-}" in
+    --practice|--compare) mode=p2; driver=practice.py ;;
+    "") ;;
+    *) echo "用法：run.sh [--practice|--compare]" >&2; exit 2 ;;
+esac
+[[ $# -le 1 ]] || exit 2
 out="$here/../../../platforms/macos/build/vo-$mode"
 mkdir -p "$out"
 cd "$out"
@@ -77,4 +82,4 @@ done
 for i in {1..15}; do check_environment; sleep 1; done
 ./notice --unlocked
 check_environment
-python3 -Bu "$here/$driver" "$pid" "$guard_dir" "$guard_pid" 2>&1 | tee "result-$(date +%Y%m%d-%H%M%S).log"
+python3 -Bu "$here/$driver" "$pid" "$guard_dir" "$guard_pid" "$@" 2>&1 | tee "result-$(date +%Y%m%d-%H%M%S).log"
