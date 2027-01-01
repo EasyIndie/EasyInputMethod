@@ -27,7 +27,7 @@ jobs:
       lane: ${{ steps.changes.outputs.lane }}
       fuzz: ${{ steps.changes.outputs.fuzz }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: changes
@@ -39,7 +39,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Site and CI routing regressions
         run: |
@@ -70,13 +70,13 @@ jobs:
           channel="$(sed -n 's/^channel = "\([^" ]*\)"$/\1/p' rust-toolchain.toml)"
           test -n "$channel"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         if: steps.ws.outputs.exists == 'true'
         with:
           toolchain: ${{ steps.rust.outputs.channel }}
           components: rustfmt, clippy
 
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.ws.outputs.exists == 'true'
 
       - name: cargo fmt
@@ -115,13 +115,13 @@ jobs:
         run: |
           [[ $DETECT == success && $ROUTE =~ ^(true|false)$ ]] || exit 1
           echo "fuzz=$ROUTE" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.detect.outputs.fuzz != 'false'
-      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         if: needs.detect.outputs.fuzz == 'true'
         with:
           toolchain: nightly
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: needs.detect.outputs.fuzz == 'true'
       - name: Install cargo-fuzz
         if: needs.detect.outputs.fuzz == 'true'
@@ -149,7 +149,7 @@ jobs:
         run: |
           [[ $DETECT == success && $ROUTE =~ ^(docs|tooling|full)$ ]] || exit 1
           echo "lane=$ROUTE" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.detect.outputs.lane != 'docs'
       - name: Read pinned Rust toolchain
         id: rust
@@ -158,13 +158,13 @@ jobs:
           channel="$(sed -n 's/^channel = "\([^" ]*\)"$/\1/p' rust-toolchain.toml)"
           test -n "$channel"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         if: needs.detect.outputs.lane != 'docs'
         with:
           toolchain: ${{ steps.rust.outputs.channel }}
           components: rustfmt, clippy
           targets: aarch64-apple-darwin, x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: needs.detect.outputs.lane == 'full'
       - name: Install cargo-deny (retry + crates.io 回退)
         run: ./scripts/install-cargo-deny.sh
@@ -225,7 +225,7 @@ jobs:
 
       - name: Upload unsigned review archive
         if: needs.detect.outputs.lane == 'full'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Lampyris-macos-review-${{ github.sha }}
           path: |

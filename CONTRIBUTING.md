@@ -89,7 +89,7 @@ Signed-off-by: Your Name <you@example.com>
 **第三方 Actions 必须固定到审定过的 commit SHA**（附可读版本注释），禁止 `@vN` / `@master` 等浮动引用——否则上游被篡改会影响我们的构建链：
 
 ```yaml
-- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 ```
 
 **工具安装**（`cargo-deny` 等）统一走仓库脚本，不直接用 `install-action`：该 action 从 GitHub Release
