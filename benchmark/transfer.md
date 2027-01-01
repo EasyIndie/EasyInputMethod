@@ -98,4 +98,4 @@ make benchmark-test
 
 - 材料：[无答案受试说明](../docs/experiments/m2-pilot/受试说明.md)、[观察员计数表](../docs/experiments/m2-pilot/观察员计数表.md)、[停止清单](../docs/experiments/m2-pilot/停止清单.md)。
 - 合成演练：`python3 benchmark/pilot_rehearsal.py`（覆盖分层、配对净变化、缺失 T2、主动退出且不回显 `pair`），并纳入 `make benchmark-test`。
-- 真实试点状态：**BLOCKED** —— 本轮没有明确同意的参与者，T-LOOP-18 签名候选未验，T2/T3 时间窗口未到；无真人数据时不填 0、不把合成/离屏结果写成学习收益。
+- 真实试点状态：**等待参与者** —— T-LOOP-18 已在签名候选 `75b08e6` 通过，1.7.0 / build 64 作为试点基线；尚无明确同意的参与者，T2/T3 时间窗口未到；无真人数据时不填 0、不把合成/离屏结果写成学习收益。
