@@ -11,6 +11,7 @@
 | 文档 | 内容 |
 |---|---|
 | [技术方案.md](技术方案.md) | 权威总方案：定位、架构、引擎、词库、拼音、平台、里程碑 |
+| [M3可信度.md](M3可信度.md) | M3 隐私与可信度批次、初态/还原契约与证据分层（ADR-505） |
 | [M2教学交互复审.md](M2教学交互复审.md) · [阶段反馈](design/m2-paths.html#note) · [自选学习路径](design/m2-paths.html) · [交互稿](design/m2-review.html) · [手位与键位入门](design/m2-keys.html) | M2 课程可达性、首答、复习和旁白的范围取舍（ADR-495） |
 | [M2学练用.md](M2学练用.md) · [M2执行交接.md](M2执行交接.md) | M2 课程、复习、迁移评测与 DeepSeek 执行入口（ADR-495 冻结） |
 | [五笔输入原理.md](五笔输入原理.md) | **从零学五笔**：笔画/字根/拆字/取码/识别码/简码/词组 + 本项目的码表·根序表·勘误表 |
@@ -46,7 +47,7 @@
 |---|---|
 | [reviews/README.md](reviews/README.md) | 报告索引：编号口径、当前有效报告、按阶段回溯 |
 | [reviews/TEMPLATE-report.md](reviews/TEMPLATE-report.md) | 报告模板（只写新增结论 + 证据路径 + 差异） |
-| [tasks/README.md](tasks/README.md) | 任务卡机制；**本目录只放活跃卡**（当前：M2 学练用 + IT-22 走查三张 + 86 根序 `T-ROOT86.md`） |
+| [tasks/README.md](tasks/README.md) | 任务卡机制；**本目录只放活跃卡**（当前：M2 学练用 + M3 可信度五张 + IT-22 走查三张 + 86 根序 `T-ROOT86.md`） |
 
 ## 协作与流程
 

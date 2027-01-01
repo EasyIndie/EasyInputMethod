@@ -1,17 +1,17 @@
 ## 0. 元信息
 
-- 2027-01-02 / pi · dev 基于 8864edb（main 已同步）。**1.7.0 / build 64 已发布**：携带 M2 学练用闭环（产品代码同 `75b08e6`）；全部 GitHub Actions 已升级到 Node.js 24 版本（PR #452）；M2 里程碑已按工程阶段完成关闭（2/3，#432/#429 已关闭），#431 保留开放作为 T-LOOP-19 真人试点的独立后续；M3 为下一阶段（5 项均未开始）。
+- 2027-01-02 / pi · dev 基于 84b3be1。**1.7.0 / build 64 已发布并已安装到日用机**：更新程序回执 `2027-01-01T14-29-18Z.json` 的 payload `44170825…` 与执行 `e934ae1f…` 均匹配发布身份；M2 里程碑已按工程阶段完成关闭（2/3，#432/#429 已关闭），#431 保留开放作为 T-LOOP-19 真人试点的独立后续；[M3 可信度设计](docs/M3可信度.md) 与 T-CRED-01–05 已登记（ADR-505），5 项待从 #427 开始。
 - **1.7.0 / build 64 已发布**：身份见 [发布记录](docs/releases/1.7.0.md)；Acceptance `53149425311`、Release `53151273624`、Pages `53151734853`，站点回读 `v1.7.0，构建 64`，DMG 18.7 MB。
-- 日用机仍为 1.6.6 / 63；本轮只发布，不换包、不占用键鼠、不做真人试测。
+- 日用机已升级到 1.7.0 / 64（更新程序回执匹配，config SHA 未变）；本轮不换包、不占用键鼠、不做真人试测。
 - T-LOOP-19 真人学习试点独立待办，可在 1.7.0 基础上开展；当前无明确同意参与者。
 
 ## 1. 设备与数据
 
 | 设备 | 已装包与执行 SHA | 数据 / 输入源 | 恢复点 |
 |---|---|---|---|
-| **air**（arm64 / macOS 27.2.1，2027-01-01） | 1.6.6 / 63，执行 `daa0e8fa792ac465bfd0831e6edb7e8c207d9d2647aca5b21582ed24a40c1a3f` | config `58083b8620c4`，mixed / chinese / half / simplified，词库 1213 行 `4ce9a6e2315b`，practice `620d25a0adb0`，输入源 `cn.jokerhub.inputmethod.Lampyris.default`；本轮 T-LOOP-18 前后一致 | 原包已恢复，六轮 pre/post 一致 |
+| **air**（arm64 / macOS 27.2.1，2027-01-02） | 1.7.0 / 64，执行 `e934ae1f7bc2b9d8aa49f3ec5c0097b3124d70f5e3ac95fc34283964c85aaeda`（2027-01-01 22:29 更新程序升级，回执 `2027-01-01T14-29-18Z.json`：payload `44170825…` = 发布 ZIP、执行 `e934ae1f…` = 发布包内执行） | config `58083b8620c4` 未变，mixed / chinese / half / simplified，词库 1234 行 `1ada1b36ee37`，practice `17bc5148fa25`，输入源 `cn.jokerhub.inputmethod.Lampyris.default`；更新后数据继续正常写入 | `updates/upgrade-2027-01-01T14-29-12Z-262C5DC6/backup/`（上一版 1.6.6）；原包安装证据见历史记录 |
 | 候选 `75b08e6` | Acceptance `53139004625`，ZIP `0dcd82bf5c7377887c7f1732d8fd17e703fa1c686ff0128b59ecefb6078f03d9`，执行 `1f0e5b6481351c206fa8c81c4d39f91e9842cb7eab943fd14d034b78f086f4f9` | 未安装 | `platforms/macos/build/accept-649c5da/` |
-| 发布 `1.7.0` | Acceptance `53149425311`，ZIP `44170825fbff88bc9d264274cc6be0c054bdf91e603458c313945531e6e9de78`，执行 `e934ae1f7bc2b9d8aa49f3ec5c0097b3124d70f5e3ac95fc34283964c85aaeda`；Release `53151273624`，DMG `eba04310…c5c2461`（18,716,227 B） | 未安装（日用机仍为 1.6.6 / 63） | Release 资产与签名 tag `v1.7.0` → `bd01834` |
+| 发布 `1.7.0` | Acceptance `53149425311`，ZIP `44170825fbff88bc9d264274cc6be0c054bdf91e603458c313945531e6e9de78`，执行 `e934ae1f7bc2b9d8aa49f3ec5c0097b3124d70f5e3ac95fc34283964c85aaeda`；Release `53151273624`，DMG `eba04310…c5c2461`（18,716,227 B） | 已安装到 air（2027-01-01 22:29 更新程序升级回执匹配） | Release 资产与签名 tag `v1.7.0` → `bd01834`；上一版备份 `updates/upgrade-2027-01-01T14-29-12Z-262C5DC6/backup/` |
 | 候选 `c1dc892`（T-LOOP-18） | Acceptance `52932769580`，ZIP `cb73d6566e7d5d1935834669086dfca6df92d92463502125a7fe7246ebe9ac02`，执行 `63e22b1e977bf24fd546ce909f65f42140a40ae8d0b94964f48801c4fc72ddbf`，包在本机 `benchmark/out/acceptance-52932769580/` | 未安装（已恢复 1.6.6） | 本轮私有根证据 `platforms/macos/build/accept-m2-c1dc892/`（不入库） |
 | 第三候选 `029e05b` | Acceptance `52754907130`，ZIP `1b884d487e89b2731af46f6cba1069ddb1781071f61a8e1e159b05587977db67`，执行 `55c93b3b89d9c956d39071236bd10dbfed220b2c40f6f00424045d5b85cb89de`，包在 `benchmark/out/acceptance-52754907130/extracted/Lampyris-1.6.6-universal/Lampyris.app`；每轮结束已恢复 1.6.6 | 未安装 | |
 | **pro**（Intel / macOS 13.7.8，用户 `bot`，SSH 别名 `pro`） | **1.3.4 / build 47**，宿主执行 **`70ab3d673c1beda1983d5138823ce10f12efdd7fa2e33b8ebe6f062f505519da`**（2026-11-20 20:53 经更新程序升级，回执 `2026-11-20T12-53-18Z.json`：payload `3acfcc43…5807e4` = 1.3.4 发布 ZIP、执行 `70ab3d67…` = 发布包内执行）；上两版 1.3.2/45 执行 `46cc4d7b…01dd5`（回执 `2026-11-20T02-41-30Z.json`，此处把一直悬着的执行 SHA 补上）、1.3.1/44 执行 `68f892c5…` | config `b8c7a351…` 未变、词库 963 行未变（`show_wubi_learning=true` 是用户有意设置）；更新程序 `~/Applications/LampyrisUpdateCheck.app` = 1.3.4 | `updates/upgrade-2026-11-20T12-53-09Z-3EB514AA/backup/`（上一版 1.3.2）、更早见 `updates/` |
@@ -95,7 +95,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 ## 3. 未决
 
 - [ ] T-LOOP-19 真人学习效果尚未验证；#432/#429 已按证据关闭，仅 #431 保持开放等待知情参与者（M2 里程碑已于 2027-01-02 关闭，#431 作为独立后续）。1.7.0 / build 64 已作为试点基线发布。
-- [ ] 1.7.0 真实下载安装待用户；本轮未安装新包、未占用键鼠，日用机保持 1.6.6 / 63。
+- [ ] 1.7.0 DMG 三样/安装流程由用户确认；日用机已通过更新程序升级到 1.7.0 / 64（回执匹配发布 payload/执行 SHA，config 未变），本轮未占用键鼠。
 - [ ] 冻结前 dev 为 `a091043`、main 为 `4611cca`，当时无开放 dev PR。设计、冻结与交接随 F 批合入，不单开规划 PR。
 
 - [ ] 对比页与圆角 favicon 已上线（Pages 52562673571，`/benchmark.html` 图表结构、`/favicon.ico`、`/assets/favicon.png`、`/assets/apple-touch-icon.png` 均回读 200 且 PNG 为 RGBA）；后续报告更新需重新生成并经 `dev → main` 与 Pages 刷新。
@@ -125,7 +125,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 ## 4. 下一步
 
 - [T-LOOP-18](docs/archive/tasks/T-LOOP-18.md) 已完成。后续按 ADR-504 触发复听。独立试点见 [T-LOOP-19](docs/tasks/T-LOOP-19.md)，须先取得参与者知情同意，可在已发布 1.7.0 / build 64 上开展并记录包/执行 SHA。
-- air 仍安装 1.6.6；本轮只发布 1.7.0，未换包、未占用键鼠、未做真人试测。
+2. M3 已登记 [设计](docs/M3可信度.md) 与 T-CRED-01–05：下一步由用户切到 `imebench` 桌面并核对五款输入源/辅助功能权限，授权键鼠时段后执行 T-CRED-01（#427）；#431 独立等待参与者。日用机已升级 1.7.0 / 64。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -151,6 +151,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 9. 会话日志（最近）
 
+- 2027-01-02 / pi · 核对日用机已升级 1.7.0 / 64（更新程序回执 `2027-01-01T14-29-18Z.json` 匹配发布 payload/执行 SHA，config 未变）；补齐 M3 可信度设计与 T-CRED-01–05（ADR-505）；下一步 T-CRED-01（#427）等待 `imebench` 桌面、五款输入源/辅助功能权限与键鼠授权。未换包、未占用键鼠。
 - 2027-01-02 / pi · 收尾：同步 `main` 到 `8864edb`、清理残留 Orca 准备 worktree；关闭 M2 里程碑（工程阶段完成，1.7.0 / build 64），#431 保持开放独立跟踪 T-LOOP-19，更新 M3 为下一阶段并保持 5 项未开始。未换包、未占用键鼠。
 - 2027-01-01 / pi · 全部 GitHub Actions 升级到 Node.js 24 版本并固定 commit SHA（checkout v7.0.1、upload-artifact v7.0.2、configure-pages v6.0.0、deploy-pages v5.0.1、upload-pages-artifact v5.0.1、rust-cache v2.9.3、rust-toolchain v1）；修复 video.yml shellcheck；PR #452 合入 main `6436b64`。CI/DCO/Pages/Acceptance 复跑成功，Node.js 20 warnings 已消失，仅剩 GitHub 平台容量 notice。
 - 2027-01-01 / pi · 发布 **1.7.0 / build 64**（tag `v1.7.0` → `bd01834`，PR #450）：Acceptance `53149425311`、Release `53151273624`、Pages `53151734853`，站点回读 `v1.7.0，构建 64`；#432/#429 关闭，#431 仅余 T-LOOP-19；未换包。
