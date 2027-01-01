@@ -78,6 +78,7 @@
 
 ## CI 分流（2026-12-28）
 
+- [x] GitHub Actions 升级至 Node.js 24 版本（PR #452，main `6436b64`）：checkout v7.0.1、upload-artifact v7.0.2、configure-pages v6.0.0、deploy-pages v5.0.1、upload-pages-artifact v5.0.1、rust-cache v2.9.3、rust-toolchain v1；新增 commit pin/禁止 Node.js 20 回归，`actionlint` 通过，CI/DCO/Pages/Acceptance 复跑无 Node.js 20 warning。
 - [x] ADR-433，PR 与 main 共用分流，站点回归在 Ubuntu 执行，测试目录不自动出包。
 
 ## 官网已部署（2026-12-28）
