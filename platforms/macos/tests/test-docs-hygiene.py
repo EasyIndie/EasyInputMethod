@@ -14,7 +14,7 @@ DOCS = ROOT / 'docs'
 FROZEN = ('archive', 'history', 'reviews', 'design', 'experiments', 'research')
 LIVE_CARD_ALLOWLIST = {'README.md', 'T-ITER-22.md', 'T-ITER-22-coverage.md', 'T-ITER-22-1.1.0-affected.md',
                        'T-ROOT86.md', 'T-STD86.md',
-                       'T-LOOP-18.md', 'T-LOOP-19.md',
+                       'T-LOOP-19.md',
                        }
 
 LINK_RE = re.compile(r'\[[^\]]*\]\(([^)#]+\.md)(?:#[^)]*)?\)')
