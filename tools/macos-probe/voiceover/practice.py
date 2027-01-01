@@ -9,6 +9,7 @@ import tempfile
 import numpy as np
 
 from check import RATE, LEVEL, blocks, capture, check
+from segments import compare
 
 
 def event(pipe, ui, action):
@@ -58,7 +59,7 @@ def observe(pipe, failure):
 
 
 def run(pipe):
-    matches = 0
+    matches = segmented = 0
     for failure in (False, True):
         ref = {}
         for number in (1, 2):
@@ -71,10 +72,11 @@ def run(pipe):
                     ref[name] = sample
                 elif name in ref:
                     matches += check(name, ref[name], sample)
+                    segmented += compare(name, ref[name], sample)
                 else:
                     print(name, "无参考")
-    print(f"匹配 {matches}/17")
-    return matches == 17
+    print(f"整段 {matches}/17 分段 {segmented}/17")
+    return segmented == 17
 
 
 if __name__ == "__main__":

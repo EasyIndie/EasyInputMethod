@@ -36,6 +36,17 @@
 
 日志 `platforms/macos/build/vo-p2/result-20270101-143754.log`。正常路径找月键两遍同为 8.205 秒，波形仍未匹配。不能由此判定读错、漏读或重复。下一步先记录各段起止和焦点变化，验证分段对齐，保留异常反例和原门槛。
 
+## P2.1 静默分段（ADR-498，2027-01-01）
+
+用 `tools/macos-probe/voiceover/run.sh --practice` 重跑上述两条路径。同一批 34 段事件音频，静默至少 45 毫秒处分段，按序逐段比较，段数必须相等，保留 0.95 相关下限及 0.15 秒片段和事件时长差上限。退出码 1，**未通过**。日志 `platforms/macos/build/vo-p2/result-20270101-163228.log` 仅含数值。
+
+| 路径 | 整段 | 分段 | 未匹配事件的首段相关系数 |
+|---|---|---|---|
+| 正常 | 3/9 | 6/9 | 跟练 0.81612、照打 0.94454、独答前 0.90531 |
+| 保存异常 | 0/8 | 6/8 | 跟练 0.87435、独答前 0.90226 |
+
+17 对事件段数均一致，160 对片段中 155 对匹配。5 对差异都在首段，原因未定，未记录焦点时间线。保存失败和重试均通过。离线运行 `python3 -B tools/macos-probe/voiceover/test_segments.py`，模拟停顿偏移通过，漏段、错音、重复、截断、乱序、静音及过长停顿均拒绝。未验证语义，未换包。
+
 ## 新签名候选复验（2026-12-31，T-LOOP-18）
 
 - **候选身份**：`main` `c1dc892beb68f4bbf1acf4bd46d3abb3e80be059`；macOS Acceptance Package run `52932769580`（`headSha` 与上述 main 一致，`success`）。更新载荷 ZIP SHA-256 `cb73d6566e7d5d1935834669086dfca6df92d92463502125a7fe7246ebe9ac02`；源归档校验通过；解包应用执行 SHA-256 `63e22b1e977bf24fd546ce909f65f42140a40ae8d0b94964f48801c4fc72ddbf`。`codesign --verify --strict --deep` 通过，identifier `cn.jokerhub.inputmethod.Lampyris`、Team ID `2N62934Y28`、hardened runtime；`spctl --assess --type execute` accepted（Notarized Developer ID）。
