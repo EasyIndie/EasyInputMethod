@@ -9,12 +9,13 @@ import time
 
 import numpy as np
 
-from check import RATE, LEVEL, blocks, capture, check
+from check import RATE, LEVEL, blocks, capture, check, check_environment, close_window
 from segments import compare
 
 
 def event(pipe, ui, action):
     print("action", action, time.monotonic())
+    check_environment()
     ui.stdin.write((action + "\n").encode())
     ui.stdin.flush()
     if not select.select([ui.stdout], [], [], 15)[0]:
@@ -41,6 +42,7 @@ def event(pipe, ui, action):
 
 
 def observe(pipe, failure):
+    check_environment()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder:
         root = Path(folder)
         env = dict(os.environ, LAMPYRIS_SUPPORT_DIR=folder)
@@ -61,7 +63,7 @@ def observe(pipe, failure):
                         raise RuntimeError("重试未写入")
                     yield action, sample
             finally:
-                ui.terminate()
+                close_window(ui)
 
 
 def run(pipe):

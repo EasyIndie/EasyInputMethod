@@ -1,6 +1,9 @@
 """Offline checks for the local probe. No VoiceOver or screen access."""
+import os
+import tempfile
 import unittest
-from unittest.mock import patch
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -8,6 +11,31 @@ import check
 
 
 class ProbeTest(unittest.TestCase):
+    def test_guard_blocks_even_with_audio_ready(self):
+        with tempfile.TemporaryDirectory() as path, patch.object(
+                check.sys, "argv", ["probe", "0", path, str(os.getpid())]):
+            check.check_environment()
+            Path(path, "blocked").touch()
+            with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                next(check.blocks(None, 1))
+
+    def test_guard_changed_during_wait(self):
+        with patch.object(check, "check_environment",
+                          side_effect=[None, RuntimeError("BLOCKED")]), \
+                patch.object(check.select, "select", return_value=([], [], [])):
+            with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                next(check.blocks(None, 1))
+
+    def test_interruption_never_requests_refocus(self):
+        with tempfile.TemporaryDirectory() as path, patch.object(
+                check.sys, "argv", ["probe", "0", path, str(os.getpid())]):
+            ui = Mock()
+            Path(path, "blocked").touch()
+            with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                check.close_window(ui)
+            self.assertFalse(Path(path, "return").exists())
+            ui.terminate.assert_called_once()
+
     def test_boundaries(self):
         zero = np.zeros(check.FRAME)
         voice = np.ones(check.FRAME)

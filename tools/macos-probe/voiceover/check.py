@@ -14,12 +14,43 @@ FRAME = RATE // 50
 LEVEL = 0.003
 
 
+def check_environment():
+    if os.path.exists(os.path.join(sys.argv[2], "blocked")):
+        raise RuntimeError("BLOCKED 前台切换或锁屏，本轮无效")
+    try:
+        os.kill(int(sys.argv[3]), 0)
+    except ProcessLookupError as error:
+        raise RuntimeError("BLOCKED 前台监测进程退出") from error
+
+
+def close_window(ui):
+    # Keep a neutral key window while the child and VoiceOver shut down.
+    request = os.path.join(sys.argv[2], "return")
+    try:
+        check_environment()
+        with open(request, "w"):
+            pass
+        for _ in range(60):
+            check_environment()
+            if not os.path.exists(request):
+                return
+            time.sleep(0.05)
+        raise RuntimeError("BLOCKED 中性窗口未恢复")
+    finally:
+        ui.terminate()
+
+
 def blocks(pipe, timeout):
     end = time.monotonic() + timeout
     buf = bytearray()
     while time.monotonic() < end:
-        if not select.select([pipe], [], [], 18)[0]:
-            raise RuntimeError("采音超时")
+        check_environment()
+        deadline = time.monotonic() + 18
+        while not select.select([pipe], [], [], 0.1)[0]:
+            check_environment()
+            if time.monotonic() >= deadline:
+                raise RuntimeError("采音超时")
+        check_environment()
         data = os.read(pipe.fileno(), FRAME * 4 - len(buf))
         if not data:
             raise RuntimeError("采音中止")
@@ -42,7 +73,11 @@ def capture(pipe, text=None):
             signal = np.concatenate(frames)
             voiced = np.flatnonzero(abs(signal) >= LEVEL)
             return signal[voiced[0]:voiced[-1] + 1].astype(float)
-    raise RuntimeError("未起声或未回到静默")
+    if text is None:
+        raise RuntimeError("预热前未检测到稳定静默")
+    if len(frames) == quiet:
+        raise RuntimeError("播报超时，未检测到起声")
+    raise RuntimeError("播报超时，起声后未回到静默")
 
 
 def score(ref, sample):
@@ -63,6 +98,7 @@ def check(label, ref, sample):
 
 def run(pipe, ui):
     def say(text):
+        check_environment()
         ui.stdin.write((text + "\n").encode())
         ui.stdin.flush()
         signal = capture(pipe, text)
@@ -109,7 +145,7 @@ if __name__ == "__main__":
         try:
             success = run(tap.stdout, ui)
         finally:
-            ui.terminate()
             tap.terminate()
             tap.stdout.close()
+            close_window(ui)
     sys.exit(0 if success else 1)
