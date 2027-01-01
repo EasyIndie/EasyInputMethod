@@ -60,10 +60,10 @@ def blocks(pipe, timeout):
             buf.clear()
 
 
-def capture(pipe, text=None, *, practice=False):
+def capture(pipe, text=None, *, practice=False, readiness=False):
     warmup = text is None
     timeout = 30 if warmup else (35 if practice else 16)
-    tail = 125 if warmup else (75 if practice else 60)
+    tail = 125 if warmup or readiness else (75 if practice else 60)
     frames = []
     quiet = voiced = 0
     peak = 0.0

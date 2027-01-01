@@ -65,6 +65,34 @@ class ProbeTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, reason):
                 practice.validate_state("save", state)
 
+    def test_ready_requires_sound_then_full_quiet(self):
+        zero = np.zeros(check.FRAME)
+        for frames, reason in [([zero] * 150, "NO_ONSET"),
+                               ([zero+1] + [zero]*124, "NO_END")]:
+            with patch.object(check, "blocks", return_value=frames):
+                with self.assertRaisesRegex(RuntimeError, reason):
+                    check.capture(None, "ready-tone", readiness=True)
+        with patch.object(check, "blocks", return_value=[zero+1] + [zero]*125):
+            self.assertEqual(len(check.capture(None, "ready-tone", readiness=True)), check.FRAME)
+
+    def test_ready_cannot_use_silence_before_focus(self):
+        ui = Mock()
+        zero = np.zeros(check.FRAME)
+        with patch.object(practice, "blocks", return_value=[zero]*200), \
+                patch.object(practice.select, "select", return_value=([], [], [])):
+            with self.assertRaisesRegex(RuntimeError, "BLOCKED READY"):
+                practice.wait_ready(None, ui)
+        ui.stdin.write.assert_not_called()
+
+    def test_ready_focus_loss(self):
+        ui = Mock()
+        ui.stdout.readline.side_effect = [b"READY", b"INACTIVE"]
+        with patch.object(practice, "blocks", return_value=[np.zeros(check.FRAME)]*2), \
+                patch.object(practice.select, "select", return_value=([ui.stdout], [], [])):
+            with self.assertRaisesRegex(RuntimeError, "BLOCKED READY"):
+                practice.wait_ready(None, ui)
+        ui.stdin.write.assert_not_called()
+
     def test_compare(self):
         ref = np.random.default_rng(1).normal(size=check.RATE)
         self.assertTrue(check.check("gain", ref, ref * 0.6))

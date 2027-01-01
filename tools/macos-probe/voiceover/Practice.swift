@@ -14,6 +14,31 @@ Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
         exit(3)
     }
 }
+var stableSince = ProcessInfo.processInfo.systemUptime
+weak var observed: NSResponder?
+var armed = false
+func stableFocus() -> Bool {
+    guard let window = practice.windowForTesting, app.isActive, window.isVisible,
+          window.isKeyWindow, let current = window.firstResponder else {
+        observed = nil
+        return false
+    }
+    if current !== observed {
+        observed = current
+        stableSince = ProcessInfo.processInfo.systemUptime
+    }
+    return ProcessInfo.processInfo.systemUptime - stableSince >= 1
+}
+let readinessTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
+    let stable = stableFocus()
+    if armed && !stable {
+        respond("INACTIVE")
+        timer.invalidate()
+    } else if !armed && stable {
+        armed = true
+        respond("READY")
+    }
+}
 DispatchQueue.global().async {
     while let action = readLine() {
         DispatchQueue.main.sync {
@@ -23,8 +48,17 @@ DispatchQueue.global().async {
                 return
             }
             switch action {
-            case "ready": break
-            case "demo": practice.entryStartLessonForTesting()
+            case "warmup":
+                guard stableFocus(), let window = practice.windowForTesting else { respond("INACTIVE"); return }
+                NSAccessibility.post(element: window, notification: .announcementRequested,
+                                     userInfo: [.announcement: "测试准备",
+                                                .priority: NSAccessibilityPriorityLevel.high.rawValue])
+                respond("WARMUP")
+                return
+            case "demo":
+                guard readinessTimer.isValid && stableFocus() else { respond("INACTIVE"); return }
+                readinessTimer.invalidate()
+                practice.entryStartLessonForTesting()
             case "guided", "month", "quiz", "save", "trial": practice.performLessonForwardForTesting()
             case "wrong", "fail": practice.lessonTypeForTesting("jf")
             case "key": practice.lessonTypeForTesting("e")
@@ -36,7 +70,6 @@ DispatchQueue.global().async {
             let hidden = !prompt.contains("JE") && !practice.lessonExplanationAXForTesting.contains("JE")
             let ok: Bool
             switch action {
-            case "ready": ok = practice.windowForTesting?.isVisible == true
             case "demo": ok = feedback.contains("示范")
             case "guided": ok = prompt.contains("JE")
             case "copy": ok = feedback.contains("跟上了")

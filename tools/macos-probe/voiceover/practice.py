@@ -7,8 +7,37 @@ import sys
 import tempfile
 import time
 
-from check import RATE, capture, check, check_environment, close_window
+import numpy as np
+
+from check import LEVEL, blocks, RATE, capture, check, check_environment, close_window
 from segments import compare
+
+
+def wait_ready(pipe, ui):
+    ready = False
+    quiet = 0
+    for frame in blocks(pipe, 45):
+        if select.select([ui.stdout], [], [], 0)[0]:
+            state = ui.stdout.readline().strip()
+            if state != b"READY" or ready:
+                raise RuntimeError("BLOCKED READY 窗口退出或焦点变化")
+            ready = True
+            print("ready stable", time.monotonic())
+        if ready:
+            quiet = quiet + 1 if np.max(np.abs(frame)) < LEVEL else 0
+            if quiet >= 125:
+                break
+    else:
+        raise RuntimeError("BLOCKED READY 焦点或开窗播报未稳定")
+    check_environment()
+    ui.stdin.write(b"warmup\n")
+    ui.stdin.flush()
+    if not select.select([ui.stdout], [], [], 3)[0] or ui.stdout.readline().strip() != b"WARMUP":
+        raise RuntimeError("BLOCKED READY 准备提示未获确认")
+    capture(pipe, "ready-tone", readiness=True)
+    if select.select([ui.stdout], [], [], 0)[0]:
+        raise RuntimeError("BLOCKED READY 预热期间失焦")
+    print("ready confirmed", time.monotonic())
 
 
 def event(pipe, ui, action):
@@ -41,13 +70,14 @@ def validate_state(action, state):
 
 def observe(pipe, failure):
     check_environment()
+    capture(pipe)
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder:
         root = Path(folder)
         env = dict(os.environ, LAMPYRIS_SUPPORT_DIR=folder)
         with subprocess.Popen(["./practice"], env=env, stdin=subprocess.PIPE,
-                              stdout=subprocess.PIPE) as ui:
+                              stdout=subprocess.PIPE, bufsize=0) as ui:
             try:
-                capture(pipe)
+                wait_ready(pipe, ui)
                 actions = ["demo", "guided", "copy", "month", "key", "quiz"]
                 actions += ["fail", "save"] if failure else ["wrong", "retry", "trial"]
                 for action in actions:
