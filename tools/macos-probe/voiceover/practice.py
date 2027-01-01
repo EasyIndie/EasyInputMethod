@@ -7,9 +7,7 @@ import sys
 import tempfile
 import time
 
-import numpy as np
-
-from check import RATE, LEVEL, blocks, capture, check, check_environment, close_window
+from check import RATE, capture, check, check_environment, close_window
 from segments import compare
 
 
@@ -18,27 +16,27 @@ def event(pipe, ui, action):
     check_environment()
     ui.stdin.write((action + "\n").encode())
     ui.stdin.flush()
-    if not select.select([ui.stdout], [], [], 15)[0]:
-        raise RuntimeError("练习窗口无响应")
+    deadline = time.monotonic() + 15
+    while not select.select([ui.stdout], [], [], 0.1)[0]:
+        check_environment()
+        if time.monotonic() >= deadline:
+            raise RuntimeError("UI_TIMEOUT 未收到探针应答")
     state = ui.stdout.readline().decode().strip()
-    if state != "OK":
-        raise RuntimeError(f"{action} 界面检查失败 {state}")
-    any_voice = False
-    frames = []
-    quiet = 0
-    for frame in blocks(pipe, 35):
-        frames.append(frame)
-        quiet = quiet + 1 if np.max(np.abs(frame)) < LEVEL else 0
-        if quiet == 0 and not any_voice:
-            print("onset", action, time.monotonic(), len(frames))
-            any_voice = True
-        if quiet == len(frames) and quiet >= 250:
-            return None
-        if quiet >= 75 and quiet < len(frames):
-            signal = np.concatenate(frames)
-            indices = np.flatnonzero(abs(signal) >= LEVEL)
-            return signal[indices[0]:indices[-1]+1].astype(float)
-    raise RuntimeError("播报未结束")
+    check_environment()
+    validate_state(action, state)
+    print("ui", action, state)
+    return capture(pipe, action, practice=True)
+
+
+def validate_state(action, state):
+    if state == "INACTIVE":
+        raise RuntimeError(f"BLOCKED FOREGROUND {action} 练习窗失焦")
+    if state == "FAIL":
+        raise RuntimeError(f"PRODUCT_UI {action} 界面断言失败")
+    if not state.startswith("OK "):
+        raise RuntimeError(f"PROBE_EXIT {action} 练习窗未正常应答")
+    if state != "OK 1":
+        raise RuntimeError(f"PRODUCT_POST {action} 同步通知次数异常 {state}")
 
 
 def observe(pipe, failure):
@@ -59,8 +57,9 @@ def observe(pipe, failure):
                         sample = event(pipe, ui, action)
                     finally:
                         root.chmod(0o700)
-                    if action == "save" and not (root / "practice-review.tsv").stat().st_size:
-                        raise RuntimeError("重试未写入")
+                    record = root / "practice-review.tsv"
+                    if action == "save" and not (record.is_file() and record.stat().st_size):
+                        raise RuntimeError("PRODUCT_SAVE 重试未写入")
                     yield action, sample
             finally:
                 close_window(ui)
@@ -73,17 +72,16 @@ def run(pipe):
         for number in (1, 2):
             print("保存异常" if failure else "正常", number)
             for name, sample in observe(pipe, failure):
-                if sample is None:
-                    print(name, "界面通过，未检测到声音")
-                elif number == 1:
+                if number == 1:
                     print(name, round(len(sample)/RATE, 3))
                     ref[name] = sample
                 elif name in ref:
                     matches += check(name, ref[name], sample)
                     segmented += compare(name, ref[name], sample)
-                else:
-                    print(name, "无参考")
+
     print(f"整段 {matches}/17 分段 {segmented}/17")
+    if segmented != 17:
+        print("REVIEW 波形差异，未确认产品异常")
     return segmented == 17
 
 

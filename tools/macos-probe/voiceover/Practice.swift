@@ -2,6 +2,7 @@ import Cocoa
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+var postCount = 0
 let practice = PracticeWindow.shared
 practice.show()
 func respond(_ value: String) {
@@ -16,6 +17,11 @@ Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
 DispatchQueue.global().async {
     while let action = readLine() {
         DispatchQueue.main.sync {
+            postCount = 0
+            guard app.isActive, practice.windowForTesting?.isKeyWindow == true else {
+                respond("INACTIVE")
+                return
+            }
             switch action {
             case "ready": break
             case "demo": practice.entryStartLessonForTesting()
@@ -47,7 +53,7 @@ DispatchQueue.global().async {
             case "retry": ok = feedback.contains("重试完成")
             default: ok = prompt.contains("试打框输入「明」")
             }
-            respond(ok ? "OK" : "FAIL " + prompt + " " + feedback)
+            respond(ok ? "OK \(postCount)" : "FAIL")
         }
     }
     exit(0)
@@ -55,6 +61,7 @@ DispatchQueue.global().async {
 app.run()
 
 func probeTrace(_ phase: String) {
+    if phase == "post" { postCount += 1 }
     let responder = NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
     let stamp = ProcessInfo.processInfo.systemUptime
     FileHandle.standardError.write(Data("trace \(stamp) \(phase) \(responder)\n".utf8))

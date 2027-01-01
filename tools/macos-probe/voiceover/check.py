@@ -16,7 +16,7 @@ LEVEL = 0.003
 
 def check_environment():
     if os.path.exists(os.path.join(sys.argv[2], "blocked")):
-        raise RuntimeError("BLOCKED 前台切换或锁屏，本轮无效")
+        raise RuntimeError("BLOCKED FOREGROUND 前台切换或锁屏，本轮无效")
     try:
         os.kill(int(sys.argv[3]), 0)
     except ProcessLookupError as error:
@@ -45,39 +45,59 @@ def blocks(pipe, timeout):
     buf = bytearray()
     while time.monotonic() < end:
         check_environment()
-        deadline = time.monotonic() + 18
+        deadline = min(end, time.monotonic() + 2)
         while not select.select([pipe], [], [], 0.1)[0]:
             check_environment()
             if time.monotonic() >= deadline:
-                raise RuntimeError("采音超时")
+                raise RuntimeError("CAPTURE_GAP 未持续收到采样帧")
         check_environment()
         data = os.read(pipe.fileno(), FRAME * 4 - len(buf))
         if not data:
-            raise RuntimeError("采音中止")
+            raise RuntimeError("CAPTURE_EOF 采音中止")
         buf.extend(data)
         if len(buf) == FRAME * 4:
             yield np.frombuffer(bytes(buf), dtype="<f4")
             buf.clear()
 
 
-def capture(pipe, text=None):
+def capture(pipe, text=None, *, practice=False):
+    warmup = text is None
+    timeout = 30 if warmup else (35 if practice else 16)
+    tail = 125 if warmup else (75 if practice else 60)
     frames = []
-    quiet = 0
-    for audio in blocks(pipe, 30 if text is None else 16):
-        frames.append(audio)
-        quiet = quiet + 1 if np.max(np.abs(audio)) < LEVEL else 0
-        if text is None:
-            if quiet >= 125:
+    quiet = voiced = 0
+    peak = 0.0
+    start = time.monotonic()
+    try:
+        for audio in blocks(pipe, timeout):
+            frames.append(audio)
+            level = float(np.max(np.abs(audio)))
+            peak = max(peak, level)
+            if level >= LEVEL:
+                if not voiced:
+                    print("onset", text, time.monotonic(), len(frames))
+                voiced += 1
+                quiet = 0
+            else:
+                quiet += 1
+            if warmup and quiet >= tail:
                 return
-        elif len(frames) > quiet and quiet >= 60:
-            signal = np.concatenate(frames)
-            voiced = np.flatnonzero(abs(signal) >= LEVEL)
-            return signal[voiced[0]:voiced[-1] + 1].astype(float)
-    if text is None:
-        raise RuntimeError("预热前未检测到稳定静默")
-    if len(frames) == quiet:
-        raise RuntimeError("播报超时，未检测到起声")
-    raise RuntimeError("播报超时，起声后未回到静默")
+            if practice and not voiced and quiet >= 250:
+                break
+            if not warmup and voiced and quiet >= tail:
+                signal = np.concatenate(frames)
+                indices = np.flatnonzero(abs(signal) >= LEVEL)
+                return signal[indices[0]:indices[-1]+1].astype(float)
+        if not frames:
+            raise RuntimeError("CAPTURE_GAP 未收到采样帧")
+        if warmup:
+            raise RuntimeError("WARMUP_BUSY 预热前未检测到稳定静默")
+        if not voiced:
+            raise RuntimeError("NO_ONSET 有采样帧但未检测到起声")
+        raise RuntimeError("NO_END 起声后未回到静默")
+    finally:
+        print(f"audio {text or 'warmup'} elapsed={time.monotonic()-start:.3f} "
+              f"frames={len(frames)} voiced={voiced} peak={peak:.5f} tail_ms={quiet*20}")
 
 
 def score(ref, sample):
@@ -122,8 +142,10 @@ def run(pipe, ui):
         raise RuntimeError("参考时长异常")
     passed = 0
     for i in range(1, 11):
-        checks = [check(f"{i:02}.{j}", ref[t], say(t))
-                  for j, t in enumerate((LONG, LONG, SHORT, LONG), 1)]
+        checks = []
+        for j, t in enumerate((LONG, LONG, SHORT, LONG), 1):
+            print(f"action {i:02}.{j}")
+            checks.append(check(f"{i:02}.{j}", ref[t], say(t)))
         passed += all(checks)
         print("轮次", i, sum(checks), "/4")
     x = ref[LONG]

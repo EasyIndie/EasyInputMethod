@@ -22,6 +22,7 @@ app.activate(ignoringOtherApps: true)
 DispatchQueue.global().async {
     while let text = readLine() {
         DispatchQueue.main.sync {
+            FileHandle.standardError.write(Data("post active=\(app.isActive) key=\(window.isKeyWindow)\n".utf8))
             NSAccessibility.post(element: window, notification: .announcementRequested,
                                  userInfo: [.announcement: text,
                                             .priority: NSAccessibilityPriorityLevel.high.rawValue])

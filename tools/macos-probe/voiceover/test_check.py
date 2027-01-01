@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 import check
+import practice
 
 
 class ProbeTest(unittest.TestCase):
@@ -49,6 +50,20 @@ class ProbeTest(unittest.TestCase):
             with patch.object(check, "blocks", return_value=[np.full(check.FRAME, level)] * 90):
                 with self.assertRaises(RuntimeError):
                     check.capture(None, "test")
+
+    def test_classification(self):
+        zero = np.zeros(check.FRAME)
+        for frames, reason in [([], "CAPTURE_GAP"), ([zero]*250, "NO_ONSET"),
+                               ([zero]*70 + [zero+1]*100, "NO_END")]:
+            with patch.object(check, "blocks", return_value=iter(frames)):
+                with self.assertRaisesRegex(RuntimeError, reason):
+                    check.capture(None, "quiz", practice=True)
+        practice.validate_state("save", "OK 1")
+        for state, reason in [("FAIL", "PRODUCT_UI"), ("OK 2", "PRODUCT_POST"),
+                              ("OK 0", "PRODUCT_POST"), ("", "PROBE_EXIT"),
+                              ("INACTIVE", "FOREGROUND")]:
+            with self.assertRaisesRegex(RuntimeError, reason):
+                practice.validate_state("save", state)
 
     def test_compare(self):
         ref = np.random.default_rng(1).normal(size=check.RATE)
