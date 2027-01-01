@@ -55,6 +55,12 @@
 
 两遍重试保存均出现两次通知（相距约 7 和 3 毫秒），焦点处理后先为作答框再为按钮，分段匹配通过。不能由此推断实际重复播读。下一步定位两次通知来源及各自内容，检查启动音与语音重叠，暂停进一步缩短静默阈值。
 
+## P2.3 重试保存恢复原题（ADR-500，2027-01-01）
+
+修复前离屏点击重试保存，先播「二级简码，明」再播「已跳过当前题」并进入试打。原因是保存成功渲染后继续执行前进逻辑。修复后只渲染一次，保留原题、首次错误及结算时间。回归用例修复前失败、修复后通过。
+
+沿用真实窗口探针，两个独立进程只读目录触发 JF 保存失败后恢复权限，重试均写入非空复习文件、保留「明」且焦点由按钮回到作答框，各发一次通知。重试保存整段相关 0.99650，分段也匹配。全组整段 5/17、分段 9/17，退出码 1。日志 `platforms/macos/build/vo-p2/result-20270101-185049.log`。未验证首音是否叠加，未核听语义，未换签名包。
+
 ## 新签名候选复验（2026-12-31，T-LOOP-18）
 
 - **候选身份**：`main` `c1dc892beb68f4bbf1acf4bd46d3abb3e80be059`；macOS Acceptance Package run `52932769580`（`headSha` 与上述 main 一致，`success`）。更新载荷 ZIP SHA-256 `cb73d6566e7d5d1935834669086dfca6df92d92463502125a7fe7246ebe9ac02`；源归档校验通过；解包应用执行 SHA-256 `63e22b1e977bf24fd546ce909f65f42140a40ae8d0b94964f48801c4fc72ddbf`。`codesign --verify --strict --deep` 通过，identifier `cn.jokerhub.inputmethod.Lampyris`、Team ID `2N62934Y28`、hardened runtime；`spctl --assess --type execute` accepted（Notarized Developer ID）。

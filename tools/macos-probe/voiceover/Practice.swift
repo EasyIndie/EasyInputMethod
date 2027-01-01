@@ -39,7 +39,11 @@ DispatchQueue.global().async {
             case "quiz": ok = hidden && practice.lessonQuestionTextForTesting == "明"
             case "wrong": ok = feedback.contains("第一位对了")
             case "fail": ok = feedback.contains("进度未保存")
-            case "save": ok = !feedback.contains("进度未保存")
+            case "save":
+                ok = hidden && !practice.lessonSavePendingForTesting
+                    && practice.answerViewFocusedForTesting
+                    && practice.lessonQuestionTextForTesting == "明"
+                    && !feedback.contains("进度未保存")
             case "retry": ok = feedback.contains("重试完成")
             default: ok = prompt.contains("试打框输入「明」")
             }

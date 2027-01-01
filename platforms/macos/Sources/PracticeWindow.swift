@@ -3390,12 +3390,9 @@ final class PracticeWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSM
     private func advanceLesson() {
         guard lessonMode else { return }
         if !lessonPendingReviews.isEmpty {
-            syncLessonOutcomesToReview()
-            if !lessonPendingReviews.isEmpty {
-                renderLesson()
-                return
-            }
+            // Rendering retries pending writes. Never advance on the same click.
             renderLesson()
+            return
         }
         if lessonShowingDemo {
             lessonShowingDemo = false
