@@ -2,10 +2,14 @@
 set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
-out="$here/../../../platforms/macos/build/vo-p1"
+mode=p1
+driver=check.py
+if [[ ${1:-} == --practice ]]; then mode=p2; driver=practice.py; fi
+out="$here/../../../platforms/macos/build/vo-$mode"
 mkdir -p "$out"
 cd "$out"
 python3 -c 'import numpy'
+if [[ $mode == p2 ]]; then python3 -B "$here/build-practice.py"; fi
 clang -Wall -Werror -fobjc-arc -framework AppKit -framework CoreAudio "$here/Tap.m" -o tap
 swiftc -warnings-as-errors "$here/Notice.swift" -o notice
 ./notice --unlocked || { echo "请解锁 Mac 后重试" >&2; exit 2; }
@@ -39,4 +43,4 @@ done
 [[ -n "$pid" && $(./notice --state) == on ]]
 sleep 15
 ./notice --unlocked
-python3 -u "$here/check.py" "$pid" | tee "result-$(date +%Y%m%d-%H%M%S).log"
+python3 -Bu "$here/$driver" "$pid" | tee "result-$(date +%Y%m%d-%H%M%S).log"
