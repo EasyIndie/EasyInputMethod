@@ -43,4 +43,4 @@ done
 [[ -n "$pid" && $(./notice --state) == on ]]
 sleep 15
 ./notice --unlocked
-python3 -Bu "$here/$driver" "$pid" | tee "result-$(date +%Y%m%d-%H%M%S).log"
+python3 -Bu "$here/$driver" "$pid" 2>&1 | tee "result-$(date +%Y%m%d-%H%M%S).log"

@@ -49,3 +49,9 @@ DispatchQueue.global().async {
     exit(0)
 }
 app.run()
+
+func probeTrace(_ phase: String) {
+    let responder = NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
+    let stamp = ProcessInfo.processInfo.systemUptime
+    FileHandle.standardError.write(Data("trace \(stamp) \(phase) \(responder)\n".utf8))
+}

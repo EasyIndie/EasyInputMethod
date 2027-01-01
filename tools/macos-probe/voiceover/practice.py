@@ -5,6 +5,7 @@ import select
 import subprocess
 import sys
 import tempfile
+import time
 
 import numpy as np
 
@@ -13,6 +14,7 @@ from segments import compare
 
 
 def event(pipe, ui, action):
+    print("action", action, time.monotonic())
     ui.stdin.write((action + "\n").encode())
     ui.stdin.flush()
     if not select.select([ui.stdout], [], [], 15)[0]:
@@ -20,11 +22,15 @@ def event(pipe, ui, action):
     state = ui.stdout.readline().decode().strip()
     if state != "OK":
         raise RuntimeError(f"{action} 界面检查失败 {state}")
+    any_voice = False
     frames = []
     quiet = 0
     for frame in blocks(pipe, 35):
         frames.append(frame)
         quiet = quiet + 1 if np.max(np.abs(frame)) < LEVEL else 0
+        if quiet == 0 and not any_voice:
+            print("onset", action, time.monotonic(), len(frames))
+            any_voice = True
         if quiet == len(frames) and quiet >= 250:
             return None
         if quiet >= 75 and quiet < len(frames):

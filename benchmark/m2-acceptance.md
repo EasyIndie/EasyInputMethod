@@ -47,6 +47,14 @@
 
 17 对事件段数均一致，160 对片段中 155 对匹配。5 对差异都在首段，原因未定，未记录焦点时间线。保存失败和重试均通过。离线运行 `python3 -B tools/macos-probe/voiceover/test_segments.py`，模拟停顿偏移通过，漏段、错音、重复、截断、乱序、静音及过长停顿均拒绝。未验证语义，未换包。
 
+## P2.2 首段时序（ADR-499，2027-01-01）
+
+同一命令 `tools/macos-probe/voiceover/run.sh --practice`，仅探针编译副本插入通知及焦点处理日志。采集端记录首个有声帧读出时间，含管道和操作等待，不能直接推断播放延迟。日志 `platforms/macos/build/vo-p2/result-20270101-182235.log`，退出码 1。
+
+本批整段 2/17、原分段和首段细分均 8/17（正常 4/9、保存异常 4/8）。上批 12/17 来自不同采集。两条路径的跟练、找月键、独答前，以及正常照打和异常路径输入 E 共 8 项首段前 100 毫秒相关 0.2301–0.6990，末 100 毫秒 0.9998–1.0000，均无可分的 5 毫秒静默。正常示范另有 0.717 秒时差，超限。没有跳过首段或下调门槛。
+
+两遍重试保存均出现两次通知（相距约 7 和 3 毫秒），焦点处理后先为作答框再为按钮，分段匹配通过。不能由此推断实际重复播读。下一步定位两次通知来源及各自内容，检查启动音与语音重叠，暂停进一步缩短静默阈值。
+
 ## 新签名候选复验（2026-12-31，T-LOOP-18）
 
 - **候选身份**：`main` `c1dc892beb68f4bbf1acf4bd46d3abb3e80be059`；macOS Acceptance Package run `52932769580`（`headSha` 与上述 main 一致，`success`）。更新载荷 ZIP SHA-256 `cb73d6566e7d5d1935834669086dfca6df92d92463502125a7fe7246ebe9ac02`；源归档校验通过；解包应用执行 SHA-256 `63e22b1e977bf24fd546ce909f65f42140a40ae8d0b94964f48801c4fc72ddbf`。`codesign --verify --strict --deep` 通过，identifier `cn.jokerhub.inputmethod.Lampyris`、Team ID `2N62934Y28`、hardened runtime；`spctl --assess --type execute` accepted（Notarized Developer ID）。

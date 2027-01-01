@@ -33,6 +33,19 @@ class SegmentTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertFalse(compare(name, self.ref, sample))
 
+    def test_first_pause_and_faults(self):
+        a, b = self.a, self.b
+        gap = np.zeros(RATE // 100)
+        ref = np.r_[a, gap, b]
+        moved = np.r_[a, gap, gap, b]
+        self.assertLess(score(ref, moved), 0.95)
+        self.assertTrue(compare("首段停顿", ref, moved))
+        for bad in (np.r_[a, gap, a], np.r_[b, gap, a], moved[4800:],
+                    np.r_[a, gap, gap, b, gap, self.c[:480]]):
+            self.assertFalse(compare("首段异常", ref, bad))
+        self.assertFalse(compare("后段异常", np.r_[ref, self.gap, ref],
+                                 np.r_[ref, self.gap, moved]))
+
     def test_cutoff(self):
         n = RATE * 45 // 1000
         self.assertEqual(len(boundaries(np.r_[1, np.zeros(n-1), 1])), 1)

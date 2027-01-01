@@ -12,6 +12,21 @@ sys.path.insert(0, str(tests))
 spec = runpy.run_path(str(tests / "test-practice-window-memory.py"))
 sources = [root / ("modules/keymap/Sources" if n in spec["KEYMAP_SOURCES"]
                    else "platforms/macos/Sources") / n for n in spec["SOURCES"]]
+original = root / "platforms/macos/Sources/PracticeWindow.swift"
+instrumented = Path(original.name)
+code = original.read_text()
+for marker, trace in [
+    ("NSAccessibility.post(element: NSApp", 'probeTrace("post")'),
+    ("private func focusLessonCurrentControl() {", 'probeTrace("focus-before"); defer { probeTrace("focus-after") }'),
+]:
+    if code.count(marker) != 1:
+        raise RuntimeError("旁白探针插入点已变化")
+    if marker.endswith("{"):
+        code = code.replace(marker, marker + "\n        " + trace)
+    else:
+        code = code.replace(marker, trace + "\n        " + marker)
+instrumented.write_text(code)
+sources[sources.index(original)] = instrumented
 resources = Path("Resources")
 resources.mkdir(exist_ok=True)
 for path in ("data/lessons/first-lesson-v1.tsv", "data/lessons/course-v1.tsv",
