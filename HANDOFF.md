@@ -125,7 +125,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 ## 4. 下一步
 
 - [T-LOOP-18](docs/archive/tasks/T-LOOP-18.md) 已完成。后续按 ADR-504 触发复听。独立试点见 [T-LOOP-19](docs/tasks/T-LOOP-19.md)，须先取得参与者知情同意，可在已发布 1.7.0 / build 64 上开展并记录包/执行 SHA。
-2. M3 已登记 [设计](docs/M3可信度.md) 与 T-CRED-01–05：下一步由用户切到 `imebench` 桌面并核对五款输入源/辅助功能权限，授权键鼠时段后执行 T-CRED-01（#427）；#431 独立等待参与者。日用机已升级 1.7.0 / 64。
+2. M3 已登记 [设计](docs/M3可信度.md) 与 T-CRED-01–05：下一步由用户切到 `imebench` 桌面并核对五款输入源/辅助功能权限，授权键鼠时段后执行 T-CRED-01（#427）。共享交接与提示词已准备在 `/Users/Shared/lampyris-m3/`（`HANDOFF.md`、`PROMPT.md`、`preflight.sh`、`snapshot-state.sh`、`restore-state.sh`、`run-controlled.sh` 与无 `.git` 的 `repo/` 快照 `dev@93318cd`）；用户切到 imebench 启动 pi agent 执行，结果写入共享 `inbox/` 与 `repo/benchmark/out/`，切回 joker 后由本会话收口。#431 独立等待参与者；日用机已升级 1.7.0 / 64。
 
 - 两片已按用户确认保留原画面公开。下一批递增 video/release.json 中的 media，保留产品 Latest。备份原片与 JSON 后再清理 out。更新按 video/README.md 执行，缺配乐默认静音。
 
@@ -151,6 +151,7 @@ pro 仅保留上次记录，未连接复核。air 上次 M1 换包已还原，M2
 
 ## 9. 会话日志（最近）
 
+- 2027-01-02 / pi · 在 `/Users/Shared/lampyris-m3/` 搭建 imebench 共享工作区（repo 快照 `dev@93318cd`、preflight/snapshot/restore/run-controlled 脚本、交接与提示词）；待用户切到 imebench 由 pi agent 执行 T-CRED-01。未换包、未占用键鼠。
 - 2027-01-02 / pi · 用户手动确认 1.7.0 DMG 三样、安装与卸载正常，回填发布/交接/路线图；未换包、未占用键鼠。
 - 2027-01-02 / pi · 核对日用机已升级 1.7.0 / 64（更新程序回执 `2027-01-01T14-29-18Z.json` 匹配发布 payload/执行 SHA，config 未变）；补齐 M3 可信度设计与 T-CRED-01–05（ADR-505）；下一步 T-CRED-01（#427）等待 `imebench` 桌面、五款输入源/辅助功能权限与键鼠授权。未换包、未占用键鼠。
 - 2027-01-02 / pi · 收尾：同步 `main` 到 `8864edb`、清理残留 Orca 准备 worktree；关闭 M2 里程碑（工程阶段完成，1.7.0 / build 64），#431 保持开放独立跟踪 T-LOOP-19，更新 M3 为下一阶段并保持 5 项未开始。未换包、未占用键鼠。
